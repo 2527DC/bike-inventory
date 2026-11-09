@@ -129,6 +129,10 @@ export const garagePublicationEntrySchema = z.object({
   publishedAt: z.string().datetime().nullable().optional(),
   approvedSellingPrice: z.number().positive().nullable().optional(),
   approvedPhotoSignature: z.string().max(4000).nullable().optional(),
+  approvedDiscountSnapshot: z.number().positive().nullable().optional(),
+  approvedConditionNotesSnapshot: z.string().max(1000).nullable().optional(),
+  approvedDefectsSignature: z.string().max(5000).nullable().optional(),
+  approvedVideoSignature: z.string().max(1000).nullable().optional(),
   brand: z.string().trim().max(80).nullable().optional(),
   model: z.string().trim().max(160).nullable().optional(),
   category: z.string().trim().max(60).nullable().optional(),
@@ -489,6 +493,31 @@ export function computeCycleMediaSignature(
 }
 
 /**
+ * Computes a deterministic signature for a bicycle's visible defects list.
+ * Used to detect post-approval defect changes that require owner re-approval.
+ */
+export function computeDefectsSignature(defects?: string[] | null): string {
+  const normalized = Array.isArray(defects)
+    ? defects.map((d) => (d ?? "").trim()).filter(Boolean)
+    : [];
+  return JSON.stringify(normalized);
+}
+
+/**
+ * Computes a deterministic signature for a bicycle's product video fields.
+ * Used to detect post-approval video changes that require owner re-approval.
+ */
+export function computeVideoSignature(
+  videoDriveFileId?: string | null,
+  videoUrl?: string | null
+): string {
+  return JSON.stringify({
+    driveId: (videoDriveFileId ?? "").trim(),
+    url: (videoUrl ?? "").trim(),
+  });
+}
+
+/**
  * Evaluates both the `publicationStatus` and whether a `SecondHandCycle` is eligible
  * to appear on the public Digital Garage storefront.
  *
@@ -589,6 +618,62 @@ export function evaluatePublicationEligibility(
       invalidatedByPriceOrMediaChange = true;
       reasons.push(
         "Bicycle photographs changed after owner approval; owner re-approval is required"
+      );
+    }
+  }
+
+  if (
+    pubEntry.isOwnerApproved &&
+    pubEntry.approvedDiscountSnapshot !== undefined &&
+    (pubEntry.approvedDiscountPrice ?? null) !== (pubEntry.approvedDiscountSnapshot ?? null)
+  ) {
+    invalidatedByPriceOrMediaChange = true;
+    reasons.push(
+      "Approved discount price changed after owner approval; owner re-approval is required"
+    );
+  }
+
+  if (
+    pubEntry.isOwnerApproved &&
+    pubEntry.approvedConditionNotesSnapshot !== undefined
+  ) {
+    const currentNotes = (pubEntry.publicConditionNotes ?? "").trim() || null;
+    const approvedNotes = (pubEntry.approvedConditionNotesSnapshot ?? "").trim() || null;
+    if (currentNotes !== approvedNotes) {
+      invalidatedByPriceOrMediaChange = true;
+      reasons.push(
+        "Public condition notes changed after owner approval; owner re-approval is required"
+      );
+    }
+  }
+
+  if (
+    pubEntry.isOwnerApproved &&
+    pubEntry.approvedDefectsSignature !== undefined &&
+    pubEntry.approvedDefectsSignature !== null
+  ) {
+    const currentDefectsSig = computeDefectsSignature(pubEntry.visibleDefects);
+    if (currentDefectsSig !== pubEntry.approvedDefectsSignature) {
+      invalidatedByPriceOrMediaChange = true;
+      reasons.push(
+        "Visible defects changed after owner approval; owner re-approval is required"
+      );
+    }
+  }
+
+  if (
+    pubEntry.isOwnerApproved &&
+    pubEntry.approvedVideoSignature !== undefined &&
+    pubEntry.approvedVideoSignature !== null
+  ) {
+    const currentVideoSig = computeVideoSignature(
+      pubEntry.videoDriveFileId,
+      pubEntry.videoUrl
+    );
+    if (currentVideoSig !== pubEntry.approvedVideoSignature) {
+      invalidatedByPriceOrMediaChange = true;
+      reasons.push(
+        "Product video changed after owner approval; owner re-approval is required"
       );
     }
   }

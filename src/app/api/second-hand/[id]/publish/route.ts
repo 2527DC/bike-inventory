@@ -9,6 +9,8 @@ import { createLogger } from "@/lib/logger";
 import {
   PUBLIC_SECOND_HAND_SELECT,
   computeCycleMediaSignature,
+  computeDefectsSignature,
+  computeVideoSignature,
   evaluatePublicationEligibility,
   garagePublishActionSchema,
   getGaragePublicationRegistry,
@@ -197,6 +199,21 @@ export async function POST(
       isPublished = false;
     }
 
+    const nextConditionNotes =
+      input.publicConditionNotes !== undefined
+        ? input.publicConditionNotes
+        : (existing?.publicConditionNotes ?? null);
+    const nextVisibleDefects =
+      input.visibleDefects !== undefined
+        ? input.visibleDefects
+        : (existing?.visibleDefects ?? []);
+    const nextVideoDriveFileId =
+      input.videoDriveFileId !== undefined
+        ? input.videoDriveFileId
+        : (existing?.videoDriveFileId ?? null);
+    const nextVideoUrl =
+      input.videoUrl !== undefined ? input.videoUrl : (existing?.videoUrl ?? null);
+
     const updatedEntry: GaragePublicationEntry = {
       cycleId: cycle.id,
       sku: cycle.sku,
@@ -213,6 +230,22 @@ export async function POST(
         input.action === "PUBLISH"
           ? computeCycleMediaSignature(cycle.photoUrl, cycle.photoUrls)
           : (existing?.approvedPhotoSignature ?? null),
+      approvedDiscountSnapshot:
+        input.action === "PUBLISH"
+          ? effectiveDiscount
+          : (existing?.approvedDiscountSnapshot ?? undefined),
+      approvedConditionNotesSnapshot:
+        input.action === "PUBLISH"
+          ? nextConditionNotes
+          : (existing?.approvedConditionNotesSnapshot ?? undefined),
+      approvedDefectsSignature:
+        input.action === "PUBLISH"
+          ? computeDefectsSignature(nextVisibleDefects)
+          : (existing?.approvedDefectsSignature ?? null),
+      approvedVideoSignature:
+        input.action === "PUBLISH"
+          ? computeVideoSignature(nextVideoDriveFileId, nextVideoUrl)
+          : (existing?.approvedVideoSignature ?? null),
       brand: input.brand !== undefined ? input.brand : (existing?.brand ?? null),
       model: input.model !== undefined ? input.model : (existing?.model ?? null),
       category: input.category !== undefined ? input.category : (existing?.category ?? null),
@@ -221,14 +254,8 @@ export async function POST(
         input.isFlashSale !== undefined
           ? input.isFlashSale
           : (existing?.isFlashSale ?? false),
-      publicConditionNotes:
-        input.publicConditionNotes !== undefined
-          ? input.publicConditionNotes
-          : (existing?.publicConditionNotes ?? null),
-      visibleDefects:
-        input.visibleDefects !== undefined
-          ? input.visibleDefects
-          : (existing?.visibleDefects ?? []),
+      publicConditionNotes: nextConditionNotes,
+      visibleDefects: nextVisibleDefects,
       refurbishmentItems:
         input.refurbishmentItems !== undefined
           ? input.refurbishmentItems
@@ -237,12 +264,8 @@ export async function POST(
         input.checklistSummary !== undefined
           ? input.checklistSummary
           : (existing?.checklistSummary ?? null),
-      videoDriveFileId:
-        input.videoDriveFileId !== undefined
-          ? input.videoDriveFileId
-          : (existing?.videoDriveFileId ?? null),
-      videoUrl:
-        input.videoUrl !== undefined ? input.videoUrl : (existing?.videoUrl ?? null),
+      videoDriveFileId: nextVideoDriveFileId,
+      videoUrl: nextVideoUrl,
       pkbModelSlug:
         input.pkbModelSlug !== undefined
           ? input.pkbModelSlug
