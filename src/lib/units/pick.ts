@@ -9,8 +9,10 @@ export interface PickUnitsInput {
   qty: number;
   /** The outward being served. Its reserved units come first; other outwards' are never taken. */
   reservedForDeliveryId?: string | null;
+  /** Optional source bin to draw from first (e.g. `TransferOrderItem.fromBinId`). */
+  preferBinId?: string | null;
   /**
-   * `sale` (default, Q41): reserved for this outward → built first → oldest first.
+   * `sale` (default, Q41): reserved for this outward → preferred bin → built first → oldest first.
    * `shortage` (an audit found fewer): unreserved → not on a bench → unassembled → newest first.
    */
   order?: "sale" | "shortage";
@@ -21,6 +23,7 @@ export interface PickUnitsInput {
 type Candidate = {
   id: string;
   status: string;
+  binId: string | null;
   assembledAt: Date | null;
   nonAssemblable: boolean;
   reservedForDeliveryId: string | null;
@@ -53,6 +56,7 @@ async function rankedCandidates(tx: Tx, input: PickUnitsInput): Promise<Candidat
     select: {
       id: true,
       status: true,
+      binId: true,
       assembledAt: true,
       nonAssemblable: true,
       reservedForDeliveryId: true,
@@ -61,12 +65,15 @@ async function rankedCandidates(tx: Tx, input: PickUnitsInput): Promise<Candidat
   });
 
   const bool = (b: boolean) => (b ? 0 : 1); // true sorts first
+  const inPreferredBin = (c: Candidate) => !!input.preferBinId && c.binId === input.preferBinId;
   if (order === "sale") {
     const mine = (c: Candidate) => !!input.reservedForDeliveryId && c.reservedForDeliveryId === input.reservedForDeliveryId;
     return rows.sort(
       (a, b) =>
         // The customer's own held cycle first, even if it is on a bench: it IS their cycle.
         bool(mine(a)) - bool(mine(b)) ||
+        // Source bin selected on the transfer/movement comes next so bin selections are honoured.
+        bool(inPreferredBin(a)) - bool(inPreferredBin(b)) ||
         // Units on a bench only when nothing else is left.
         bool(!inTask(a)) - bool(!inTask(b)) ||
         bool(isReady(a)) - bool(isReady(b)) ||

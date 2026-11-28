@@ -49,7 +49,7 @@ interface PODetail {
     /** The description as ordered — the sheet's item name, or the product's name for older lines. */
     name: string;
     /** Null for a line raised from the vendor's sheet (plan 0909, D2). */
-    product: { name: string; sku: string; currentStock: number } | null;
+    product: { name: string; sku: string; currentStock: number; hsnCode?: string | null; gstRate?: number | null } | null;
   }>;
   createdBy: { name: string };
   approvedBy?: { name: string };
@@ -462,7 +462,11 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
                 {/* SKU and stock exist only when the line is a catalogue product; a sheet-built
                     line has neither (D2) and shows nothing rather than a dash nobody asked for. */}
                 {item.product && (
-                  <p className="text-xs text-slate-500 tabular-nums">{item.product.sku} | Stock: {item.product.currentStock}</p>
+                  <p className="text-xs text-slate-500 tabular-nums">
+                    {item.product.sku} | Stock: {item.product.currentStock}
+                    {item.product.hsnCode ? ` | HSN: ${item.product.hsnCode}` : ""}
+                    {item.product.gstRate != null ? ` (${item.product.gstRate}% GST)` : ""}
+                  </p>
                 )}
               </div>
               {/* Product and quantity only: no amount, rate or GST, and no totals card below

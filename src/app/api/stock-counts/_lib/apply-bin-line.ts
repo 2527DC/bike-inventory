@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { adjustWarehouseQty } from "@/lib/stock-location";
+import { reconcileWarehouseReservations } from "@/lib/deliveries/floor-stock";
 import { syncWarehouseUnits, type WarehouseUnitsSyncResult } from "@/lib/units";
 
 type Tx = Prisma.TransactionClient;
@@ -61,6 +62,9 @@ export async function applyBinCountLine(tx: Tx, line: BinCountLine): Promise<Bin
 
   await adjustWarehouseQty(tx, line.productId, line.warehouseId, delta);
   const warehouseAfter = Math.max(0, warehouseBefore + delta);
+  if (delta < 0) {
+    await reconcileWarehouseReservations(tx, line.productId, line.warehouseId);
+  }
 
   // For a product tracked by units this is already what `syncBinStock` wrote; for one that
   // never had a unit and was counted 0 it is the only thing that clears the old figure.

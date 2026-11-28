@@ -6,6 +6,7 @@ import { ArrowLeft, Printer, QrCode } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { apiTry } from "@/lib/api-client";
 
 interface SerialItem {
   id: string;
@@ -27,18 +28,16 @@ export default function BarcodePage({ params }: { params: Promise<{ id: string }
   const printRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch(`/api/serials?productId=${id}&status=IN_STOCK`)
-      .then((r) => r.json())
-      .then((res) => {
-        if (res.success) {
-          setSerials(res.data);
-          if (res.data.length > 0) {
-            setProductName(res.data[0].product.name);
-            setProductSku(res.data[0].product.sku);
+    apiTry<SerialItem[]>(`/api/serials?productId=${id}&status=IN_STOCK`)
+      .then(({ data }) => {
+        if (data) {
+          setSerials(data);
+          if (data.length > 0) {
+            setProductName(data[0].product.name);
+            setProductSku(data[0].product.sku);
           }
         }
       })
-      .catch(() => { setProductName("Error loading serials"); })
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -47,14 +46,12 @@ export default function BarcodePage({ params }: { params: Promise<{ id: string }
     async function generateBarcodes() {
       const results = await Promise.allSettled(
         serials.map(async (serial) => {
-          const res = await fetch("/api/barcode", {
+          const { data, error } = await apiTry<{ image: string }>("/api/barcode", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: serial.serialCode, type: barcodeType }),
+            json: { text: serial.serialCode, type: barcodeType },
           });
-          if (!res.ok) throw new Error("Failed");
-          const data = await res.json();
-          return { id: serial.id, image: data.image as string };
+          if (error || !data?.image) throw new Error("Failed");
+          return { id: serial.id, image: data.image };
         })
       );
       const images: Record<string, string> = {};

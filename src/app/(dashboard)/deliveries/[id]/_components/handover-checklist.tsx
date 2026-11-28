@@ -34,6 +34,7 @@ export function HandoverChecklist({
   onConfirmation,
 }: HandoverChecklistProps) {
   const [checkedItems, setCheckedItems] = useState<Set<string>>(new Set());
+  const [accessoriesAndChargerChecked, setAccessoriesAndChargerChecked] = useState(false);
   const [salesPersonConfirmed, setSalesPersonConfirmed] = useState(false);
   const [loading, setLoading] = useState(false);
   // The server refusal, shown inside the card. A floor-short WALK_OUT/DELIVERED comes back as
@@ -42,7 +43,7 @@ export function HandoverChecklist({
 
   const itemCount = data.lineItems?.length || 0;
   const allItemsChecked = itemCount === 0 || checkedItems.size >= itemCount;
-  const allConfirmed = allItemsChecked && salesPersonConfirmed;
+  const allConfirmed = allItemsChecked && accessoriesAndChargerChecked && salesPersonConfirmed;
 
   const handleConfirm = async () => {
     setLoading(true);
@@ -170,6 +171,21 @@ export function HandoverChecklist({
           )}
         </div>
 
+        {/* Accessories & E-Cycle Charger confirmation */}
+        <label className="flex items-center gap-2 bg-white rounded-lg px-2.5 py-2 border border-amber-200 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={accessoriesAndChargerChecked}
+            onChange={(e) => setAccessoriesAndChargerChecked(e.target.checked)}
+            className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+          />
+          <div className="flex-1">
+            <p className="text-xs font-medium text-slate-900">All invoice accessories &amp; E-Cycle charger packed</p>
+            <p className="text-xs text-slate-500">Bell, lock, mudguard, bottle cage, charger &amp; keys verified</p>
+          </div>
+          <Check className={`h-4 w-4 shrink-0 ${accessoriesAndChargerChecked ? "text-amber-600" : "text-slate-200"}`} />
+        </label>
+
         {/* Sales person confirmation */}
         <label className="flex items-center gap-2 bg-white rounded-lg px-2.5 py-2 border border-purple-200 cursor-pointer">
           <input
@@ -212,7 +228,7 @@ export function HandoverChecklist({
                 ? type === "WALK_OUT"
                   ? "Confirm Walk-out"
                   : "Confirm Delivered"
-                : `Check all items (${checkedItems.size + (salesPersonConfirmed ? 1 : 0)}/${itemCount + 1})`}
+                : `Check all items (${checkedItems.size + (accessoriesAndChargerChecked ? 1 : 0) + (salesPersonConfirmed ? 1 : 0)}/${itemCount + 2})`}
           </button>
           <button
             onClick={handleCancel}

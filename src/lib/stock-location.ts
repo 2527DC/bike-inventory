@@ -9,6 +9,7 @@
 // `warehouseId: string`, because locations are rows: see src/lib/warehouses.ts to resolve a
 // code or a request value to an id. These are the functions that keep Product.currentStock
 // correct, so every caller changed with them.
+import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
@@ -46,19 +47,19 @@ export async function recomputeReservedStock(tx: Tx, productId: string): Promise
   return total;
 }
 
-// Change a warehouse's quantity by delta (may be negative). Clamps at 0, upserts the row,
-// then recomputes currentStock. Returns the new total.
+// Change a warehouse's quantity by delta (may be negative). Clamps at 0 atomically in
+// Postgres so concurrent receipts/deductions serialize on the row lock instead of overwriting
+// each other, then recomputes currentStock. Returns the new total.
 export async function adjustWarehouseQty(tx: Tx, productId: string, warehouseId: string, delta: number): Promise<number> {
-  const existing = await tx.stockLevel.findUnique({
-    where: { productId_warehouseId: { productId, warehouseId } },
-    select: { quantity: true },
-  });
-  const next = Math.max(0, (existing?.quantity ?? 0) + delta);
-  await tx.stockLevel.upsert({
-    where: { productId_warehouseId: { productId, warehouseId } },
-    update: { quantity: next },
-    create: { productId, warehouseId, quantity: next },
-  });
+  const newId = randomUUID();
+  await tx.$executeRaw`
+    INSERT INTO "StockLevel" ("id", "productId", "warehouseId", "quantity", "reservedQuantity", "createdAt", "updatedAt")
+    VALUES (${newId}, ${productId}, ${warehouseId}, GREATEST(0, ${delta}::int), 0, NOW(), NOW())
+    ON CONFLICT ("productId", "warehouseId")
+    DO UPDATE SET
+      "quantity" = GREATEST(0, "StockLevel"."quantity" + ${delta}::int),
+      "updatedAt" = NOW()
+  `;
   return recomputeCurrentStock(tx, productId);
 }
 
@@ -281,10 +282,15 @@ async function deductAcrossWarehouses(
 ): Promise<{ total: number; taken: Array<{ warehouseId: string; qty: number }> }> {
   const label = productLabel ?? productId;
 
-  const levels = await tx.stockLevel.findMany({
-    where: { productId, warehouseId: { in: warehouseIds } },
-    select: { warehouseId: true, quantity: true },
-  });
+  const levels = warehouseIds.length > 0
+    ? await tx.$queryRaw<Array<{ warehouseId: string; quantity: number }>>`
+        SELECT "warehouseId", "quantity"
+        FROM "StockLevel"
+        WHERE "productId" = ${productId}
+          AND "warehouseId" = ANY(${warehouseIds}::text[])
+        FOR UPDATE
+      `
+    : [];
   const held = new Map(levels.map((l) => [l.warehouseId, l.quantity]));
   const available = levels.reduce((sum, l) => sum + l.quantity, 0);
 

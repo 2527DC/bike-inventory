@@ -111,13 +111,13 @@ interface Props {
 function chipClass(active: boolean): string {
   return `min-h-[44px] w-full rounded-xl px-3 py-2 text-sm font-semibold transition-all focus-ring disabled:opacity-50 shadow-sm ${
     active
-      ? "bg-indigo-600 text-white shadow-indigo-200 dark:shadow-none"
-      : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+      ? "bg-indigo-600 text-white shadow-indigo-200"
+      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
   }`;
 }
 
 const selectClass =
-  "w-full min-h-[44px] appearance-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-sm font-medium text-slate-900 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
+  "w-full min-h-[44px] appearance-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-sm font-medium text-slate-900 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50";
 
 function ListState({ loading, error }: { loading: boolean; error: string | null }) {
   if (loading) {
@@ -164,13 +164,13 @@ function Side({
   const id = `${side}-warehouse-select`;
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+      <label htmlFor={id} className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
         {side === "to" && <ArrowRight className="h-3.5 w-3.5 text-indigo-500" />}
         {side === "from" ? `From (${word})` : `To (${word})`}
       </label>
 
       {options.length === 0 ? (
-        <p className="flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+        <p className="flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-700">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <span>{noneMessage}</span>
         </p>
@@ -204,8 +204,8 @@ function Side({
         <div
           className={`mt-2 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
             kind === "GODOWN"
-              ? "border-purple-200 bg-purple-50 text-purple-900 dark:border-purple-800 dark:bg-purple-950/30 dark:text-purple-200"
-              : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"
+              ? "border-purple-200 bg-purple-50 text-purple-900"
+              : "border-emerald-200 bg-emerald-50 text-emerald-900"
           }`}
         >
           <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">{word}</span>
@@ -235,9 +235,9 @@ export function RoutePicker({
   const toWord = KIND_WORD[kinds.to];
 
   return (
-    <Card className="mb-4 border-slate-200 shadow-sm dark:border-slate-800">
+    <Card className="mb-4 border-slate-200 shadow-sm">
       <CardContent className="p-3 sm:p-5">
-        <p className="mb-2 text-xs font-semibold text-slate-700 dark:text-slate-300">Transfer direction</p>
+        <p className="mb-2 text-xs font-semibold text-slate-700">Transfer direction</p>
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Transfer direction">
           {DIRECTIONS.map((m) => (
             <button
@@ -283,19 +283,19 @@ export function RoutePicker({
         )}
 
         {/* Q7: the document follows the two stores. */}
-        <div className="mt-4 flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/50">
-          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
-          <p className="text-xs text-slate-600 dark:text-slate-300">
+        <div className="mt-4 flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+          <p className="text-xs text-slate-600">
             {route.docType === null ? (
               <>Choose both sides to see which document travels with this transfer.</>
             ) : route.docType === "TAX_INVOICE" ? (
               <>
-                <span className="font-semibold text-slate-900 dark:text-white">Tax invoice required</span> — the stock
+                <span className="font-semibold text-slate-900">Tax invoice required</span> — the stock
                 moves between two stores. Raise it in Zoho Books and attach the PDF below.
               </>
             ) : (
               <>
-                <span className="font-semibold text-slate-900 dark:text-white">Delivery challan required</span> — the
+                <span className="font-semibold text-slate-900">Delivery challan required</span> — the
                 stock stays inside {route.fromWarehouse?.storeName}. Attach the challan, or a photo of the signed copy,
                 below.
               </>

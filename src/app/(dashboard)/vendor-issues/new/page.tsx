@@ -77,6 +77,7 @@ function NewVendorIssueForm() {
   // (/assembly?tab=tasks, plan 1709 Q5) sends `description` and, when known, `vendorId`.
   const searchParams = useSearchParams();
   const initialVendorId = searchParams.get("vendorId") ?? "";
+  const initialBrandName = searchParams.get("brandName") ?? "";
 
   const [issueSource, setIssueSource] = useState<"VENDOR" | "CLIENT">("VENDOR");
   const [clientName, setClientName] = useState("");
@@ -84,7 +85,10 @@ function NewVendorIssueForm() {
   const [vendors, setVendors] = useState<VendorOption[]>([]);
   const [bills, setBills] = useState<BillOption[]>([]);
   const [vendorId, setVendorId] = useState(initialVendorId);
-  const [issueType, setIssueType] = useState<string>("");
+  const [issueType, setIssueType] = useState<string>(() => {
+    const paramType = searchParams.get("issueType") ?? "";
+    return (ISSUE_TYPES as readonly string[]).includes(paramType) ? paramType : "";
+  });
   const [priority, setPriority] = useState<string>("MEDIUM");
   const [description, setDescription] = useState(() => (searchParams.get("description") ?? "").slice(0, 2000));
   const [ticketNo, setTicketNo] = useState("");
@@ -92,6 +96,9 @@ function NewVendorIssueForm() {
   const [billId, setBillId] = useState("");
   const [suggestedResolution, setSuggestedResolution] = useState("");
   const [docLink, setDocLink] = useState("");
+  const [isSupplierReturn, setIsSupplierReturn] = useState(false);
+  const [returnEWayBillNo, setReturnEWayBillNo] = useState("");
+  const [returnEWayBillRequired, setReturnEWayBillRequired] = useState(false);
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [compressPct, setCompressPct] = useState<number | null>(null);
@@ -130,13 +137,30 @@ function NewVendorIssueForm() {
   };
 
   useEffect(() => {
-    fetch("/api/vendors?limit=100")
-      .then((r) => r.json())
-      .then((res) => {
-        if (res.success) setVendors(res.data);
-      })
-      .catch(() => {});
-  }, []);
+    let cancelled = false;
+    (async () => {
+      const { data, error: vendorsError } = await apiTry<VendorOption[]>("/api/vendors?limit=100");
+      if (cancelled) return;
+      if (vendorsError || !Array.isArray(data)) {
+        if (vendorsError) log.warn("Failed to load vendors", { error: vendorsError });
+        return;
+      }
+      setVendors(data);
+      if (!initialVendorId && initialBrandName) {
+        const q = initialBrandName.toLowerCase();
+        const match = data.find(
+          (v) => v.name.toLowerCase().includes(q) || q.includes(v.name.toLowerCase().split(" ")[0] || "")
+        );
+        if (match) {
+          setVendorId(match.id);
+          setVendorSearch(`${match.name} (${match.code})`);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialVendorId, initialBrandName]);
 
   // A pre-filled vendor shows its name in the search box. It may not be in the first 100, so it
   // is read on its own.
@@ -151,7 +175,8 @@ function NewVendorIssueForm() {
         setVendorId("");
         return;
       }
-      setVendorSearch((current) => current || `${data.name} (${data.code})`);
+      setVendorId(data.id);
+      setVendorSearch(`${data.name} (${data.code})`);
     })();
     return () => {
       cancelled = true;
@@ -243,12 +268,17 @@ function NewVendorIssueForm() {
       setBillId("");
       return;
     }
-    fetch(`/api/bills?vendorId=${vendorId}&limit=50`)
-      .then((r) => r.json())
-      .then((res) => {
-        if (res.success) setBills(res.data);
-      })
-      .catch(() => {});
+    let cancelled = false;
+    (async () => {
+      const { data, error: billsErr } = await apiTry<BillOption[]>(`/api/bills?vendorId=${encodeURIComponent(vendorId)}&limit=50`);
+      if (cancelled) return;
+      if (!billsErr && Array.isArray(data)) {
+        setBills(data);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [vendorId]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -260,34 +290,36 @@ function NewVendorIssueForm() {
     setSubmitting(true);
     setError("");
 
-    try {
-      const res = await fetch("/api/vendor-issues", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          issueSource: issueSource,
-          vendorId: issueSource === "VENDOR" ? vendorId : undefined,
-          clientName: issueSource === "CLIENT" ? clientName.trim() : undefined,
-          clientPhone: issueSource === "CLIENT" ? (clientPhone.trim() || undefined) : undefined,
-          issueType,
-          description: description.trim(),
-          ticketNo: ticketNo.trim() || undefined,
-          serviceLocation: serviceLocation || undefined,
-          priority,
-          billId: billId || undefined,
-          photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
-          suggestedResolution: suggestedResolution.trim() || undefined,
-          docLink: docLink.trim() || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || "Failed to create issue");
-      router.push("/vendor-issues");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setSubmitting(false);
+    const ewbTag = isSupplierReturn
+      ? ` [SUPPLIER_RETURN | EWB:${returnEWayBillNo.trim() || (returnEWayBillRequired ? "REQUIRED_UNRESOLVED" : "NOT_REQUIRED")}]`
+      : "";
+    const finalDescription = `${description.trim()}${ewbTag}`;
+
+    const { error: submitError, status } = await apiTry("/api/vendor-issues", {
+      method: "POST",
+      json: {
+        issueSource,
+        vendorId: issueSource === "VENDOR" ? vendorId : undefined,
+        clientName: issueSource === "CLIENT" ? clientName.trim() : undefined,
+        clientPhone: issueSource === "CLIENT" ? (clientPhone.trim() || undefined) : undefined,
+        issueType,
+        description: finalDescription,
+        ticketNo: ticketNo.trim() || undefined,
+        serviceLocation: serviceLocation || undefined,
+        priority,
+        billId: billId || undefined,
+        photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
+        suggestedResolution: suggestedResolution.trim() || undefined,
+        docLink: docLink.trim() || undefined,
+      },
+    });
+    setSubmitting(false);
+    if (submitError) {
+      log.warn("Create vendor issue failed", { status, error: submitError });
+      setError(submitError);
+      return;
     }
+    router.push("/vendor-issues");
   }
 
   return (
@@ -378,27 +410,31 @@ function NewVendorIssueForm() {
           <label className="block text-sm font-medium text-slate-700 mb-1">
             Brand *
           </label>
-          <input
-            type="text"
-            placeholder="Search brand..."
-            value={vendorSearch}
-            onChange={(e) => {
-              setVendorSearch(e.target.value);
-              setShowVendorDropdown(true);
-              if (!e.target.value) { setVendorId(""); setBillId(""); }
-            }}
-            onFocus={() => setShowVendorDropdown(true)}
-            className="flex h-10 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
-          />
-          {vendorId && (
-            <button
-              type="button"
-              onClick={() => { setVendorId(""); setVendorSearch(""); setBillId(""); }}
-              className="absolute right-2 top-8 text-slate-400 hover:text-slate-600"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+          <div className="relative">
+            <input
+              type="text"
+              placeholder="Search brand..."
+              value={vendorSearch}
+              onChange={(e) => {
+                setVendorSearch(e.target.value);
+                setShowVendorDropdown(true);
+                setVendorId("");
+                setBillId("");
+              }}
+              onFocus={() => setShowVendorDropdown(true)}
+              className="flex h-10 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+            />
+            {(vendorId || vendorSearch) && (
+              <button
+                type="button"
+                aria-label="Clear brand"
+                onClick={() => { setVendorId(""); setVendorSearch(""); setBillId(""); }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
           {showVendorDropdown && filteredVendors.length > 0 && (
             <div className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
               {filteredVendors.map((v) => (
@@ -629,6 +665,67 @@ function NewVendorIssueForm() {
             className="flex h-10 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900"
           />
         </div>
+
+        {/* Supplier Return E-Way Bill Tracking (INV-071) */}
+        {issueSource === "VENDOR" && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isSupplierReturn}
+                  onChange={(e) => setIsSupplierReturn(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                Physical Return to Supplier / Brand Warehouse (INV-071)
+              </label>
+              {isSupplierReturn && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    returnEWayBillNo.trim()
+                      ? "bg-emerald-100 text-emerald-800"
+                      : returnEWayBillRequired
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-slate-200 text-slate-700"
+                  }`}
+                >
+                  {returnEWayBillNo.trim()
+                    ? `EWB Linked: ${returnEWayBillNo.trim()}`
+                    : returnEWayBillRequired
+                    ? "E-Way Bill Required — Unresolved"
+                    : "E-Way Bill Optional"}
+                </span>
+              )}
+            </div>
+            {isSupplierReturn && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <div>
+                  <label className="block text-[11px] text-slate-600 mb-1">
+                    Return E-Way Bill No. (12-digit EWB / Challan)
+                  </label>
+                  <input
+                    type="text"
+                    value={returnEWayBillNo}
+                    onChange={(e) => setReturnEWayBillNo(e.target.value)}
+                    placeholder="e.g. 181009988776"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono tabular-nums"
+                  />
+                </div>
+                <div className="flex items-end pb-1">
+                  <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={returnEWayBillRequired}
+                      onChange={(e) => setReturnEWayBillRequired(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    Consignment &ge; ₹50,000 / Inter-State (EWB Required)
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Bill (optional, only when vendor selected) */}
         {issueSource === "VENDOR" && vendorId && bills.length > 0 && (

@@ -13,7 +13,7 @@ import { LabelsTab } from "./_components/labels-tab";
 import { MyQueueTab } from "./_components/my-queue-tab";
 import { NoAssemblyTab } from "./_components/no-assembly-tab";
 import { TasksTab } from "./_components/tasks-tab";
-import { isTab, type AssemblyData, type AssemblyTask, type Mechanic, type Tab } from "./_components/types";
+import { isTab, type AssemblyData, type AssemblyTask, type Mechanic, type ServiceAssemblyLogRef, type Tab } from "./_components/types";
 
 const log = createLogger("assembly:page");
 
@@ -59,6 +59,7 @@ function AssemblyScreen() {
   const [myTasks, setMyTasks] = useState<AssemblyTask[]>([]);
   const [allTasks, setAllTasks] = useState<AssemblyTask[]>([]);
   const [mechanics, setMechanics] = useState<Mechanic[]>([]);
+  const [serviceAssemblyLogs, setServiceAssemblyLogs] = useState<ServiceAssemblyLogRef[]>([]);
   const [pendingTotal, setPendingTotal] = useState(0);
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -88,6 +89,7 @@ function AssemblyScreen() {
       } else if (all.data) {
         setAllTasks(all.data.tasks || []);
         setMechanics(all.data.mechanics || []);
+        setServiceAssemblyLogs(all.data.serviceAssemblyLogs || []);
         setPendingTotal(all.data.pendingTotal ?? 0);
       }
     }
@@ -175,7 +177,7 @@ function AssemblyScreen() {
 
       {/* Tab bar — for anyone with two or more tabs. Scrolls sideways on a phone rather than wrapping. */}
       {visibleTabs.length > 1 && (
-        <div className="-mx-1 overflow-x-auto px-1">
+        <div className="-mx-1 overflow-x-auto scrollbar-hide px-1">
           <div role="tablist" aria-label="Assembly views" className="flex min-w-max gap-1 rounded-xl bg-slate-100 p-1">
             {visibleTabs.map((key) => {
               const { label, icon: Icon } = TAB_META[key];
@@ -188,7 +190,7 @@ function AssemblyScreen() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => selectTab(key)}
-                  className={`flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-all focus-ring ${
+                  className={`flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-all focus-ring ${
                     selected ? "bg-white text-indigo-700 shadow-xs" : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -246,7 +248,13 @@ function AssemblyScreen() {
           }}
         />
       ) : tab === "tasks" ? (
-        <TasksTab tasks={allTasks} mechanics={mechanics} loading={loading} onChanged={() => void loadData()} />
+        <TasksTab
+          tasks={allTasks}
+          mechanics={mechanics}
+          serviceAssemblyLogs={serviceAssemblyLogs}
+          loading={loading}
+          onChanged={() => void loadData()}
+        />
       ) : tab === "mine" ? (
         <MyQueueTab tasks={myTasks} loading={loading} onChanged={() => void loadData()} onSuccess={showSuccess} />
       ) : tab === "no-assembly" ? (

@@ -1,42 +1,56 @@
 "use client";
 
-// The /stock list — plan 2109-stock-list-table-and-compact-cards, R1/R3–R6, Q1a/Q2a. Since 14 Oct
-// 2026 (owner) it is the ONLY layout, at every width: the phone cards are gone, the table scrolls
-// inside its own box, and the page pages through 100 rows at a time instead of "Load more".
-// One row per product; labels, colours and sort keys come from `stock-row.tsx`.
-// Render-only: the page owns the data, the sort state, the page number and every action.
-
+import { useId } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  ArrowDown, ArrowUp, CheckSquare, EyeOff, MapPin, PackagePlus, RefreshCw, RotateCcw, Square, Wrench,
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  CheckSquare,
+  EyeOff,
+  HelpCircle,
+  PackagePlus,
+  RefreshCw,
+  RotateCcw,
+  Square,
+  Wrench,
 } from "lucide-react";
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { isPlaceholderBrand, isPlaceholderCategory } from "@/lib/import-placeholders";
+import { isLowStock } from "@/lib/reorder";
 import { assemblyLevelLabel } from "@/lib/assembly-level";
 import { createLogger } from "@/lib/logger";
 import {
-  formatInr, hasUnits, stockAccent, stockBadge, stockColor, withoutCodes,
-  type StockProduct, type StockRowContext, type StockSort, type StockSortKey,
+  describeCondition,
+  formatInr,
+  formatLocationParts,
+  type StockProduct,
+  type StockRowContext,
+  type StockSort,
+  type StockSortKey,
 } from "./stock-row";
 import { StockRowMenu, type StockRowMenuItem } from "./stock-row-menu";
 
 const log = createLogger("stock:table");
 
-/**
- * The actions this person may take on this row, in the order the ⋮ menu lists them. Each grant
- * is checked here exactly as the buttons that came before checked it — the routes re-check.
- */
-function rowActions(p: StockProduct, ctx: StockRowContext): StockRowMenuItem[] {
+export function rowActions(p: StockProduct, ctx: StockRowContext): StockRowMenuItem[] {
   const items: StockRowMenuItem[] = [];
-  // Add stock directly, without a stock audit (plan 1410, R2). Active rows only — the route
-  // refuses an inactive product.
   if (ctx.mayAddStock && p.status === "ACTIVE") {
-    items.push({ key: "add-stock", label: "Add stock", tone: "text-emerald-700", icon: <PackagePlus className="h-4 w-4" />, onSelect: () => ctx.onAddStock(p) });
+    items.push({
+      key: "add-stock",
+      label: "Add stock",
+      tone: "text-emerald-700",
+      icon: <PackagePlus className="h-4 w-4" />,
+      onSelect: () => ctx.onAddStock(p),
+    });
   }
   if (ctx.mayReorder) {
-    items.push({ key: "reorder", label: "Reorder settings", tone: "text-blue-700", icon: <RefreshCw className="h-4 w-4" />, onSelect: () => ctx.onReorder(p) });
+    items.push({
+      key: "reorder",
+      label: "Reorder settings",
+      tone: "text-blue-700",
+      icon: <RefreshCw className="h-4 w-4" />,
+      onSelect: () => ctx.onReorder(p),
+    });
   }
   if (ctx.mayAssemblyLevel) {
     items.push({
@@ -48,243 +62,341 @@ function rowActions(p: StockProduct, ctx: StockRowContext): StockRowMenuItem[] {
     });
   }
   if (ctx.mayDeactivate && p.status === "ACTIVE") {
-    items.push({ key: "deactivate", label: "Deactivate", tone: "text-slate-700", icon: <EyeOff className="h-4 w-4" />, onSelect: () => ctx.onSetStatus(p, "INACTIVE") });
+    items.push({
+      key: "deactivate",
+      label: "Deactivate",
+      tone: "text-slate-700",
+      icon: <EyeOff className="h-4 w-4" />,
+      onSelect: () => ctx.onSetStatus(p, "INACTIVE"),
+    });
   }
   if (ctx.mayDeactivate && p.status === "INACTIVE") {
-    items.push({ key: "restore", label: "Restore", tone: "text-green-700", icon: <RotateCcw className="h-4 w-4" />, onSelect: () => ctx.onSetStatus(p, "ACTIVE") });
+    items.push({
+      key: "restore",
+      label: "Restore",
+      tone: "text-green-700",
+      icon: <RotateCcw className="h-4 w-4" />,
+      onSelect: () => ctx.onSetStatus(p, "ACTIVE"),
+    });
   }
   return items;
 }
 
 function SortHeader({
-  label, sortKey, sort, onSort, className,
+  label,
+  sortKey,
+  sort,
+  onSort,
+  align = "left",
+  className = "",
 }: {
   label: string;
   sortKey: StockSortKey;
   sort: StockSort;
   onSort: (key: StockSortKey) => void;
+  align?: "left" | "right";
   className?: string;
 }) {
   const active = sort.sortBy === sortKey;
-  const ariaSort = active ? (sort.sortOrder === "asc" ? "ascending" : "descending") : "none";
-  const alignRight = className?.includes("text-right");
+  // Per sortable-table guidance: set aria-sort ONLY on the actively sorted <th>; omit on others.
+  const ariaSort = active ? (sort.sortOrder === "asc" ? "ascending" : "descending") : undefined;
+
   return (
-    <TableHead aria-sort={ariaSort} className={className}>
+    <th
+      scope="col"
+      aria-sort={ariaSort}
+      className={`p-0 font-semibold ${align === "right" ? "text-right" : "text-left"} ${className}`}
+    >
       <button
         type="button"
         onClick={() => {
           log.debug("sort header clicked", { sortKey, wasActive: active, sortOrder: sort.sortOrder });
           onSort(sortKey);
         }}
-        className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-900 focus-ring rounded ${
-          active ? "text-slate-900" : ""
-        } ${alignRight ? "flex-row-reverse" : ""}`}
+        className={`w-full min-h-[36px] py-2.5 px-3 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.04em] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:-outline-offset-2 ${
+          align === "right" ? "justify-end flex-row-reverse" : "justify-start"
+        } ${active ? "text-slate-900" : "text-slate-600 hover:text-slate-900"}`}
       >
-        {label}
-        {active && (sort.sortOrder === "asc"
-          ? <ArrowUp className="h-3 w-3" aria-hidden />
-          : <ArrowDown className="h-3 w-3" aria-hidden />)}
+        <span>{label}</span>
+        {active &&
+          (sort.sortOrder === "asc" ? (
+            <ArrowUp className="h-3 w-3 shrink-0" aria-hidden="true" />
+          ) : (
+            <ArrowDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+          ))}
       </button>
-    </TableHead>
+    </th>
   );
 }
 
 export function StockTable({
-  products, ctx, sort, onSort,
+  products,
+  ctx,
+  sort,
+  onSort,
 }: {
   products: StockProduct[];
   ctx: StockRowContext;
   sort: StockSort;
   onSort: (key: StockSortKey) => void;
 }) {
-  const router = useRouter();
+  const captionId = useId();
   const showActions =
     !ctx.selectMode && (ctx.mayAddStock || ctx.mayReorder || ctx.mayAssemblyLevel || ctx.mayDeactivate);
 
-  function openRow(p: StockProduct) {
+  function handleRowClick(p: StockProduct) {
     if (ctx.selectMode) {
       ctx.onToggleSelect(p.id);
       return;
     }
-    router.push(ctx.hrefFor(p));
+    if (ctx.onInspect) {
+      ctx.onInspect(p);
+    }
   }
 
-  // The table scrolls INSIDE its own box, both ways, at every width — the page itself never
-  // scrolls sideways (14 Oct 2026: at ≥ 1280 px the box used to stop clipping, and the row
-  // actions ran off the right edge of the screen). Because this box is the scroll parent, the
-  // header sticks to the top of the box, which max-h keeps on screen; one page is 100 rows.
-  // min-w keeps the columns readable on a phone — narrower than that, the box scrolls sideways.
   return (
-    <div className="w-full max-w-full overflow-auto max-h-[70vh] overscroll-contain rounded-xl border border-slate-200 bg-white shadow-sm">
-      <table className="w-full min-w-[60rem] caption-bottom text-sm">
-        <TableHeader className="sticky top-0 z-10 shadow-[0_1px_0_0_rgb(226_232_240)]">
-          <TableRow className="hover:bg-transparent">
-            {ctx.selectMode && <TableHead className="w-10"><span className="sr-only">Select</span></TableHead>}
-            <SortHeader label="Product" sortKey="name" sort={sort} onSort={onSort} />
-            <TableHead>Brand · Category</TableHead>
-            <TableHead>Bin</TableHead>
-            <SortHeader label="Price" sortKey="sellingPrice" sort={sort} onSort={onSort} className="text-right" />
-            {ctx.showCost && (
-              <SortHeader label="Cost" sortKey="costPrice" sort={sort} onSort={onSort} className="text-right" />
+    <div
+      role="region"
+      aria-labelledby={captionId}
+      tabIndex={0}
+      className="w-full max-w-full overflow-x-auto max-h-[70vh] overscroll-contain focus-visible:outline-2 focus-visible:outline-blue-600"
+    >
+      <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
+        <caption id={captionId} className="sr-only">
+          Stock and inventory catalogue products
+        </caption>
+        <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-300">
+          <tr>
+            {ctx.selectMode && (
+              <th scope="col" className="py-2.5 px-3 w-10 text-center">
+                <span className="sr-only">Select</span>
+              </th>
             )}
-            <TableHead className="text-right" title="Assembled / Unassembled units">A / U</TableHead>
-            <SortHeader label="Stock" sortKey="currentStock" sort={sort} onSort={onSort} className="text-right" />
-            {showActions && <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+            <SortHeader label="Product & SKU" sortKey="name" sort={sort} onSort={onSort} className="w-[30%]" />
+            <SortHeader label="Stock units" sortKey="currentStock" sort={sort} onSort={onSort} className="w-[14%]" />
+            <th
+              scope="col"
+              className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600 w-[21%]"
+            >
+              Location
+            </th>
+            <SortHeader
+              label="Selling price"
+              sortKey="sellingPrice"
+              sort={sort}
+              onSort={onSort}
+              align="right"
+              className="w-[12%]"
+            />
+            {ctx.showCost && (
+              <SortHeader
+                label="Cost"
+                sortKey="costPrice"
+                sort={sort}
+                onSort={onSort}
+                align="right"
+                className="w-[10%]"
+              />
+            )}
+            <th
+              scope="col"
+              className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600 w-[18%]"
+            >
+              Condition
+            </th>
+            {showActions && (
+              <th scope="col" className="py-2.5 px-2 w-11 text-center">
+                <span className="sr-only">Actions</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-200 bg-white text-slate-900">
           {products.map((p) => {
-            const badge = stockBadge(p);
             const selected = ctx.selectedIds.has(p.id);
+            const inspected = !ctx.selectMode && ctx.inspectedId === p.id;
             const busy = ctx.busyId === p.id;
-            const accent = `border-l-4 ${stockAccent(p)}`;
-            const uncoded = withoutCodes(p);
+            const loc = formatLocationParts(p);
+            const cond = describeCondition(p);
+            const low = p.currentStock > 0 && isLowStock(p);
+            const out = p.currentStock <= 0;
+
+            const brandValid = p.brand && !isPlaceholderBrand(p.brand.name) ? p.brand.name : null;
+            const catValid = p.category && !isPlaceholderCategory(p.category.name) ? p.category.name : null;
+            const metaLine = [brandValid, catValid].filter(Boolean).join(" / ");
+
             return (
-              <TableRow
+              <tr
                 key={p.id}
-                onClick={() => openRow(p)}
-                aria-selected={ctx.selectMode ? selected : undefined}
-                className={`cursor-pointer ${selected && ctx.selectMode ? "bg-blue-50/40 hover:bg-blue-50/60" : ""}`}
+                onClick={() => handleRowClick(p)}
+                aria-selected={ctx.selectMode ? selected : inspected ? true : undefined}
+                className={`cursor-pointer transition-colors ${
+                  ctx.selectMode && selected
+                    ? "bg-blue-50/70 border-l-[3px] border-l-blue-600"
+                    : inspected
+                      ? "bg-blue-50/60 border-l-[3px] border-l-slate-900"
+                      : "hover:bg-slate-50/90"
+                }`}
               >
                 {ctx.selectMode && (
-                  <TableCell className={`py-2 ${accent}`}>
-                    {selected
-                      ? <CheckSquare className="h-5 w-5 text-blue-600" aria-label="Selected" />
-                      : <Square className="h-5 w-5 text-slate-300" aria-label="Not selected" />}
-                  </TableCell>
+                  <td className="py-2.5 px-3 text-center">
+                    {selected ? (
+                      <CheckSquare className="h-4.5 w-4.5 text-slate-900 inline-block" aria-label="Selected" />
+                    ) : (
+                      <Square className="h-4.5 w-4.5 text-slate-300 inline-block" aria-label="Not selected" />
+                    )}
+                  </td>
                 )}
 
-                {/* Product: name (2 lines max, full name on hover), SKU, then reorder + assembly
-                    level folded underneath (Q1a) — each only when set, as on the old card. */}
-                <TableCell className={`py-2 min-w-[14rem] max-w-[22rem] ${ctx.selectMode ? "" : accent}`}>
-                  {ctx.selectMode ? (
-                    <p className="text-sm font-semibold text-slate-900 line-clamp-2 break-words" title={p.name}>
-                      {p.name}
-                    </p>
-                  ) : (
-                    <Link
-                      href={ctx.hrefFor(p)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-sm font-semibold text-slate-900 line-clamp-2 break-words hover:underline focus-ring rounded"
-                      title={p.name}
-                    >
-                      {p.name}
-                    </Link>
-                  )}
-                  <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-400 tabular-nums mt-0.5">
-                    <span>{p.sku}</span>
-                    {p.reorderLevel > 0 && (
-                      <span>
-                        Reorder @ {p.reorderLevel}
-                        {p.reorderQty > 0 ? ` · order ${p.reorderQty}` : ""}
-                      </span>
+                {/* 1. Product & SKU */}
+                <td className="py-2.5 px-3 min-w-[14rem] max-w-[22rem]">
+                  <div className="flex items-start gap-2 min-w-0">
+                    {inspected && (
+                      <span className="mt-1 w-1 h-5 rounded-full bg-slate-900 shrink-0" aria-hidden="true" />
                     )}
-                    {p.assemblyLevel && (
-                      <span className="inline-flex items-center gap-0.5 text-slate-500">
-                        <Wrench className="h-3 w-3" aria-hidden /> Assembly {assemblyLevelLabel(p.assemblyLevel)}
-                      </span>
-                    )}
+                    <div className="min-w-0 flex-1">
+                      {ctx.selectMode ? (
+                        <p className="text-sm font-semibold text-slate-900 line-clamp-1" title={p.name}>
+                          {p.name}
+                        </p>
+                      ) : (
+                        <Link
+                          href={ctx.hrefFor(p)}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-sm font-semibold text-slate-900 hover:underline line-clamp-1 focus-visible:outline-2 focus-visible:outline-blue-600 rounded"
+                          title={`Open full details for ${p.name}`}
+                        >
+                          {p.name}
+                        </Link>
+                      )}
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 tabular-nums">
+                        <span className="font-mono font-medium text-slate-600">{p.sku}</span>
+                        {metaLine && (
+                          <>
+                            <span className="text-slate-300" aria-hidden="true">·</span>
+                            <span className="truncate max-w-[12rem] text-slate-500">{metaLine}</span>
+                          </>
+                        )}
+                        {p.reorderLevel > 0 && (
+                          <span className="text-[11px] text-slate-400">
+                            Reorder @{p.reorderLevel}
+                          </span>
+                        )}
+                        {p.assemblyLevel && (
+                          <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500">
+                            <Wrench className="h-2.5 w-2.5" aria-hidden="true" />
+                            {assemblyLevelLabel(p.assemblyLevel)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </TableCell>
+                </td>
 
-                {/* A placeholder is the ABSENCE of a brand/category — muted italic, never a pill. */}
-                <TableCell className="py-2 max-w-[11rem]">
-                  <div className="flex flex-col items-start gap-0.5">
-                  {p.brand ? (
-                    isPlaceholderBrand(p.brand.name) ? (
-                      <span className="text-xs italic text-slate-400">{p.brand.name}</span>
-                    ) : (
-                      <span className="inline-block max-w-full truncate rounded-full bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700" title={p.brand.name}>
-                        {p.brand.name}
-                      </span>
-                    )
-                  ) : (
-                    <span className="text-slate-300">—</span>
-                  )}
-                  {p.category ? (
-                    isPlaceholderCategory(p.category.name) ? (
-                      <span className="text-xs italic text-slate-400">{p.category.name}</span>
-                    ) : (
-                      <span className="inline-block max-w-full truncate rounded-full bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700" title={p.category.name}>
-                        {p.category.name}
-                      </span>
-                    )
-                  ) : null}
-                  </div>
-                </TableCell>
-
-                <TableCell className="py-2 max-w-[9rem]">
-                  {p.bin ? (
-                    <span className="flex items-center gap-0.5 text-xs text-slate-600" title={`${p.bin.code} — ${p.bin.location}`}>
-                      <MapPin className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
-                      <span className="truncate">{p.bin.code}</span>
+                {/* 2. Stock units (Quantity-first beside Product per Stitch) */}
+                <td className="py-2.5 px-3 whitespace-nowrap tabular-nums">
+                  {out ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-500">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400" aria-hidden="true" />
+                      <span>0 Out</span>
+                    </span>
+                  ) : low ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-[11px] font-semibold text-red-700">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-600" aria-hidden="true" />
+                      <span>{p.currentStock.toLocaleString("en-IN")} Low</span>
                     </span>
                   ) : (
-                    <span className="text-slate-300">—</span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50/80 border border-emerald-200 text-[11px] font-semibold text-slate-900">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+                      <span>{p.currentStock.toLocaleString("en-IN")} In stock</span>
+                    </span>
                   )}
-                </TableCell>
+                </td>
 
-                {/* Selling price is safe for everyone; MRP struck through only when it differs. */}
-                <TableCell className="py-2 text-right tabular-nums whitespace-nowrap">
+                {/* 3. Location */}
+                <td className="py-2.5 px-3 whitespace-nowrap">
+                  {loc.assigned ? (
+                    <span
+                      className="inline-block max-w-[13rem] truncate px-2 py-0.5 rounded bg-slate-100 text-xs font-medium text-slate-800 tabular-nums"
+                      title={loc.compact}
+                    >
+                      {loc.compact}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 border border-red-200/80 text-[11px] font-semibold text-red-800">
+                      <AlertTriangle className="h-3 w-3 shrink-0 text-red-600" aria-hidden="true" />
+                      <span>Location not assigned</span>
+                    </span>
+                  )}
+                </td>
+
+                {/* 4. Selling price */}
+                <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums">
                   <div className="text-sm font-semibold text-slate-900">{formatInr(p.sellingPrice)}</div>
                   {p.mrp > 0 && p.mrp !== p.sellingPrice && (
                     <div className="text-[11px] text-slate-400 line-through">{formatInr(p.mrp)}</div>
                   )}
-                </TableCell>
+                </td>
 
-                {/* Cost: only for `cost_price` holders (the API omits the field for anyone else),
-                    and only when > 0, so a missing cost never reads as ₹0. */}
+                {/* 5. Cost (only when permitted) */}
                 {ctx.showCost && (
-                  <TableCell className="py-2 text-right tabular-nums whitespace-nowrap text-xs text-slate-500">
+                  <td className="py-2.5 px-3 text-right whitespace-nowrap tabular-nums text-xs text-slate-500">
                     {(p.costPrice ?? 0) > 0 ? formatInr(p.costPrice ?? 0) : <span className="text-slate-300">—</span>}
-                  </TableCell>
+                  </td>
                 )}
 
-                {/* Assembled / Unassembled, from the live units — only when there are any, so a
-                    product with no unit codes does not print "0 / 0" as if none were built. */}
-                <TableCell className="py-2 text-right tabular-nums whitespace-nowrap text-xs">
-                  {hasUnits(p) ? (
-                    <div title={`Assembled ${p.assembledUnits} · Unassembled ${p.unassembledUnits}${p.noAssemblyUnits > 0 ? ` · No assembly ${p.noAssemblyUnits}` : ""}`}>
-                      <span className="text-emerald-700">{p.assembledUnits}</span>
-                      <span className="text-slate-400"> / </span>
-                      <span className="text-amber-700">{p.unassembledUnits}</span>
-                      {p.noAssemblyUnits > 0 && (
-                        <div className="text-[11px] text-slate-500">NA {p.noAssemblyUnits}</div>
+                {/* 6. Explicit Condition */}
+                <td className="py-2.5 px-3 whitespace-nowrap text-xs tabular-nums">
+                  {cond.kind === "no-assembly" ? (
+                    <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-[11px] font-medium text-slate-600">
+                      No assembly required
+                    </span>
+                  ) : cond.kind === "unrecorded" ? (
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-200/80 text-[11px] font-semibold text-amber-900"
+                      title="Stock is counted, but individual unit codes have not been recorded yet. A bin stock audit generates unit codes."
+                    >
+                      <HelpCircle className="h-3 w-3 shrink-0 text-amber-600" aria-hidden="true" />
+                      <span>Unit codes not recorded</span>
+                    </span>
+                  ) : cond.kind === "split" ? (
+                    <div>
+                      <span className={cond.assembled > 0 ? "font-semibold text-slate-900" : "text-slate-500"}>
+                        {cond.assembled} Assembled
+                      </span>
+                      <span className="mx-1 text-slate-300" aria-hidden="true">·</span>
+                      <span className={cond.unassembled > 0 ? "font-semibold text-slate-800" : "text-slate-500"}>
+                        {cond.unassembled} Unassembled
+                      </span>
+                      {cond.uncoded > 0 && (
+                        <div className="text-[11px] text-amber-700 mt-0.5">
+                          +{cond.uncoded.toLocaleString("en-IN")} without codes
+                        </div>
                       )}
                     </div>
                   ) : (
-                    <span className="text-slate-300">—</span>
+                    <span className="text-slate-400">0 Assembled · 0 Unassembled</span>
                   )}
-                </TableCell>
+                </td>
 
-                <TableCell className="py-2 text-right whitespace-nowrap">
-                  <div className="flex items-center justify-end gap-2">
-                    <span className={`text-lg font-bold tabular-nums ${stockColor(p)}`}>{p.currentStock}</span>
-                    <Badge variant={badge.variant} className="text-[10px] px-2">{badge.label}</Badge>
-                  </div>
-                  {/* Stock beyond the live units has no unit code (plan 1410, Q2) — added without
-                      codes, or never given any. A stock audit of the bin gives them codes. */}
-                  {uncoded > 0 && (
-                    <div
-                      className="text-[11px] text-slate-500 tabular-nums"
-                      title="These items are counted but have no unit codes yet. A stock audit of the bin gives them codes."
-                    >
-                      {uncoded.toLocaleString("en-IN")} without codes
-                    </div>
-                  )}
-                </TableCell>
-
-                {/* Hidden in select mode: the whole row is a checkbox target there. One ⋮ button
-                    opens the row's actions (owner, 14 Oct 2026) — see stock-row-menu.tsx. */}
+                {/* 7. Row Actions Menu */}
                 {showActions && (
-                  <TableCell className="py-2 text-right whitespace-nowrap w-12">
-                    <StockRowMenu productId={p.id} productName={p.name} items={rowActions(p, ctx)} disabled={busy} />
-                  </TableCell>
+                  <td
+                    className="py-2 px-2 text-center whitespace-nowrap w-11"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <StockRowMenu
+                      productId={p.id}
+                      productName={p.name}
+                      items={rowActions(p, ctx)}
+                      disabled={busy}
+                    />
+                  </td>
                 )}
-              </TableRow>
+              </tr>
             );
           })}
-        </TableBody>
+        </tbody>
       </table>
     </div>
   );

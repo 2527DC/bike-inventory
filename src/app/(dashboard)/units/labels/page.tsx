@@ -41,18 +41,18 @@ function LabelsPage() {
         <Link
           href="/bins"
           aria-label="Back to bins"
-          className="-ml-2 rounded-lg p-2 hover:bg-slate-100 focus-ring dark:hover:bg-slate-800"
+          className="-ml-2 rounded-lg p-2 hover:bg-slate-100 focus-ring"
         >
-          <ArrowLeft className="h-5 w-5 text-slate-600 dark:text-slate-300" />
+          <ArrowLeft className="h-5 w-5 text-slate-600" />
         </Link>
         <div className="min-w-0">
-          <h1 className="truncate text-lg font-bold text-slate-900 dark:text-white">Item labels</h1>
+          <h1 className="truncate text-lg font-bold text-slate-900">Item labels</h1>
           <p className="text-xs text-slate-500">{heading}</p>
         </div>
       </div>
 
       {!unitIds && !binId && !inboundShipmentId ? (
-        <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400 dark:border-slate-800">
+        <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400">
           Open this page from a bin, a shipment or after generating unit codes.
         </div>
       ) : (

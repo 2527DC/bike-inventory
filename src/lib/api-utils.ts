@@ -71,7 +71,8 @@ export function paginatedResponse(
   data: unknown[],
   total: number,
   page: number,
-  limit: number
+  limit: number,
+  extra?: Record<string, unknown>
 ) {
   return NextResponse.json({
     success: true,
@@ -83,6 +84,7 @@ export function paginatedResponse(
       totalPages: Math.ceil(total / limit),
       hasMore: page * limit < total,
     },
+    ...(extra ?? {}),
   });
 }
 

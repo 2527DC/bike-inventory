@@ -205,24 +205,27 @@ ${dataChunk}`;
           log.warn("could not read the AI error body; falling back to the message", { kind: aiErrorKind(readError) });
           body = { success: false, error: error instanceof Error ? error.message : "AI processing failed. Please try again." };
         }
+        const diag = { step: "ai_call", fileStats, filePreview };
         return Response.json(
-          { ...body, diagnostics: { step: "ai_call", fileStats, filePreview } },
+          { ...body, diagnostics: diag, data: { diagnostics: diag } },
           { status: aiRes.status },
         );
       }
     }
 
     if (transactions.length === 0) {
+      const diag = {
+        step: "no_transactions",
+        fileStats,
+        filePreview,
+        aiResponse: responseText.slice(0, 500),
+        hint: responseText.includes("[]") ? "AI returned empty array — file format may not be a standard bank statement" : "AI could not identify transaction rows in the data",
+      };
       return Response.json({
         success: false,
         error: "No transactions found in the uploaded file.",
-        diagnostics: {
-          step: "no_transactions",
-          fileStats,
-          filePreview,
-          aiResponse: responseText.slice(0, 500),
-          hint: responseText.includes("[]") ? "AI returned empty array — file format may not be a standard bank statement" : "AI could not identify transaction rows in the data",
-        },
+        diagnostics: diag,
+        data: { diagnostics: diag },
       }, { status: 400 });
     }
 

@@ -70,9 +70,20 @@ export function HeaderMenu({ className }: { className?: string }) {
     };
   }, [open]);
 
+  const allModuleRoutes = modules
+    .map((m) => m.route)
+    .filter((r): r is string => Boolean(r));
+
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
-    return pathname === href || pathname.startsWith(href + "/");
+    if (pathname === href) return true;
+    if (!pathname.startsWith(href + "/")) return false;
+    return !allModuleRoutes.some(
+      (other) =>
+        other !== href &&
+        other.length > href.length &&
+        (pathname === other || pathname.startsWith(other + "/"))
+    );
   }
 
   const groups = buildNavTree(modules);

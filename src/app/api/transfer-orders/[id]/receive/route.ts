@@ -85,7 +85,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             productId: true,
             quantity: true,
             toWarehouseId: true,
-            product: { select: { name: true } },
+            toBinId: true,
+            product: { select: { name: true, binId: true } },
           },
         },
       },
@@ -236,25 +237,54 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         );
       }
 
-      const arrived: typeof transferUnits = [];
+      const arrivedByItem: Array<{ item: (typeof order.items)[number]; tuList: typeof transferUnits; received: number }> = [];
+      let totalArrivedUnits = 0;
       for (const item of order.items) {
+        const received = submitted.get(item.id)!;
         const list = pool.get(item.productId) ?? [];
         // splice: a product on two lines draws from the same pool without double-counting.
-        arrived.push(...list.splice(0, submitted.get(item.id)!));
+        const lineUnits = list.splice(0, received);
+        arrivedByItem.push({ item, tuList: lineUnits, received });
+        totalArrivedUnits += lineUnits.length;
       }
       const missing = [...pool.values()].flat();
 
-      if (arrived.length > 0) {
-        await tx.transferOrderUnit.updateMany({
-          where: { id: { in: arrived.map((tu) => tu.id) } },
-          data: { receivedAt: new Date() },
-        });
-        await moveUnits(tx, arrived.map((tu) => tu.unitId), destId);
+      for (const { item, tuList, received } of arrivedByItem) {
+        if (tuList.length > 0) {
+          await tx.transferOrderUnit.updateMany({
+            where: { id: { in: tuList.map((tu) => tu.id) } },
+            data: { receivedAt: new Date() },
+          });
+          await moveUnits(tx, tuList.map((tu) => tu.unitId), destId, item.toBinId);
+        }
+        // Carry destination bin selection onto uncoded stock and unset Product.binId
+        if (item.toBinId && received > 0) {
+          const validDestBin = await tx.bin.findFirst({
+            where: { id: item.toBinId, warehouseId: destId, isActive: true },
+            select: { id: true },
+          });
+          if (validDestBin) {
+            const uncodedArrived = received - tuList.length;
+            if (uncodedArrived > 0) {
+              await tx.binStock.upsert({
+                where: { binId_productId: { binId: validDestBin.id, productId: item.productId } },
+                create: { binId: validDestBin.id, productId: item.productId, quantity: uncodedArrived },
+                update: { quantity: { increment: uncodedArrived } },
+              });
+            }
+            if (!item.product.binId) {
+              await tx.product.update({
+                where: { id: item.productId },
+                data: { binId: validDestBin.id },
+              });
+            }
+          }
+        }
       }
       if (missing.length > 0) {
         await retireUnits(tx, missing.map((tu) => tu.unitId), "LOST");
       }
-      const unitMoves = { arrived: arrived.length, lost: missing.length };
+      const unitMoves = { arrived: totalArrivedUnits, lost: missing.length };
 
       // ── A SHORT RECEIPT IS AN APPROVER ERROR (plan 1709, Part D, R26) ────────────────────
       //

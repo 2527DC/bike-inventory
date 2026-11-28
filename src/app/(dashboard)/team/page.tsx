@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Users, Plus, Shield, Search, Pencil, UserCheck, UserX, Trash2,
+  Users, Plus, Shield, Search, Pencil, UserCheck, UserX, Trash2, Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -173,6 +173,11 @@ export default function TeamPage() {
           <p className="text-xs text-slate-500 tabular-nums">{meta.total} members</p>
         </div>
         <div className="flex gap-2">
+          <Link href="/team/attendance">
+            <Button size="sm" variant="outline" className="text-xs">
+              <Clock className="h-3.5 w-3.5 mr-1" />Attendance &amp; Payroll
+            </Button>
+          </Link>
           {canView("roles") && (
             <Link href="/team/permissions">
               <Button size="sm" variant="outline" className="text-xs">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   ArrowLeft, Upload, FileSpreadsheet, Loader2, CheckCircle2,
@@ -8,6 +8,11 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { apiTry } from "@/lib/api-client";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("accounts:bank-upload");
+const BANK_ACCOUNTS = ["ICICI", "HDFC Hub", "Centre HDFC", "Dhanlaxmi"] as const;
 
 interface StatementItem {
   id: string;
@@ -49,23 +54,29 @@ export default function BankUploadPage() {
   const [statements, setStatements] = useState<StatementItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [bank, setBank] = useState("HDFC");
+  const [bank, setBank] = useState<string>("ICICI");
+  const [bankFilter, setBankFilter] = useState<string>("ALL");
+  const [periodFilter, setPeriodFilter] = useState<"ALL" | "7D" | "30D">("ALL");
   const [error, setError] = useState("");
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
   const [showDiag, setShowDiag] = useState(false);
   const [success, setSuccess] = useState("");
   const [step, setStep] = useState<UploadStep>("idle");
 
-  const fetchStatements = () => {
+  const fetchStatements = useCallback(async () => {
     setLoading(true);
-    fetch("/api/bank-statements")
-      .then((r) => r.json())
-      .then((res) => { if (res.success) setStatements(res.data); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  };
+    const { data, error: fetchError } = await apiTry<StatementItem[]>("/api/bank-statements");
+    if (!fetchError && data) {
+      setStatements(data);
+    } else if (fetchError) {
+      log.warn("Failed to load bank statements", { error: fetchError });
+    }
+    setLoading(false);
+  }, []);
 
-  useEffect(() => { fetchStatements(); }, []);
+  useEffect(() => {
+    void fetchStatements();
+  }, [fetchStatements]);
 
   const handleUpload = async (file: File) => {
     setUploading(true);
@@ -84,21 +95,27 @@ export default function BankUploadPage() {
       await new Promise((r) => setTimeout(r, 400));
       setStep("parsing");
 
-      const res = await fetch("/api/bank-statements", { method: "POST", body: formData });
-      const data = await res.json();
+      const res = await apiTry<{ txnCount: number; matchedCount: number; flaggedCount: number }>(
+        "/api/bank-statements",
+        { method: "POST", body: formData }
+      );
 
-      if (!data.success) {
+      if (res.error || !res.data) {
         setStep("error");
-        setError(data.error || "Upload failed");
-        if (data.diagnostics) setDiagnostics(data.diagnostics);
+        setError(res.error || "Upload failed");
+        const errDiag = (res.errorData as { diagnostics?: Diagnostics } | undefined)?.diagnostics;
+        if (errDiag) {
+          setDiagnostics(errDiag);
+        }
+        log.warn("Bank statement upload failed", { bank, status: res.status, error: res.error });
       } else {
         setStep("matching");
         await new Promise((r) => setTimeout(r, 300));
         setStep("done");
         setSuccess(
-          `Processed ${data.data.txnCount} transactions. ${data.data.matchedCount} matched, ${data.data.flaggedCount} flagged.`
+          `Processed ${res.data.txnCount} transactions. ${res.data.matchedCount} matched, ${res.data.flaggedCount} flagged.`
         );
-        fetchStatements();
+        void fetchStatements();
       }
     } catch {
       setStep("error");
@@ -126,18 +143,19 @@ export default function BankUploadPage() {
         <CardContent className="p-4">
           <div className="text-center mb-3">
             <FileSpreadsheet className="h-8 w-8 text-slate-400 mx-auto mb-1" />
-            <p className="text-sm font-medium text-slate-700">Upload Bank Statement</p>
-            <p className="text-[10px] text-slate-400">CSV or XLS from HDFC / ICICI</p>
+            <p className="text-sm font-medium text-slate-700">Upload Weekly Bank Statement</p>
+            <p className="text-[10px] text-slate-500">CSV or XLS from ICICI, HDFC Hub, Centre HDFC, or Dhanlaxmi</p>
           </div>
 
           {/* Bank Selector */}
-          <div className="flex gap-2 justify-center mb-3">
-            {["HDFC", "ICICI"].map((b) => (
+          <div className="flex flex-wrap gap-2 justify-center mb-3">
+            {BANK_ACCOUNTS.map((b) => (
               <button
                 key={b}
+                type="button"
                 onClick={() => setBank(b)}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  bank === b ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                  bank === b ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
                 {b}
@@ -270,7 +288,33 @@ export default function BankUploadPage() {
       )}
 
       {/* Past Statements */}
-      <h2 className="text-sm font-semibold text-slate-900 mb-2">Past Uploads</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h2 className="text-sm font-semibold text-slate-900">Past Uploads</h2>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            value={bankFilter}
+            onChange={(e) => setBankFilter(e.target.value)}
+            className="h-7 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700"
+          >
+            <option value="ALL">All 4 Banks</option>
+            {BANK_ACCOUNTS.map((b) => (
+              <option key={b} value={b}>{b}</option>
+            ))}
+          </select>
+          {(["ALL", "7D", "30D"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPeriodFilter(p)}
+              className={`px-2 py-1 rounded-md text-[10px] font-semibold ${
+                periodFilter === p ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {p === "ALL" ? "All Weeks" : p === "7D" ? "This Week" : "Last 30 Days"}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-8">
@@ -283,7 +327,14 @@ export default function BankUploadPage() {
         </div>
       ) : (
         <div className="space-y-2">
-          {statements.map((s) => (
+          {statements
+            .filter((s) => bankFilter === "ALL" || s.bank === bankFilter)
+            .filter((s) => {
+              if (periodFilter === "ALL") return true;
+              const days = periodFilter === "7D" ? 7 : 30;
+              return Date.now() - new Date(s.createdAt).getTime() <= days * 86400000;
+            })
+            .map((s) => (
             <Link key={s.id} href={`/accounts/reconcile/${s.id}`}>
               <Card className="hover:border-slate-300 transition-colors mb-2">
                 <CardContent className="p-3">

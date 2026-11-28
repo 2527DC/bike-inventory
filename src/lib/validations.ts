@@ -40,7 +40,7 @@ export const productSchema = z.object({
   sellingPrice: z.number().min(0).optional(),
   mrp: z.number().min(0).optional(),
   gstRate: z.number().min(0).max(100).optional(),
-  hsnCode: z.string().optional(),
+  hsnCode: z.string().trim().regex(/^(\d{4,8})?$/, "HSN code must be 4 to 8 digits").nullable().optional(),
   minStock: z.number().int().min(0).optional(),
   maxStock: z.number().int().min(0).optional(),
   reorderLevel: z.number().int().min(0).optional(),

@@ -33,7 +33,13 @@ const productSelect = {
   name: true,
   sku: true,
   assemblyLevel: true,
-  brand: { select: { id: true, name: true } },
+  brand: {
+    select: {
+      id: true,
+      name: true,
+      vendors: { select: { vendorId: true }, orderBy: { isPrimary: "desc" }, take: 1 },
+    },
+  },
   category: { select: { id: true, name: true } },
 } as const;
 
@@ -141,7 +147,7 @@ export async function GET(req: NextRequest) {
     if (status) where.status = status as Prisma.AssemblyTaskWhereInput["status"];
     if (level) where.level = level;
 
-    const [rawTasks, pendingRows, pendingCount, mechanics] = await Promise.all([
+    const [rawTasks, pendingRows, pendingCount, mechanics, serviceAssemblyLogs] = await Promise.all([
       prisma.assemblyTask.findMany({
         where,
         include: {
@@ -178,6 +184,20 @@ export async function GET(req: NextRequest) {
             orderBy: { name: "asc" },
           })
         : Promise.resolve([]),
+      returnSupervisorData
+        ? prisma.assemblyLog.findMany({
+            select: {
+              id: true,
+              mechanicId: true,
+              assemblyType: true,
+              bikeModel: true,
+              notes: true,
+              createdAt: true,
+              mechanic: { select: { id: true, name: true, email: true } },
+            },
+            orderBy: { createdAt: "desc" },
+          })
+        : Promise.resolve([]),
     ]);
 
     // ★ builds first (R20). Array.prototype.sort is stable, so unstarred keep the query order.
@@ -185,7 +205,10 @@ export async function GET(req: NextRequest) {
       .map((t) => {
         const { reservedForDelivery, inboundShipment, ...unit } = t.unit;
         const vendorId =
-          inboundShipment?.vendorBill?.vendorId ?? inboundShipment?.brand?.vendors[0]?.vendorId ?? null;
+          inboundShipment?.vendorBill?.vendorId ??
+          inboundShipment?.brand?.vendors[0]?.vendorId ??
+          unit.product.brand.vendors[0]?.vendorId ??
+          null;
         return { delivery: reservedForDelivery, row: { ...t, unit: { ...unit, reservedFor: reservedFor(reservedForDelivery), vendorId } } };
       })
       .sort((a, b) => compareStar(a.delivery, b.delivery))
@@ -205,6 +228,7 @@ export async function GET(req: NextRequest) {
       tasks,
       pendingUnits: pendingRows?.pendingUnits ?? [],
       mechanics,
+      serviceAssemblyLogs,
       isSupervisor,
       pendingTotal,
       starredTotal: pendingRows?.starredTotal ?? 0,

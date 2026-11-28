@@ -1,4 +1,5 @@
 import { createLogger } from "@/lib/logger";
+import { reconcileWarehouseReservations } from "@/lib/deliveries/floor-stock";
 import { FINAL_UNIT_STATUSES, LIVE_UNIT_STATUSES, type Tx } from "./constants";
 import { syncBinStock } from "./bin-stock";
 import { cancelOpenTasks } from "./tasks";
@@ -23,26 +24,79 @@ async function binsOf(tx: Tx, unitIds: string[]): Promise<string[]> {
  * no bin). `nonAssemblable` is kept — that stamp is what survives a transfer (P6).
  * Returns the bins they left, already recounted.
  */
-export async function moveUnits(tx: Tx, unitIds: string[], destWarehouseId: string): Promise<string[]> {
+export async function moveUnits(
+  tx: Tx,
+  unitIds: string[],
+  destWarehouseId: string,
+  destBinId?: string | null
+): Promise<string[]> {
   const ids = [...new Set(unitIds)];
   if (ids.length === 0) return [];
   const sourceBins = await binsOf(tx, ids);
   const movable = { id: { in: ids }, status: { notIn: FINAL_UNIT_STATUSES } };
 
+  const validDestBin = destBinId
+    ? await tx.bin.findFirst({
+        where: { id: destBinId, warehouseId: destWarehouseId, isActive: true },
+        select: { id: true, nonAssemblable: true },
+      })
+    : null;
+
   const built = await tx.inventoryUnit.updateMany({
-    where: { ...movable, assembledAt: { not: null } },
-    data: { warehouseId: destWarehouseId, binId: null, status: "ASSEMBLED" },
+    where: {
+      ...movable,
+      assembledAt: { not: null },
+      ...(validDestBin && !validDestBin.nonAssemblable ? { nonAssemblable: false } : {}),
+    },
+    data: {
+      warehouseId: destWarehouseId,
+      binId: validDestBin?.id ?? null,
+      status: "ASSEMBLED",
+      ...(validDestBin?.nonAssemblable ? { nonAssemblable: true } : {}),
+    },
   });
+  // If destBin is assemblable, any built nonAssemblable item still moves to destWarehouse without violating P6
+  const builtFallback =
+    validDestBin && !validDestBin.nonAssemblable
+      ? await tx.inventoryUnit.updateMany({
+          where: { ...movable, assembledAt: { not: null }, nonAssemblable: true },
+          data: { warehouseId: destWarehouseId, binId: null, status: "ASSEMBLED" },
+        })
+      : { count: 0 };
+
   const unbuilt = await tx.inventoryUnit.updateMany({
-    where: { ...movable, assembledAt: null },
-    data: { warehouseId: destWarehouseId, binId: null, status: "RECEIVED" },
+    where: {
+      ...movable,
+      assembledAt: null,
+      ...(validDestBin && !validDestBin.nonAssemblable ? { nonAssemblable: false } : {}),
+    },
+    data: {
+      warehouseId: destWarehouseId,
+      binId: validDestBin?.id ?? null,
+      status: validDestBin ? "PUT_AWAY" : "RECEIVED",
+      ...(validDestBin?.nonAssemblable ? { nonAssemblable: true } : {}),
+    },
   });
-  const moved = built.count + unbuilt.count;
+  const unbuiltFallback =
+    validDestBin && !validDestBin.nonAssemblable
+      ? await tx.inventoryUnit.updateMany({
+          where: { ...movable, assembledAt: null, nonAssemblable: true },
+          data: { warehouseId: destWarehouseId, binId: null, status: "RECEIVED" },
+        })
+      : { count: 0 };
+
+  const moved = built.count + builtFallback.count + unbuilt.count + unbuiltFallback.count;
   if (moved !== ids.length) {
     logMove.warn("some units were not movable (already sold, lost or reset)", { requested: ids.length, moved });
   }
-  await syncBinStock(tx, sourceBins);
-  logMove.info("units moved", { destWarehouseId, moved, assembled: built.count, sourceBins: sourceBins.length });
+  await syncBinStock(tx, [...sourceBins, validDestBin?.id ?? null]);
+  logMove.info("units moved", {
+    destWarehouseId,
+    destBinId: validDestBin?.id ?? null,
+    moved,
+    assembled: built.count + builtFallback.count,
+    sourceBins: sourceBins.length,
+  });
   return sourceBins;
 }
 
@@ -114,9 +168,27 @@ export async function retireUnits(tx: Tx, unitIds: string[], status: "LOST" | "R
   const ids = [...new Set(unitIds)];
   if (ids.length === 0) return 0;
   let total = 0;
+  const affectedHolds = new Map<string, Set<string>>(); // `${productId}|${warehouseId}` -> Set<deliveryId>
+
   // Chunked so a warehouse reset of thousands of units stays inside Postgres' bind limit.
   for (let i = 0; i < ids.length; i += 1000) {
     const chunk = ids.slice(i, i + 1000);
+    const heldRows = await tx.inventoryUnit.findMany({
+      where: {
+        id: { in: chunk },
+        status: { notIn: FINAL_UNIT_STATUSES },
+        reservedForDeliveryId: { not: null },
+      },
+      select: { productId: true, warehouseId: true, reservedForDeliveryId: true },
+    });
+    for (const r of heldRows) {
+      if (!r.reservedForDeliveryId) continue;
+      const key = `${r.productId}|${r.warehouseId}`;
+      const set = affectedHolds.get(key) ?? new Set<string>();
+      set.add(r.reservedForDeliveryId);
+      affectedHolds.set(key, set);
+    }
+
     const sourceBins = await binsOf(tx, chunk);
     const { count } = await tx.inventoryUnit.updateMany({
       where: { id: { in: chunk }, status: { notIn: FINAL_UNIT_STATUSES } },
@@ -126,6 +198,13 @@ export async function retireUnits(tx: Tx, unitIds: string[], status: "LOST" | "R
     await cancelOpenTasks(tx, chunk, status === "RESET" ? "stock reset" : "unit lost");
     await syncBinStock(tx, sourceBins);
   }
+
+  // Reconcile delivery reservation totals when retired units carried an outward reservation
+  for (const [key, deliveryIds] of affectedHolds) {
+    const [productId, warehouseId] = key.split("|");
+    await reconcileWarehouseReservations(tx, productId, warehouseId, [...deliveryIds]);
+  }
+
   if (total !== ids.length) {
     logRetire.warn("some units were already sold, lost or reset", { requested: ids.length, retired: total, status });
   }

@@ -72,7 +72,7 @@ export default function MorePage() {
     <div>
       {/* User Card — opens /profile: push on this device, my devices, my notification mutes
           (plan 2809; the mutes moved there from here) */}
-      <Link href="/profile" className="block mb-4 focus-ring rounded-xl">
+      <Link href="/profile" className="block mb-3 focus-ring rounded-xl">
         <Card>
           <CardContent className="p-4 flex items-center gap-3">
             <div className="h-12 w-12 rounded-full bg-slate-200 flex items-center justify-center">
@@ -86,6 +86,26 @@ export default function MorePage() {
               <p className="text-[11px] text-slate-500 mt-1">Profile, push notifications and devices</p>
             </div>
             <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
+          </CardContent>
+        </Card>
+      </Link>
+
+      {/* INV-095: 8 Oct Srinu & Owner Recovered Requirements Registry */}
+      <Link href="/more/requirements" className="block mb-4 focus-ring rounded-xl">
+        <Card className="border-indigo-200 bg-indigo-50/40">
+          <CardContent className="p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-bold text-slate-900">
+                  8 Oct Srinu &amp; Owner Requirements Registry
+                </p>
+                <Badge className="bg-indigo-100 text-indigo-800 text-[10px]">INV-095</Badge>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                Recovered R1–R28 &amp; floor operations requirements linked to bounded INV-* tickets and live screens
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 text-indigo-600 shrink-0" />
           </CardContent>
         </Card>
       </Link>

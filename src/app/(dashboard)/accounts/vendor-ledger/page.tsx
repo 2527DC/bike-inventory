@@ -8,11 +8,16 @@ import { Input } from "@/components/ui/input";
 import { ExportButtons } from "@/components/export-buttons";
 import { exportToExcel, exportToPDF, type ExportColumn } from "@/lib/export";
 import { useDebounce } from "@/hooks/use-debounce";
+import { apiTry } from "@/lib/api-client";
+import { createLogger } from "@/lib/logger";
+import { ZohoCreditsVerificationCard } from "./_components/zoho-credits-verification-card";
+
+const log = createLogger("accounts:vendor-ledger");
 
 interface LedgerEntry {
   id: string;
   date: string;
-  type: "BILL" | "PAYMENT";
+  type: "BILL" | "PAYMENT" | "CREDIT_NOTE" | "DEBIT_NOTE";
   description: string;
   debit: number;
   credit: number;
@@ -40,12 +45,21 @@ interface VendorItem {
 }
 
 const LEDGER_COLUMNS: ExportColumn[] = [
-  { header: "Date", key: "date", format: (v) => new Date(String(v)).toLocaleDateString("en-IN") },
+  {
+    header: "Date",
+    key: "date",
+    format: (v) => {
+      const d = new Date(String(v));
+      return isNaN(d.getTime())
+        ? String(v ?? "")
+        : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    },
+  },
   { header: "Type", key: "type" },
   { header: "Description", key: "description" },
-  { header: "Debit (Bill)", key: "debit", format: (v) => Number(v) > 0 ? `₹${Number(v).toLocaleString("en-IN")}` : "" },
-  { header: "Credit (Payment)", key: "credit", format: (v) => Number(v) > 0 ? `₹${Number(v).toLocaleString("en-IN")}` : "" },
-  { header: "Balance", key: "balance", format: (v) => `₹${Number(v).toLocaleString("en-IN")}` },
+  { header: "Debit (Bill)", key: "debit", align: "right", format: (v) => Number(v) > 0 ? `₹${Number(v).toLocaleString("en-IN")}` : "" },
+  { header: "Credit (Payment)", key: "credit", align: "right", format: (v) => Number(v) > 0 ? `₹${Number(v).toLocaleString("en-IN")}` : "" },
+  { header: "Balance", key: "balance", align: "right", format: (v) => `₹${Number(v).toLocaleString("en-IN")}` },
   { header: "Reference", key: "reference" },
 ];
 
@@ -56,33 +70,36 @@ function formatCurrency(amount: number) {
 export default function VendorLedgerPage() {
   const [vendors, setVendors] = useState<VendorItem[]>([]);
   const [selectedVendor, setSelectedVendor] = useState<string>("");
+  const [billedToFilter, setBilledToFilter] = useState<"ALL" | "HUB" | "CENTRE">("ALL");
   const [ledger, setLedger] = useState<VendorLedger | null>(null);
   const [loading, setLoading] = useState(true);
   const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search);
 
   // Fetch vendor list
   useEffect(() => {
-    fetch("/api/vendors?limit=200")
-      .then((r) => r.json())
-      .then((res) => {
-        if (res.success) setVendors(res.data);
+    apiTry<VendorItem[]>("/api/vendors?limit=200")
+      .then(({ data, error }) => {
+        if (!error && data) setVendors(data);
+        else if (error) log.warn("Failed to load vendors", { error });
       })
-      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  // Fetch ledger when vendor selected
+  // Fetch ledger when vendor or billedTo filter changes
   useEffect(() => {
     if (!selectedVendor) { setLedger(null); return; }
     setLedgerLoading(true);
-    fetch(`/api/vendors/${selectedVendor}/ledger`)
-      .then((r) => r.json())
-      .then((res) => { if (res.success) setLedger(res.data); })
-      .catch(() => {})
+    const qs = billedToFilter !== "ALL" ? `?billedTo=${billedToFilter}` : "";
+    apiTry<VendorLedger>(`/api/vendors/${selectedVendor}/ledger${qs}`)
+      .then(({ data, error }) => {
+        if (!error && data) setLedger(data);
+        else if (error) log.warn("Failed to load vendor ledger", { selectedVendor, error });
+      })
       .finally(() => setLedgerLoading(false));
-  }, [selectedVendor]);
+  }, [selectedVendor, billedToFilter, reloadTick]);
 
   const filteredVendors = vendors.filter((v) =>
     !debouncedSearch || v.name.toLowerCase().includes(debouncedSearch.toLowerCase()) || v.code.toLowerCase().includes(debouncedSearch.toLowerCase())
@@ -100,6 +117,30 @@ export default function VendorLedgerPage() {
         <div className="relative mb-3">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <Input placeholder="Search vendor..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+        </div>
+
+        {/* Store / Entity Filter (BCH vs BCC) */}
+        <div className="flex items-center gap-1.5 mb-3">
+          {(
+            [
+              { key: "ALL", label: "All Stores (BCH + BCC)" },
+              { key: "HUB", label: "BCH (Hub)" },
+              { key: "CENTRE", label: "BCC (Centre)" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => setBilledToFilter(opt.key)}
+              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                billedToFilter === opt.key
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
 
         {loading ? (
@@ -143,17 +184,76 @@ export default function VendorLedgerPage() {
         </div>
         {ledger && (
           <ExportButtons
-            onExcel={() => exportToExcel(
-              [{ date: "2026-04-01", type: "OPENING", description: "Opening Balance", debit: ledger.openingBalance, credit: 0, balance: ledger.openingBalance, reference: "FY 2026-27" }, ...ledger.entries] as unknown as Record<string, unknown>[],
-              LEDGER_COLUMNS, `ledger-${ledger.vendor.code}`
-            )}
-            onPDF={() => exportToPDF(
-              `Vendor Ledger: ${ledger.vendor.name}`,
-              [{ date: "2026-04-01", type: "OPENING", description: "Opening Balance", debit: ledger.openingBalance, credit: 0, balance: ledger.openingBalance, reference: "FY 2026-27" }, ...ledger.entries] as unknown as Record<string, unknown>[],
-              LEDGER_COLUMNS, `ledger-${ledger.vendor.code}`
-            )}
+            onExcel={() => {
+              const exportRows = [
+                { date: "2026-04-01", type: "OPENING", description: "Opening Balance (FY 2026-27)", debit: ledger.openingBalance, credit: 0, balance: ledger.openingBalance, reference: "FY 2026-27" },
+                ...ledger.entries,
+                { date: new Date().toISOString(), type: "CLOSING", description: "Closing Balance & Totals", debit: ledger.totalBills, credit: ledger.totalPayments, balance: ledger.currentBalance, reference: "Net Due" },
+              ] as unknown as Record<string, unknown>[];
+              exportToExcel(
+                exportRows,
+                LEDGER_COLUMNS,
+                `ledger-${ledger.vendor.code}${billedToFilter === "HUB" ? "-bch" : billedToFilter === "CENTRE" ? "-bcc" : ""}`
+              );
+            }}
+            onPDF={() => {
+              const scopeLabel =
+                billedToFilter === "HUB"
+                  ? "BCH (Hub)"
+                  : billedToFilter === "CENTRE"
+                  ? "BCC (Centre)"
+                  : "All Stores (BCH + BCC)";
+              const exportRows = [
+                { date: "2026-04-01", type: "OPENING", description: "Opening Balance (FY 2026-27)", debit: ledger.openingBalance, credit: 0, balance: ledger.openingBalance, reference: "FY 2026-27" },
+                ...ledger.entries,
+                { date: new Date().toISOString(), type: "CLOSING", description: "Closing Balance & Totals", debit: ledger.totalBills, credit: ledger.totalPayments, balance: ledger.currentBalance, reference: "Net Due" },
+              ] as unknown as Record<string, unknown>[];
+              exportToPDF(
+                `Vendor Ledger Statement — ${ledger.vendor.name}`,
+                exportRows,
+                LEDGER_COLUMNS,
+                `ledger-${ledger.vendor.code}${billedToFilter === "HUB" ? "-bch" : billedToFilter === "CENTRE" ? "-bcc" : ""}`,
+                {
+                  subtitle: `Vendor Code: ${ledger.vendor.code}   |   Store Scope: ${scopeLabel}   |   Financial Year: FY 2026-27`,
+                  summaryCards: [
+                    { label: "Opening Balance (Apr 1)", value: formatCurrency(ledger.openingBalance) },
+                    { label: "Total Bills (+Debit)", value: formatCurrency(ledger.totalBills), tone: "danger" },
+                    { label: "Total Paid (-Credit)", value: formatCurrency(ledger.totalPayments), tone: "success" },
+                    {
+                      label: "Closing Balance Due",
+                      value: formatCurrency(ledger.currentBalance),
+                      tone: ledger.currentBalance > 0 ? "danger" : "success",
+                    },
+                  ],
+                }
+              );
+            }}
           />
         )}
+      </div>
+
+      {/* Store / Entity Filter inside Vendor Ledger */}
+      <div className="flex items-center gap-1.5 mb-3">
+        {(
+          [
+            { key: "ALL", label: "All Stores (BCH + BCC)" },
+            { key: "HUB", label: "BCH (Hub)" },
+            { key: "CENTRE", label: "BCC (Centre)" },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.key}
+            type="button"
+            onClick={() => setBilledToFilter(opt.key)}
+            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+              billedToFilter === opt.key
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
       </div>
 
       {ledgerLoading ? (
@@ -192,6 +292,13 @@ export default function VendorLedgerPage() {
             </Card>
           </div>
 
+          {/* Zoho Credit/Debit Notes & Brand Credit Verification (INV-064, INV-067) */}
+          <ZohoCreditsVerificationCard
+            vendorId={ledger.vendor.id}
+            vendorName={ledger.vendor.name}
+            onLedgerChanged={() => setReloadTick((t) => t + 1)}
+          />
+
           {/* Ledger Table */}
           <div className="border rounded-lg overflow-hidden">
             {/* Opening balance row */}
@@ -202,7 +309,7 @@ export default function VendorLedgerPage() {
             </div>
 
             {ledger.entries.map((entry) => (
-              <div key={entry.id} className={`flex items-center px-3 py-2.5 border-t text-[11px] ${entry.type === "PAYMENT" ? "bg-green-50/30" : ""}`}>
+              <div key={entry.id} className={`flex items-center px-3 py-2.5 border-t text-[11px] ${entry.type === "PAYMENT" || entry.type === "CREDIT_NOTE" ? "bg-green-50/30" : ""}`}>
                 <span className="w-16 text-slate-500 shrink-0">
                   {new Date(entry.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}
                 </span>
@@ -210,7 +317,7 @@ export default function VendorLedgerPage() {
                   <p className="text-slate-700 truncate">{entry.description}</p>
                   <p className="text-[9px] text-slate-400">{entry.reference}</p>
                 </div>
-                {entry.type === "BILL" ? (
+                {entry.debit > 0 ? (
                   <span className="w-20 text-right text-red-600 font-medium shrink-0">+{formatCurrency(entry.debit)}</span>
                 ) : (
                   <span className="w-20 text-right text-green-600 font-medium shrink-0">-{formatCurrency(entry.credit)}</span>

@@ -216,6 +216,15 @@ export const ENDPOINTS = {
     purpose:
       "item_id -> category_id for every item, so the category import files each product under its Zoho category (plan 1709, R47). Read only",
   },
+  "items.search.inventory": {
+    key: "items.search.inventory",
+    method: "GET",
+    path: "/items?search_text|sku&filter_by=Status.All&per_page",
+    providers: INVENTORY_ONLY,
+    owner: "InventoryClient.searchItems",
+    purpose:
+      "Direct SKU or name lookup across all Zoho items (including inactive items) when a searched SKU is absent from the active catalog",
+  },
 } as const satisfies Record<string, EndpointSpec>;
 
 export type EndpointKey = keyof typeof ENDPOINTS;

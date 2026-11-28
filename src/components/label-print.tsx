@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Printer, Loader2, Minus, Plus } from "lucide-react";
 import { loadTemplate, formatFieldValue, type LabelTemplate } from "@/lib/label-template";
+import { apiTry } from "@/lib/api-client";
 
 interface LabelPrintProps {
   product: {
@@ -26,17 +27,13 @@ export function LabelPrintButton({ product }: LabelPrintProps) {
   }, []);
 
   const generateBarcode = useCallback(async () => {
-    try {
-      const res = await fetch("/api/barcode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: product.sku, type: "code128" }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setBarcodeImg(data.image);
-      }
-    } catch { /* */ }
+    const { data, error } = await apiTry<{ image: string }>("/api/barcode", {
+      method: "POST",
+      json: { text: product.sku, type: "code128" },
+    });
+    if (!error && data?.image) {
+      setBarcodeImg(data.image);
+    }
   }, [product.sku]);
 
   useEffect(() => { generateBarcode(); }, [generateBarcode]);
@@ -47,19 +44,22 @@ export function LabelPrintButton({ product }: LabelPrintProps) {
 
     const visibleElements = template.elements.filter((el) => el.visible);
 
+    const maxBarcodeMm = Math.max(4, template.height - template.padding * 2 - 11);
+    const effectiveBarcodeMm = Math.min(template.barcodeHeight, maxBarcodeMm);
+
     // Build label HTML
     let labelHtml = "";
     for (const el of visibleElements) {
       if (el.type === "barcode") {
         if (barcodeImg) {
-          labelHtml += `<div style="text-align:center;margin:1mm 0;">
-            <img src="${barcodeImg}" style="height:${template.barcodeHeight}mm;object-fit:contain;" />
+          labelHtml += `<div style="text-align:center;margin:0.5mm 0;flex-shrink:0;">
+            <img src="${barcodeImg}" style="height:${effectiveBarcodeMm}mm;object-fit:contain;" />
           </div>`;
         }
       } else {
         const value = formatFieldValue(el.field, product);
         if (!value) continue;
-        labelHtml += `<p style="font-size:${el.fontSize}pt;font-weight:${el.bold ? "bold" : "normal"};text-align:${el.align};line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;">${value}</p>`;
+        labelHtml += `<p style="font-size:${el.fontSize}pt;font-weight:${el.bold ? "bold" : "normal"};text-align:${el.align};line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;flex-shrink:0;">${value}</p>`;
       }
     }
 

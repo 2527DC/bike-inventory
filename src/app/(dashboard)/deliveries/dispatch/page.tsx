@@ -1,10 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Truck, CheckCircle2, Loader2, MapPin, Navigation, AlertTriangle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
+import { apiTry } from "@/lib/api-client";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("deliveries:batch-dispatch");
 
 interface ScheduledDelivery {
   id: string;
@@ -166,10 +171,20 @@ function buildMapsUrl(sorted: ScheduledDelivery[]): string {
 }
 
 export default function DispatchPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>}>
+      <DispatchPageContent />
+    </Suspense>
+  );
+}
+
+function DispatchPageContent() {
+  const searchParams = useSearchParams();
+  const initialSelectId = searchParams.get("select") || "";
   const [deliveries, setDeliveries] = useState<ScheduledDelivery[]>([]);
   const [outDeliveries, setOutDeliveries] = useState<ScheduledDelivery[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => (initialSelectId ? new Set([initialSelectId]) : new Set()));
   const [selectedOut, setSelectedOut] = useState<Set<string>>(new Set());
   const [dispatching, setDispatching] = useState(false);
   const [delivering, setDelivering] = useState(false);
@@ -180,16 +195,27 @@ export default function DispatchPage() {
   const [routeMode, setRouteMode] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/deliveries?status=SCHEDULED&limit=100&sortBy=scheduledDate").then((r) => r.json()),
-      fetch("/api/deliveries?status=OUT_FOR_DELIVERY&limit=100").then((r) => r.json()),
-    ])
-      .then(([schedRes, outRes]) => {
-        if (schedRes.success) setDeliveries(schedRes.data);
-        if (outRes.success) setOutDeliveries(outRes.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    (async () => {
+      const [schedRes, outRes] = await Promise.all([
+        apiTry<ScheduledDelivery[]>("/api/deliveries?status=SCHEDULED&zone=BANGALORE&limit=100&sortBy=scheduledDate"),
+        apiTry<ScheduledDelivery[]>("/api/deliveries?status=OUT_FOR_DELIVERY&zone=BANGALORE&limit=100"),
+      ]);
+      if (cancelled) return;
+      if (schedRes.error) {
+        log.warn("scheduled bangalore deliveries load failed", { status: schedRes.status, message: schedRes.error });
+        setActionError(schedRes.error);
+      } else if (schedRes.data) {
+        setDeliveries(schedRes.data);
+      }
+      if (outRes.error) {
+        log.warn("out-for-delivery bangalore deliveries load failed", { status: outRes.status, message: outRes.error });
+      } else if (outRes.data) {
+        setOutDeliveries(outRes.data);
+      }
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   const toggleSelect = (id: string) => {
@@ -211,49 +237,46 @@ export default function DispatchPage() {
   const handleDispatch = async () => {
     if (selected.size === 0) return;
     setDispatching(true);
-    try {
-      const dispatched = deliveries.filter((d) => selected.has(d.id));
-      const res = await fetch("/api/deliveries/batch", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deliveryIds: Array.from(selected), action: "OUT_FOR_DELIVERY" }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setActionError(json.error || "Dispatch failed");
-        return;
-      }
-      // Screenshottable receipt of what just went out, for the WhatsApp group.
-      const rows = dispatched.slice(0, 8).map((d) => ({ label: d.customerName, value: d.invoiceNo }));
-      if (dispatched.length > 8) rows.push({ label: `+ ${dispatched.length - 8} more`, value: "" });
-      setReceipt({
-        referenceId: dispatched.length === 1 ? dispatched[0].invoiceNo : `${dispatched.length} orders dispatched`,
-        items: rows,
-      });
-      setDeliveries((prev) => prev.filter((d) => !selected.has(d.id)));
-      setSelected(new Set());
-    } catch (e) { setActionError(e instanceof Error ? e.message : "Dispatch failed"); }
-    finally { setDispatching(false); }
+    setActionError("");
+    const dispatched = deliveries.filter((d) => selected.has(d.id));
+    const { error, status } = await apiTry("/api/deliveries/batch", {
+      method: "PUT",
+      json: { deliveryIds: Array.from(selected), action: "OUT_FOR_DELIVERY" },
+    });
+    setDispatching(false);
+    if (error) {
+      log.warn("batch dispatch failed", { status, count: selected.size });
+      setActionError(error);
+      return;
+    }
+    // Screenshottable receipt of what just went out, for the WhatsApp group.
+    const rows = dispatched.slice(0, 8).map((d) => ({ label: d.customerName, value: d.invoiceNo }));
+    if (dispatched.length > 8) rows.push({ label: `+ ${dispatched.length - 8} more`, value: "" });
+    setReceipt({
+      referenceId: dispatched.length === 1 ? dispatched[0].invoiceNo : `${dispatched.length} orders dispatched`,
+      items: rows,
+    });
+    setDeliveries((prev) => prev.filter((d) => !selected.has(d.id)));
+    setOutDeliveries((prev) => [...dispatched, ...prev]);
+    setSelected(new Set());
   };
 
   const handleDelivered = async () => {
     if (selectedOut.size === 0) return;
     setDelivering(true);
-    try {
-      const res = await fetch("/api/deliveries/batch", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deliveryIds: Array.from(selectedOut), action: "DELIVERED" }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setActionError(json.error || "Mark delivered failed");
-        return;
-      }
-      setOutDeliveries((prev) => prev.filter((d) => !selectedOut.has(d.id)));
-      setSelectedOut(new Set());
-    } catch (e) { setActionError(e instanceof Error ? e.message : "Mark delivered failed"); }
-    finally { setDelivering(false); }
+    setActionError("");
+    const { error, status } = await apiTry("/api/deliveries/batch", {
+      method: "PUT",
+      json: { deliveryIds: Array.from(selectedOut), action: "DELIVERED" },
+    });
+    setDelivering(false);
+    if (error) {
+      log.warn("batch mark delivered failed", { status, count: selectedOut.size });
+      setActionError(error);
+      return;
+    }
+    setOutDeliveries((prev) => prev.filter((d) => !selectedOut.has(d.id)));
+    setSelectedOut(new Set());
   };
 
   // ── Route computation for selected deliveries ──

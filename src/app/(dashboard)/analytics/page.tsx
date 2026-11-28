@@ -20,6 +20,10 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { usePermissions } from "@/lib/use-permissions";
 import { useStores } from "@/hooks/use-sites";
+import { apiTry } from "@/lib/api-client";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("analytics:dashboard");
 
 // Only sites with a doorway can be counted. Derived from the shared location config rather
 // than a second hardcoded list — the app already has three competing location vocabularies
@@ -115,46 +119,45 @@ export default function AnalyticsPage() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    try {
-      const params = new URLSearchParams({ store: storeId });
-      if (date) params.set("date", date);
+    if (!storeId) return;
+    const params = new URLSearchParams({ store: storeId });
+    if (date) params.set("date", date);
 
-      const res = await fetch(`/api/analytics/dashboard?${params}`);
-      const json = await res.json();
+    const { data: dashData, error: dashError } = await apiTry<Dashboard>(
+      `/api/analytics/dashboard?${params}`
+    );
 
-      if (!json.success) throw new Error(json.error || "Dashboard unavailable");
-
-      setData(json.data);
-      // The server owns "what today is" — it computes the business date in Asia/Kolkata,
-      // which is not necessarily the browser's date. Seed the picker from the response
-      // rather than from the client clock.
-      if (!date) setDate(json.data.date);
-      setError("");
-      setNeedsDevice(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Dashboard unavailable");
-    } finally {
+    if (dashError || !dashData) {
+      log.warn("Analytics dashboard fetch failed", { storeId, date, error: dashError });
+      setError(dashError || "Dashboard unavailable");
       setLoading(false);
+      return;
     }
+
+    setData(dashData);
+    // The server owns "what today is" — it computes the business date in Asia/Kolkata,
+    // which is not necessarily the browser's date. Seed the picker from the response
+    // rather than from the client clock.
+    if (!date) setDate(dashData.date);
+    setError("");
+    setNeedsDevice(false);
+    setLoading(false);
   }, [storeId, date]);
 
   // Loads once on mount. The auto-refresh interval was removed along with the
   // scheduled jobs — use the refresh control instead.
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || !storeId) return;
     void load();
-  }, [allowed, load]);
+  }, [allowed, storeId, load]);
 
   // A fresh install has no devices, so nothing can ever report footfall. Say so, and say
   // what to do about it, rather than showing a page of zeros that looks like a dead store.
   useEffect(() => {
     if (!allowed) return;
-    fetch("/api/analytics/devices")
-      .then((r) => r.json())
-      .then((j) => {
-        if (j.success) setNeedsDevice(j.data.length === 0);
-      })
-      .catch(() => {});
+    apiTry<unknown[]>("/api/analytics/devices").then(({ data: devList, error: devErr }) => {
+      if (!devErr && Array.isArray(devList)) setNeedsDevice(devList.length === 0);
+    });
   }, [allowed]);
 
   if (!permsReady) return <SkeletonList />;

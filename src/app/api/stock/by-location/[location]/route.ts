@@ -31,7 +31,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ loc
   try {
     await requireFeature("stock", "view");
     const { location } = await params;
-    const code = decodeURIComponent(location).toUpperCase();
+    const rawCode = decodeURIComponent(location).toUpperCase();
+    const LOCATION_ALIASES: Record<string, string> = {
+      BCH_FLOOR: "BCH_STORE",
+      BCC_FLOOR: "BCC_STORE",
+    };
+    const code = LOCATION_ALIASES[rawCode] ?? rawCode;
 
     const warehouse = await warehouseByCode(code);
     const store = warehouse ? null : await storeByCode(code);

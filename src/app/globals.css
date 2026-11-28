@@ -1,6 +1,12 @@
 @import "tailwindcss";
 
+/* BCH OPS is strictly light-mode only (design-system/bch-ops/MASTER.md).
+   Lock Tailwind v4's `dark:` variant to an explicit `.dark` class (never set) instead of
+   the OS `prefers-color-scheme: dark` media query, and force native controls to light mode. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #0f172a;
   --bottom-nav-height: 64px;

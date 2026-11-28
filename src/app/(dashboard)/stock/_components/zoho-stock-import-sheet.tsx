@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useId } from "react";
 import {
   Cloud,
   Loader2,
@@ -9,10 +9,11 @@ import {
   CheckSquare,
   Square,
   Search,
-  Sparkles,
-  Package,
   Layers,
   Tags,
+  Database,
+  RefreshCw,
+  Calendar,
   AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,11 +30,16 @@ export interface ZohoProductItem {
   sku: string;
   sellingPrice: number;
   costPrice?: number;
+  gstRate?: number;
+  hsnCode?: string;
   brandName?: string | null;
   brandIsNew?: boolean;
   categoryName?: string | null;
+  categoryId?: string;
   categoryIsNew?: boolean;
   status: "new" | "update";
+  zohoStatus: "active" | "inactive";
+  modifiedDate?: string;
   raw?: Record<string, unknown>;
 }
 
@@ -46,7 +52,18 @@ export interface ZohoPreviewCounts {
   update?: number;
   existing?: number;
   newBrands?: number;
+  brandsToCreate?: number;
   newCategories?: number;
+  categoriesToCreate?: number;
+}
+
+export interface ZohoCacheMeta {
+  hasCache?: boolean;
+  source?: "cache" | "delta" | "full";
+  cachedCatalogTotal: number;
+  cachedAt: string | null;
+  apiCallsMade?: number;
+  deltaUpdatedCount?: number;
 }
 
 export interface ZohoPreviewApiResponse {
@@ -55,6 +72,14 @@ export interface ZohoPreviewApiResponse {
   rows?: Record<string, unknown>[];
   counts?: ZohoPreviewCounts;
   summary?: ZohoPreviewCounts;
+  cache?: ZohoCacheMeta;
+  lookupQuery?: string;
+  window?: {
+    mode: "preset" | "custom" | "all";
+    from: string;
+    to: string;
+    days?: number;
+  };
 }
 
 export interface ZohoImportApiResponse {
@@ -81,7 +106,44 @@ export interface ZohoStockImportSheetProps {
 }
 
 type ImportStep = "idle" | "previewing" | "review" | "importing" | "success";
-type RangeDays = 3 | 7 | 30;
+type WindowPreset = "3" | "7" | "30" | "180" | "365" | "all" | "custom";
+
+const WINDOW_OPTIONS: { key: WindowPreset; label: string }[] = [
+  { key: "3", label: "3 days" },
+  { key: "7", label: "7 days" },
+  { key: "30", label: "30 days" },
+  { key: "180", label: "6 months" },
+  { key: "365", label: "1 year" },
+  { key: "all", label: "All Active" },
+  { key: "custom", label: "From → To" },
+];
+
+function getTodayIstStr(): string {
+  const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
+  return `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    ist.getUTCDate()
+  ).padStart(2, "0")}`;
+}
+
+function getDaysAgoIstStr(daysBack: number): string {
+  const istMs = Date.now() + 5.5 * 3600 * 1000 - daysBack * 86400 * 1000;
+  const d = new Date(istMs);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(
+    d.getUTCDate()
+  ).padStart(2, "0")}`;
+}
+
+function formatCacheTimestamp(iso: string | null | undefined): string {
+  if (!iso) return "Not cached yet";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 function normalizeProductItem(item: Record<string, unknown>, idx: number): ZohoProductItem {
   const zohoId = String(
@@ -95,10 +157,16 @@ function normalizeProductItem(item: Record<string, unknown>, idx: number): ZohoP
     item.costPrice !== undefined && item.costPrice !== null
       ? Number(item.costPrice)
       : item.purchaseRate !== undefined && item.purchaseRate !== null
-      ? Number(item.purchaseRate)
-      : item.cost !== undefined && item.cost !== null
-      ? Number(item.cost)
-      : undefined;
+        ? Number(item.purchaseRate)
+        : item.cost !== undefined && item.cost !== null
+          ? Number(item.cost)
+          : undefined;
+
+  const gstRate =
+    typeof item.gstRate === "number" && !Number.isNaN(item.gstRate) ? item.gstRate : undefined;
+  const hsnCode = typeof item.hsnCode === "string" ? item.hsnCode : undefined;
+  const categoryId = typeof item.categoryId === "string" ? item.categoryId : undefined;
+  const modifiedDate = typeof item.modifiedDate === "string" ? item.modifiedDate : undefined;
 
   const brandObj =
     item.brand && typeof item.brand === "object" ? (item.brand as { name?: string }) : null;
@@ -106,8 +174,8 @@ function normalizeProductItem(item: Record<string, unknown>, idx: number): ZohoP
     typeof item.brandName === "string"
       ? item.brandName
       : typeof item.brand === "string"
-      ? item.brand
-      : brandObj?.name || null;
+        ? item.brand
+        : brandObj?.name || null;
 
   const brandIsNew = Boolean(
     item.brandIsNew === true ||
@@ -124,8 +192,8 @@ function normalizeProductItem(item: Record<string, unknown>, idx: number): ZohoP
     typeof item.categoryName === "string"
       ? item.categoryName
       : typeof item.category === "string"
-      ? item.category
-      : catObj?.name || null;
+        ? item.category
+        : catObj?.name || null;
 
   const categoryIsNew = Boolean(
     item.categoryIsNew === true ||
@@ -135,9 +203,10 @@ function normalizeProductItem(item: Record<string, unknown>, idx: number): ZohoP
   );
 
   const status: "new" | "update" =
-    item.status === "new" || item.isNew === true || item.status === "create"
-      ? "new"
-      : "update";
+    item.status === "new" || item.isNew === true || item.status === "create" ? "new" : "update";
+
+  const zohoStatus: "active" | "inactive" =
+    item.zohoStatus === "inactive" ? "inactive" : "active";
 
   return {
     zohoId,
@@ -145,26 +214,56 @@ function normalizeProductItem(item: Record<string, unknown>, idx: number): ZohoP
     sku,
     sellingPrice,
     costPrice,
+    gstRate,
+    hsnCode,
     brandName,
     brandIsNew,
     categoryName,
+    categoryId,
     categoryIsNew,
     status,
+    zohoStatus,
+    modifiedDate,
     raw: item,
   };
 }
+
+const PAGE_RENDER_SIZE = 80;
+const IMPORT_BATCH_SIZE = 250;
 
 export function ZohoStockImportSheet({
   isOpen,
   onClose,
   onImportComplete,
 }: ZohoStockImportSheetProps) {
+  const fromInputId = useId();
+  const toInputId = useId();
+  const rangeErrorId = useId();
+  const searchInputId = useId();
+  const quickLookupInputId = useId();
+
   const [step, setStep] = useState<ImportStep>("idle");
-  const [days, setDays] = useState<RangeDays>(7);
+  const [preset, setPreset] = useState<WindowPreset>("7");
+  const [fromDate, setFromDate] = useState<string>(() => getDaysAgoIstStr(30));
+  const [toDate, setToDate] = useState<string>(() => getTodayIstStr());
+  const [dateRangeError, setDateRangeError] = useState<string | null>(null);
+  const [quickSkuQuery, setQuickSkuQuery] = useState("");
+
+  const [cacheMeta, setCacheMeta] = useState<ZohoCacheMeta | null>(null);
   const [products, setProducts] = useState<ZohoProductItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_RENDER_SIZE);
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
+
+  // Direct Zoho Lookup state (includes Inactive Zoho items when search misses active catalog)
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupSearchedFor, setLookupSearchedFor] = useState<string | null>(null);
+  const [directLookupItems, setDirectLookupItems] = useState<ZohoProductItem[]>([]);
+  const [selectedLookupIds, setSelectedLookupIds] = useState<Set<string>>(new Set());
 
   const [summaryStats, setSummaryStats] = useState({
     totalActive: 0,
@@ -181,17 +280,33 @@ export function ZohoStockImportSheet({
     createdCategories: number;
   } | null>(null);
 
-  // Reset internal state when sheet opens
+  // Check lightweight PostgreSQL cache metadata on open (0 Zoho API calls)
   useEffect(() => {
-    if (isOpen) {
-      setStep("idle");
-      setDays(7);
-      setProducts([]);
-      setSelectedIds(new Set());
-      setSearch("");
-      setError(null);
-      setImportResult(null);
-    }
+    if (!isOpen) return;
+    setStep("idle");
+    setPreset("7");
+    setFromDate(getDaysAgoIstStr(30));
+    setToDate(getTodayIstStr());
+    setDateRangeError(null);
+    setQuickSkuQuery("");
+    setProducts([]);
+    setSelectedIds(new Set());
+    setSearch("");
+    setVisibleCount(PAGE_RENDER_SIZE);
+    setImportProgress(null);
+    setLookupLoading(false);
+    setLookupSearchedFor(null);
+    setDirectLookupItems([]);
+    setSelectedLookupIds(new Set());
+    setError(null);
+    setImportResult(null);
+
+    void (async () => {
+      const res = await apiTry<{ cache?: ZohoCacheMeta }>("/api/stock/zoho-preview?metaOnly=1");
+      if (res.data?.cache) {
+        setCacheMeta(res.data.cache);
+      }
+    })();
   }, [isOpen]);
 
   const handleClose = useCallback(() => {
@@ -199,32 +314,138 @@ export function ZohoStockImportSheet({
     onClose();
   }, [step, onClose]);
 
+  const validateCustomDates = useCallback((fromVal: string, toVal: string): string | null => {
+    if (!fromVal || !toVal) {
+      return "Please select both From and To dates.";
+    }
+    if (fromVal > toVal) {
+      return `From date (${fromVal}) must be on or before To date (${toVal}).`;
+    }
+    return null;
+  }, []);
+
+  const runDirectZohoLookup = useCallback(
+    async (rawQuery: string, openIntoReview = false) => {
+      const q = rawQuery.trim();
+      if (!q) return;
+
+      if (openIntoReview) {
+        setStep("previewing");
+      }
+      setLookupLoading(true);
+      setError(null);
+
+      const res = await apiTry<ZohoPreviewApiResponse>(
+        `/api/stock/zoho-preview?lookup=${encodeURIComponent(q)}`,
+        { timeoutMs: 45_000 }
+      );
+
+      setLookupLoading(false);
+
+      if (res.error || !res.data) {
+        if (openIntoReview) {
+          setError(res.error || `Failed to look up "${q}" in Zoho Inventory.`);
+          setStep("idle");
+        }
+        return;
+      }
+
+      const rawList = res.data.items || res.data.products || [];
+      const normalized = rawList.map((item, idx) =>
+        normalizeProductItem(item as Record<string, unknown>, idx)
+      );
+
+      if (openIntoReview) {
+        // Standalone SKU lookup from idle screen
+        setProducts(normalized);
+        // Auto-select active matches; leave inactive matches unticked so staff choose deliberately
+        setSelectedIds(
+          new Set(normalized.filter((p) => p.zohoStatus === "active").map((p) => p.zohoId))
+        );
+        setSearch("");
+        setLookupSearchedFor(q);
+        setDirectLookupItems([]);
+        setSelectedLookupIds(new Set());
+        setSummaryStats({
+          totalActive: normalized.length,
+          newProducts: normalized.filter((p) => p.status === "new").length,
+          existingProducts: normalized.filter((p) => p.status === "update").length,
+          newBrands: new Set(
+            normalized.filter((p) => p.brandIsNew && p.brandName).map((p) => p.brandName)
+          ).size,
+          newCategories: new Set(
+            normalized.filter((p) => p.categoryIsNew && p.categoryName).map((p) => p.categoryName)
+          ).size,
+        });
+        setStep("review");
+      } else {
+        // Fallback lookup inside review screen when active catalog search returned 0 matches
+        setLookupSearchedFor(q);
+        setDirectLookupItems(normalized);
+        setSelectedLookupIds(
+          new Set(normalized.filter((p) => p.zohoStatus === "active").map((p) => p.zohoId))
+        );
+      }
+    },
+    []
+  );
+
   const fetchPreview = useCallback(
-    async (selectedRange: RangeDays) => {
+    async (
+      targetPreset: WindowPreset,
+      opts?: {
+        customFrom?: string;
+        customTo?: string;
+        syncMode?: "cache" | "delta" | "full";
+      }
+    ) => {
+      const activeFrom = opts?.customFrom ?? fromDate;
+      const activeTo = opts?.customTo ?? toDate;
+      const syncMode = opts?.syncMode ?? "cache";
+
+      if (targetPreset === "custom") {
+        const validationMsg = validateCustomDates(activeFrom, activeTo);
+        if (validationMsg) {
+          setDateRangeError(validationMsg);
+          return;
+        }
+      }
+      setDateRangeError(null);
+
       setStep("previewing");
       setError(null);
       setProducts([]);
       setSelectedIds(new Set());
       setSearch("");
+      setVisibleCount(PAGE_RENDER_SIZE);
+      setLookupSearchedFor(null);
+      setDirectLookupItems([]);
+      setSelectedLookupIds(new Set());
 
       try {
-        log.info("Fetching active products from Zoho", { days: selectedRange });
-        const queryUrl = `/api/stock/zoho-preview?days=${selectedRange}`;
-
-        // Attempt GET first
-        let res = await apiTry<ZohoPreviewApiResponse>(queryUrl, { timeoutMs: 90_000 });
-
-        // If GET returned 405 Method Not Allowed, fallback to POST with json payload
-        if (res.error && (res.error.includes("405") || res.error.includes("Method Not Allowed"))) {
-          log.warn("GET /api/stock/zoho-preview returned 405, attempting POST fallback", {
-            days: selectedRange,
-          });
-          res = await apiTry<ZohoPreviewApiResponse>("/api/stock/zoho-preview", {
-            method: "POST",
-            json: { days: selectedRange },
-            timeoutMs: 90_000,
-          });
+        const qs = new URLSearchParams();
+        if (targetPreset === "all") {
+          qs.set("mode", "all");
+        } else if (targetPreset === "custom") {
+          qs.set("mode", "custom");
+          qs.set("from", activeFrom);
+          qs.set("to", activeTo);
+        } else {
+          qs.set("days", targetPreset);
         }
+        qs.set("syncMode", syncMode);
+
+        log.info("Fetching Zoho product preview", {
+          preset: targetPreset,
+          syncMode,
+          from: targetPreset === "custom" ? activeFrom : undefined,
+          to: targetPreset === "custom" ? activeTo : undefined,
+        });
+
+        const res = await apiTry<ZohoPreviewApiResponse>(
+          `/api/stock/zoho-preview?${qs.toString()}`,
+          { timeoutMs: 90_000 }
+        );
 
         if (res.error || !res.data) {
           const errMsg = res.error || "Failed to fetch preview from Zoho.";
@@ -245,6 +466,10 @@ export function ZohoStockImportSheet({
         }
 
         const data = res.data;
+        if (data.cache) {
+          setCacheMeta(data.cache);
+        }
+
         const rawList =
           data.products || data.items || data.rows || (Array.isArray(data) ? data : []);
 
@@ -252,10 +477,8 @@ export function ZohoStockImportSheet({
           normalizeProductItem(item as Record<string, unknown>, idx)
         );
 
-        // Derive summary counts
         const counts = (data.counts || data.summary || {}) as Record<string, number | undefined>;
-        const totalActive =
-          counts.totalActive ?? counts.total ?? normalized.length;
+        const totalActive = counts.totalActive ?? counts.total ?? normalized.length;
         const newProducts =
           counts.newProducts ??
           counts.new ??
@@ -274,7 +497,8 @@ export function ZohoStockImportSheet({
         );
 
         const newBrands = counts.brandsToCreate ?? counts.newBrands ?? newBrandsSet.size;
-        const newCategories = counts.categoriesToCreate ?? counts.newCategories ?? newCategoriesSet.size;
+        const newCategories =
+          counts.categoriesToCreate ?? counts.newCategories ?? newCategoriesSet.size;
 
         setSummaryStats({
           totalActive,
@@ -285,7 +509,6 @@ export function ZohoStockImportSheet({
         });
 
         setProducts(normalized);
-        // By default select all active products
         setSelectedIds(new Set(normalized.map((p) => p.zohoId)));
         setStep("review");
       } catch (e) {
@@ -295,11 +518,20 @@ export function ZohoStockImportSheet({
         setStep("idle");
       }
     },
-    []
+    [fromDate, toDate, validateCustomDates]
   );
 
   const toggleProduct = useCallback((zohoId: string) => {
     setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(zohoId)) next.delete(zohoId);
+      else next.add(zohoId);
+      return next;
+    });
+  }, []);
+
+  const toggleLookupProduct = useCallback((zohoId: string) => {
+    setSelectedLookupIds((prev) => {
       const next = new Set(prev);
       if (next.has(zohoId)) next.delete(zohoId);
       else next.add(zohoId);
@@ -319,6 +551,28 @@ export function ZohoStockImportSheet({
     );
   }, [products, search]);
 
+  // Auto-query Zoho directly (including Inactive items) when a search inside Review yields 0 active matches
+  useEffect(() => {
+    const q = search.trim();
+    if (step !== "review" || q.length < 2 || filteredProducts.length > 0) {
+      setDirectLookupItems([]);
+      setSelectedLookupIds(new Set());
+      setLookupSearchedFor(null);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void runDirectZohoLookup(q, false);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [step, search, filteredProducts.length, runDirectZohoLookup]);
+
+  const displayedProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount]
+  );
+
   const allFilteredSelected = useMemo(() => {
     if (filteredProducts.length === 0) return false;
     return filteredProducts.every((p) => selectedIds.has(p.zohoId));
@@ -326,86 +580,81 @@ export function ZohoStockImportSheet({
 
   const toggleSelectAll = useCallback(() => {
     if (allFilteredSelected) {
-      // Deselect all currently filtered products
       setSelectedIds((prev) => {
         const next = new Set(prev);
-        for (const p of filteredProducts) {
-          next.delete(p.zohoId);
-        }
+        for (const p of filteredProducts) next.delete(p.zohoId);
         return next;
       });
     } else {
-      // Select all currently filtered products
       setSelectedIds((prev) => {
         const next = new Set(prev);
-        for (const p of filteredProducts) {
-          next.add(p.zohoId);
-        }
+        for (const p of filteredProducts) next.add(p.zohoId);
         return next;
       });
     }
   }, [allFilteredSelected, filteredProducts]);
 
+  // Determine whether we are in Direct-Lookup-Fallback mode (0 active matches, showing direct Zoho matches)
+  const showingFallbackLookup =
+    step === "review" && search.trim().length > 0 && filteredProducts.length === 0;
+
+  const effectiveSelectedItems = useMemo(() => {
+    if (showingFallbackLookup) {
+      return directLookupItems.filter((p) => selectedLookupIds.has(p.zohoId));
+    }
+    return products.filter((p) => selectedIds.has(p.zohoId));
+  }, [showingFallbackLookup, directLookupItems, selectedLookupIds, products, selectedIds]);
+
   const runImport = useCallback(async () => {
-    const selectedItems = products.filter((p) => selectedIds.has(p.zohoId));
-    if (selectedItems.length === 0) return;
+    if (effectiveSelectedItems.length === 0) return;
 
     setStep("importing");
     setError(null);
+    setImportProgress({ done: 0, total: effectiveSelectedItems.length });
 
     try {
-      log.info("Importing selected Zoho products", { count: selectedItems.length, days });
+      log.info("Importing selected Zoho products", {
+        count: effectiveSelectedItems.length,
+        preset,
+      });
 
-      const cleanItems = selectedItems.map((p) => ({
+      const cleanItems = effectiveSelectedItems.map((p) => ({
         zohoId: p.zohoId,
         sku: p.sku && p.sku !== "—" ? p.sku : undefined,
         name: p.name,
         brandName: p.brandName || undefined,
         categoryName: p.categoryName || undefined,
+        categoryId: p.categoryId || undefined,
         costPrice: p.costPrice !== undefined ? Number(p.costPrice) : undefined,
         sellingPrice: p.sellingPrice !== undefined ? Number(p.sellingPrice) : undefined,
+        gstRate: p.gstRate !== undefined ? Number(p.gstRate) : undefined,
+        hsnCode: p.hsnCode || undefined,
       }));
 
-      const payload = {
-        days,
-        items: cleanItems,
-        products: cleanItems,
-        ids: selectedItems.map((p) => p.zohoId),
-        itemIds: selectedItems.map((p) => p.zohoId),
-      };
+      let createdCount = 0;
+      let updatedCount = 0;
+      let brandsCount = 0;
+      let categoriesCount = 0;
 
-      const res = await apiFetch<ZohoImportApiResponse>("/api/stock/zoho-import", {
-        method: "POST",
-        json: payload,
-        timeoutMs: 180_000,
-      });
+      for (let i = 0; i < cleanItems.length; i += IMPORT_BATCH_SIZE) {
+        const batch = cleanItems.slice(i, i + IMPORT_BATCH_SIZE);
+        const res = await apiFetch<ZohoImportApiResponse>("/api/stock/zoho-import", {
+          method: "POST",
+          json: { items: batch },
+          timeoutMs: 180_000,
+        });
 
-      const createdCount =
-        res.created ??
-        res.productsCreated ??
-        res.createdCount ??
-        selectedItems.filter((p) => p.status === "new").length;
+        createdCount += res.created ?? res.productsCreated ?? res.createdCount ?? 0;
+        updatedCount += res.updated ?? res.productsUpdated ?? res.updatedCount ?? 0;
+        brandsCount += res.createdBrands ?? res.brandsCreated ?? res.newBrands ?? 0;
+        categoriesCount +=
+          res.createdCategories ?? res.categoriesCreated ?? res.newCategories ?? 0;
 
-      const updatedCount =
-        res.updated ??
-        res.productsUpdated ??
-        res.updatedCount ??
-        selectedItems.filter((p) => p.status === "update").length;
-
-      const brandsCount =
-        res.createdBrands ??
-        res.brandsCreated ??
-        res.newBrands ??
-        new Set(selectedItems.filter((p) => p.brandIsNew && p.brandName).map((p) => p.brandName))
-          .size;
-
-      const categoriesCount =
-        res.createdCategories ??
-        res.categoriesCreated ??
-        res.newCategories ??
-        new Set(
-          selectedItems.filter((p) => p.categoryIsNew && p.categoryName).map((p) => p.categoryName)
-        ).size;
+        setImportProgress({
+          done: Math.min(i + batch.length, cleanItems.length),
+          total: cleanItems.length,
+        });
+      }
 
       setImportResult({
         createdProducts: createdCount,
@@ -414,10 +663,11 @@ export function ZohoStockImportSheet({
         createdCategories: categoriesCount,
       });
 
+      setImportProgress(null);
       setStep("success");
-      // Notify parent to refresh products on /stock
       onImportComplete();
     } catch (e) {
+      setImportProgress(null);
       const msg = e instanceof Error ? e.message : "Failed to import selected products";
       const isDisconnected =
         msg.toLowerCase().includes("not connected") ||
@@ -432,11 +682,134 @@ export function ZohoStockImportSheet({
       setError(friendlyMsg);
       setStep("review");
     }
-  }, [products, selectedIds, days, onImportComplete]);
+  }, [effectiveSelectedItems, preset, onImportComplete]);
 
   if (!isOpen) return null;
 
   const busy = step === "previewing" || step === "importing";
+  const hasCachedCatalog = Boolean(cacheMeta && cacheMeta.cachedCatalogTotal > 0);
+
+  function renderProductCard(
+    p: ZohoProductItem,
+    isSelected: boolean,
+    onToggle: (zohoId: string) => void
+  ) {
+    const isZohoInactive = p.zohoStatus === "inactive";
+    return (
+      <div
+        key={p.zohoId}
+        onClick={() => onToggle(p.zohoId)}
+        className={`cursor-pointer rounded-xl border p-3 transition-all ${
+          isSelected
+            ? "border-blue-300 bg-blue-50/40 shadow-xs"
+            : isZohoInactive
+              ? "border-amber-300 bg-amber-50/30 hover:border-amber-400"
+              : "border-slate-200 bg-white hover:border-slate-300"
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={isSelected}
+            aria-label={`Select ${p.name}`}
+            onChange={() => onToggle(p.zohoId)}
+            onClick={(e) => e.stopPropagation()}
+            className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+          />
+
+          <div className="flex-1 min-w-0 space-y-1.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900 truncate">{p.name}</p>
+                <p className="text-[11px] font-mono text-slate-500">
+                  SKU: {p.sku}
+                  {p.modifiedDate ? ` · Modified: ${p.modifiedDate}` : ""}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isZohoInactive && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                    Inactive in Zoho
+                  </span>
+                )}
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                    p.status === "new"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-blue-50 text-blue-700 border-blue-200"
+                  }`}
+                >
+                  {p.status === "new" ? "New Product" : "Update"}
+                </span>
+              </div>
+            </div>
+
+            {isZohoInactive && (
+              <p className="text-[11px] text-amber-800 bg-amber-100/70 rounded px-2 py-1">
+                This SKU is currently marked <strong>Inactive</strong> in Zoho Inventory. Tick the
+                checkbox if you want to import it as Active into BCH Ops anyway, or activate it in
+                Zoho first.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+              <span className="font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded tabular-nums">
+                Selling: ₹{p.sellingPrice.toLocaleString("en-IN")}
+              </span>
+
+              {p.costPrice !== undefined && (
+                <span className="text-slate-600 bg-slate-100 px-2 py-0.5 rounded tabular-nums">
+                  Cost: ₹{p.costPrice.toLocaleString("en-IN")}
+                </span>
+              )}
+
+              {p.brandName ? (
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border ${
+                    p.brandIsNew
+                      ? "bg-purple-50 text-purple-700 border-purple-200 font-medium"
+                      : "bg-slate-100 text-slate-600 border-slate-200"
+                  }`}
+                >
+                  <Tags className="h-3 w-3 shrink-0" />
+                  Brand: {p.brandName}
+                  {p.brandIsNew && (
+                    <span className="text-[9px] bg-purple-200/80 px-1 py-0.2 rounded font-semibold">
+                      New
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-slate-400 text-[10px]">No Brand</span>
+              )}
+
+              {p.categoryName ? (
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border ${
+                    p.categoryIsNew
+                      ? "bg-amber-50 text-amber-700 border-amber-200 font-medium"
+                      : "bg-slate-100 text-slate-600 border-slate-200"
+                  }`}
+                >
+                  <Layers className="h-3 w-3 shrink-0" />
+                  Category: {p.categoryName}
+                  {p.categoryIsNew && (
+                    <span className="text-[9px] bg-amber-200/80 px-1 py-0.2 rounded font-semibold">
+                      New
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-slate-400 text-[10px]">No Category</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -480,47 +853,46 @@ export function ZohoStockImportSheet({
             <ErrorBanner
               message={error}
               type="error"
-              onRetry={step === "idle" ? () => void fetchPreview(days) : undefined}
+              onRetry={step === "idle" ? () => void fetchPreview(preset) : undefined}
               onDismiss={() => setError(null)}
             />
           )}
 
-          {/* STEP 1: Range selector chips and preview button */}
+          {/* STEP 1: Range selector chips, custom From->To dates, Quick SKU Lookup, and cache bar */}
           {(step === "idle" || step === "review") && (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-700">Sync window:</span>
-                  <div className="flex items-center gap-1.5">
-                    {([3, 7, 30] as const).map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setDays(d);
-                          if (step === "review") {
-                            void fetchPreview(d);
-                          }
-                        }}
-                        className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                          days === d
-                            ? "bg-blue-600 text-white shadow-xs"
-                            : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                        }`}
-                      >
-                        {d} days
-                      </button>
-                    ))}
-                  </div>
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-slate-700 mr-1">Sync window:</span>
+                  {WINDOW_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setPreset(opt.key);
+                        setDateRangeError(null);
+                        if (step === "review" && opt.key !== "custom") {
+                          void fetchPreview(opt.key);
+                        }
+                      }}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                        preset === opt.key
+                          ? "bg-blue-600 text-white shadow-xs"
+                          : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
 
-                {step === "idle" && (
+                {step === "idle" && preset !== "custom" && (
                   <Button
                     type="button"
-                    onClick={() => void fetchPreview(days)}
+                    onClick={() => void fetchPreview(preset)}
                     disabled={busy}
-                    className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 px-3.5"
+                    className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 px-3.5 shrink-0"
                   >
                     <Cloud className="h-3.5 w-3.5" />
                     Preview Active Products
@@ -528,12 +900,179 @@ export function ZohoStockImportSheet({
                 )}
               </div>
 
-              {step === "idle" && (
-                <p className="text-[11px] text-slate-500">
-                  Retrieves active products modified within the selected window. Missing brands
-                  and categories will be automatically identified.
-                </p>
+              {/* Custom From -> To Date Range Row */}
+              {preset === "custom" && (
+                <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-2">
+                  <div className="flex flex-wrap items-end gap-2.5">
+                    <div className="flex flex-col gap-1 flex-1 min-w-[140px]">
+                      <label
+                        htmlFor={fromInputId}
+                        className="text-[11px] font-semibold text-slate-700 flex items-center gap-1"
+                      >
+                        <Calendar className="h-3 w-3 text-slate-400" />
+                        From Date
+                      </label>
+                      <input
+                        id={fromInputId}
+                        name="fromDate"
+                        type="date"
+                        value={fromDate}
+                        max={getTodayIstStr()}
+                        aria-invalid={dateRangeError ? "true" : "false"}
+                        aria-describedby={dateRangeError ? rangeErrorId : undefined}
+                        onChange={(e) => {
+                          setFromDate(e.target.value);
+                          if (dateRangeError) setDateRangeError(null);
+                        }}
+                        onBlur={() => {
+                          if (fromDate && toDate) {
+                            setDateRangeError(validateCustomDates(fromDate, toDate));
+                          }
+                        }}
+                        className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1 flex-1 min-w-[140px]">
+                      <label
+                        htmlFor={toInputId}
+                        className="text-[11px] font-semibold text-slate-700 flex items-center gap-1"
+                      >
+                        <Calendar className="h-3 w-3 text-slate-400" />
+                        To Date (End)
+                      </label>
+                      <input
+                        id={toInputId}
+                        name="toDate"
+                        type="date"
+                        value={toDate}
+                        max={getTodayIstStr()}
+                        aria-invalid={dateRangeError ? "true" : "false"}
+                        aria-describedby={dateRangeError ? rangeErrorId : undefined}
+                        onChange={(e) => {
+                          setToDate(e.target.value);
+                          if (dateRangeError) setDateRangeError(null);
+                        }}
+                        onBlur={() => {
+                          if (fromDate && toDate) {
+                            setDateRangeError(validateCustomDates(fromDate, toDate));
+                          }
+                        }}
+                        className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+
+                    <Button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void fetchPreview("custom", {
+                          customFrom: fromDate,
+                          customTo: toDate,
+                        })
+                      }
+                      className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 px-3.5 shrink-0"
+                    >
+                      <Cloud className="h-3.5 w-3.5" />
+                      {step === "review" ? "Apply Date Range" : "Preview Active Products"}
+                    </Button>
+                  </div>
+
+                  {dateRangeError && (
+                    <p id={rangeErrorId} className="text-xs font-medium text-red-600">
+                      Error: {dateRangeError}
+                    </p>
+                  )}
+                </div>
               )}
+
+              {/* Direct Single-SKU / Name Lookup right from the Idle Screen */}
+              {step === "idle" && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (quickSkuQuery.trim()) {
+                      void runDirectZohoLookup(quickSkuQuery, true);
+                    }
+                  }}
+                  className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80"
+                >
+                  <label htmlFor={quickLookupInputId} className="text-xs font-semibold text-slate-700 shrink-0">
+                    Or find SKU directly:
+                  </label>
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                    <Input
+                      id={quickLookupInputId}
+                      name="quickSkuLookup"
+                      value={quickSkuQuery}
+                      onChange={(e) => setQuickSkuQuery(e.target.value)}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder="Enter SKU (e.g. 1387) or item name — checks Active & Inactive"
+                      className="pl-8 text-xs h-8 bg-white"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    disabled={busy || !quickSkuQuery.trim()}
+                    className="h-8 text-xs px-3 bg-white shrink-0"
+                  >
+                    Lookup in Zoho
+                  </Button>
+                </form>
+              )}
+
+              {/* Zero-API-Load Local Cache Status Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 text-[11px]">
+                <div className="flex items-center gap-1.5 text-slate-600">
+                  <Database className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  {hasCachedCatalog ? (
+                    <span>
+                      <strong className="text-slate-800">
+                        Local Cache ({cacheMeta!.cachedCatalogTotal.toLocaleString("en-IN")} items)
+                      </strong>{" "}
+                      · Updated {formatCacheTimestamp(cacheMeta?.cachedAt)} ·{" "}
+                      <span className="text-emerald-700 font-semibold">
+                        {cacheMeta?.apiCallsMade !== undefined
+                          ? `${cacheMeta.apiCallsMade} Zoho API calls`
+                          : "0 Zoho API load on filter"}
+                      </span>
+                    </span>
+                  ) : (
+                    <span>
+                      First preview pulls active catalog once &amp; caches locally so date filters
+                      put <strong>0 extra load</strong> on Zoho API.
+                    </span>
+                  )}
+                </div>
+
+                {hasCachedCatalog && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void fetchPreview(preset, { syncMode: "delta" })}
+                      title="Fetch only items modified in Zoho since last cache update (1 API call)"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Sync Latest (Delta)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void fetchPreview(preset, { syncMode: "full" })}
+                      title="Rebuild full active product cache from Zoho Inventory"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 font-medium transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Full Rebuild
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -545,11 +1084,12 @@ export function ZohoStockImportSheet({
                 <Cloud className="absolute h-5 w-5 text-blue-600" />
               </div>
               <p className="text-sm font-semibold text-slate-800">
-                Fetching active products from Zoho...
+                {hasCachedCatalog
+                  ? "Filtering cached Zoho catalog..."
+                  : "Building initial Zoho catalog cache..."}
               </p>
               <p className="text-xs text-slate-400 max-w-sm">
-                Scanning items updated in the last {days} days and matching local brands &
-                categories.
+                Matching items against local products, brands, and categories.
               </p>
             </div>
           )}
@@ -558,12 +1098,14 @@ export function ZohoStockImportSheet({
           {step === "importing" && (
             <div className="py-14 flex flex-col items-center justify-center text-center space-y-3">
               <Loader2 className="h-10 w-10 text-blue-600 animate-spin" />
-              <p className="text-sm font-semibold text-slate-800">
-                Importing {selectedIds.size} selected products...
+              <p className="text-sm font-semibold text-slate-800 tabular-nums">
+                {importProgress
+                  ? `Importing ${importProgress.done.toLocaleString("en-IN")} / ${importProgress.total.toLocaleString("en-IN")} selected products...`
+                  : `Importing ${effectiveSelectedItems.length.toLocaleString("en-IN")} selected products...`}
               </p>
               <p className="text-xs text-slate-500 max-w-sm">
-                Creating missing brands and categories, updating inventory levels, and saving
-                product records. Please wait.
+                Creating missing brands and categories, updating product pricing &amp; HSN/GST, and
+                saving records in safe batches. Please wait.
               </p>
             </div>
           )}
@@ -577,7 +1119,7 @@ export function ZohoStockImportSheet({
                   <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
                     Active Found
                   </p>
-                  <p className="text-lg font-bold text-slate-900 mt-0.5">
+                  <p className="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">
                     {summaryStats.totalActive.toLocaleString("en-IN")}
                   </p>
                 </div>
@@ -585,7 +1127,7 @@ export function ZohoStockImportSheet({
                   <p className="text-[11px] font-medium text-emerald-700 uppercase tracking-wide">
                     New Products
                   </p>
-                  <p className="text-lg font-bold text-emerald-800 mt-0.5">
+                  <p className="text-lg font-bold text-emerald-800 mt-0.5 tabular-nums">
                     {summaryStats.newProducts.toLocaleString("en-IN")}
                   </p>
                 </div>
@@ -593,7 +1135,7 @@ export function ZohoStockImportSheet({
                   <p className="text-[11px] font-medium text-blue-700 uppercase tracking-wide">
                     To Update
                   </p>
-                  <p className="text-lg font-bold text-blue-800 mt-0.5">
+                  <p className="text-lg font-bold text-blue-800 mt-0.5 tabular-nums">
                     {summaryStats.existingProducts.toLocaleString("en-IN")}
                   </p>
                 </div>
@@ -601,7 +1143,7 @@ export function ZohoStockImportSheet({
                   <p className="text-[11px] font-medium text-purple-700 uppercase tracking-wide">
                     New Brands
                   </p>
-                  <p className="text-lg font-bold text-purple-800 mt-0.5">
+                  <p className="text-lg font-bold text-purple-800 mt-0.5 tabular-nums">
                     {summaryStats.newBrands.toLocaleString("en-IN")}
                   </p>
                 </div>
@@ -609,24 +1151,37 @@ export function ZohoStockImportSheet({
                   <p className="text-[11px] font-medium text-amber-700 uppercase tracking-wide">
                     New Categories
                   </p>
-                  <p className="text-lg font-bold text-amber-800 mt-0.5">
+                  <p className="text-lg font-bold text-amber-800 mt-0.5 tabular-nums">
                     {summaryStats.newCategories.toLocaleString("en-IN")}
                   </p>
                 </div>
               </div>
 
               {/* Filter & Selection Control Bar */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1">
+              <search className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1">
                 <div className="relative flex-1">
+                  <label htmlFor={searchInputId} className="sr-only">
+                    Search previewed products
+                  </label>
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <Input
-                    placeholder="Search by name, SKU, brand, category..."
+                    id={searchInputId}
+                    name="productSearch"
+                    placeholder="Search by name, SKU (e.g. 1387), brand, category..."
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setVisibleCount(PAGE_RENDER_SIZE);
+                    }}
                     className="pl-8 text-xs h-8"
                   />
                   {search && (
                     <button
+                      type="button"
+                      aria-label="Clear search"
                       onClick={() => setSearch("")}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     >
@@ -635,141 +1190,133 @@ export function ZohoStockImportSheet({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                  <span className="text-xs text-slate-500 font-medium">
-                    {selectedIds.size} of {products.length} selected
-                  </span>
-                  <button
-                    type="button"
-                    onClick={toggleSelectAll}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold text-blue-600 hover:bg-blue-50 transition-colors"
-                  >
-                    {allFilteredSelected ? (
-                      <>
-                        <CheckSquare className="h-3.5 w-3.5" />
-                        Deselect All
-                      </>
-                    ) : (
-                      <>
-                        <Square className="h-3.5 w-3.5" />
-                        Select All
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Scrollable list of product cards */}
-              <div className="space-y-2 max-h-[46vh] overflow-y-auto pr-1">
-                {filteredProducts.length === 0 ? (
-                  <div className="py-8 text-center text-slate-400 text-xs bg-slate-50 rounded-xl border border-slate-200">
-                    No products matched your search.
+                {!showingFallbackLookup && (
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <span className="text-xs text-slate-500 font-medium tabular-nums">
+                      {selectedIds.size} of {products.length} selected
+                    </span>
+                    <button
+                      type="button"
+                      onClick={toggleSelectAll}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold text-blue-600 hover:bg-blue-50 transition-colors"
+                    >
+                      {allFilteredSelected ? (
+                        <>
+                          <CheckSquare className="h-3.5 w-3.5" />
+                          Deselect All
+                        </>
+                      ) : (
+                        <>
+                          <Square className="h-3.5 w-3.5" />
+                          Select All
+                        </>
+                      )}
+                    </button>
                   </div>
-                ) : (
-                  filteredProducts.map((p) => {
-                    const isSelected = selectedIds.has(p.zohoId);
-                    return (
-                      <div
-                        key={p.zohoId}
-                        onClick={() => toggleProduct(p.zohoId)}
-                        className={`cursor-pointer rounded-xl border p-3 transition-all ${
-                          isSelected
-                            ? "border-blue-300 bg-blue-50/40 shadow-xs"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleProduct(p.zohoId)}
-                            onClick={(e) => e.stopPropagation()}
-                            className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                          />
+                )}
+              </search>
 
-                          <div className="flex-1 min-w-0 space-y-1.5">
-                            {/* Product Title and Badges */}
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-slate-900 truncate">
-                                  {p.name}
-                                </p>
-                                <p className="text-[11px] font-mono text-slate-500">
-                                  SKU: {p.sku}
-                                </p>
-                              </div>
-
-                              <span
-                                className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                                  p.status === "new"
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    : "bg-blue-50 text-blue-700 border-blue-200"
-                                }`}
-                              >
-                                {p.status === "new" ? "New Product" : "Update"}
-                              </span>
-                            </div>
-
-                            {/* Prices & Taxonomy row */}
-                            <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
-                              {/* Price tags */}
-                              <span className="font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
-                                Selling: ₹{p.sellingPrice.toLocaleString("en-IN")}
-                              </span>
-
-                              {p.costPrice !== undefined && (
-                                <span className="text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
-                                  Cost: ₹{p.costPrice.toLocaleString("en-IN")}
-                                </span>
-                              )}
-
-                              {/* Brand badge */}
-                              {p.brandName ? (
-                                <span
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border ${
-                                    p.brandIsNew
-                                      ? "bg-purple-50 text-purple-700 border-purple-200 font-medium"
-                                      : "bg-slate-100 text-slate-600 border-slate-200"
-                                  }`}
-                                >
-                                  <Tags className="h-3 w-3 shrink-0" />
-                                  Brand: {p.brandName}
-                                  {p.brandIsNew && (
-                                    <span className="text-[9px] bg-purple-200/80 px-1 py-0.2 rounded font-semibold">
-                                      New
-                                    </span>
-                                  )}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400 text-[10px]">No Brand</span>
-                              )}
-
-                              {/* Category badge */}
-                              {p.categoryName ? (
-                                <span
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border ${
-                                    p.categoryIsNew
-                                      ? "bg-amber-50 text-amber-700 border-amber-200 font-medium"
-                                      : "bg-slate-100 text-slate-600 border-slate-200"
-                                  }`}
-                                >
-                                  <Layers className="h-3 w-3 shrink-0" />
-                                  Category: {p.categoryName}
-                                  {p.categoryIsNew && (
-                                    <span className="text-[9px] bg-amber-200/80 px-1 py-0.2 rounded font-semibold">
-                                      New
-                                    </span>
-                                  )}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400 text-[10px]">No Category</span>
-                              )}
-                            </div>
+              {/* Scrollable list of product cards (windowed to PAGE_RENDER_SIZE for instant 5,600+ item rendering) */}
+              <div
+                className="space-y-2 max-h-[44vh] overflow-y-auto pr-1"
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  if (
+                    el.scrollHeight - el.scrollTop - el.clientHeight < 220 &&
+                    visibleCount < filteredProducts.length
+                  ) {
+                    setVisibleCount((prev) =>
+                      Math.min(prev + PAGE_RENDER_SIZE, filteredProducts.length)
+                    );
+                  }
+                }}
+              >
+                {filteredProducts.length === 0 ? (
+                  <div className="space-y-3">
+                    {lookupLoading ? (
+                      <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-500 text-xs bg-slate-50 rounded-xl border border-slate-200">
+                        <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                        <span>
+                          Not in active cache — checking Zoho Inventory directly (incl. Inactive)
+                          for <strong>&ldquo;{search.trim()}&rdquo;</strong>...
+                        </span>
+                      </div>
+                    ) : directLookupItems.length > 0 ? (
+                      <div className="space-y-2.5">
+                        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-900">
+                          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-semibold">
+                              {`Found ${directLookupItems.length} ${directLookupItems.length === 1 ? "match" : "matches"} directly in Zoho Inventory for \u201c${lookupSearchedFor}\u201d`}
+                            </p>
+                            <p className="text-[11px] text-amber-800 mt-0.5">
+                              Items marked <strong>Inactive in Zoho</strong> were excluded from the
+                              Active list. Tick any item below if you want to import ONLY that item
+                              into BCH Ops.
+                            </p>
                           </div>
                         </div>
+                        {directLookupItems.map((p) =>
+                          renderProductCard(
+                            p,
+                            selectedLookupIds.has(p.zohoId),
+                            toggleLookupProduct
+                          )
+                        )}
                       </div>
-                    );
-                  })
+                    ) : (
+                      <div className="py-8 px-4 text-center space-y-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                        <p className="text-slate-500 text-xs">
+                          No Zoho products (Active or Inactive) matched{" "}
+                          {search.trim() ? (
+                            <strong>&ldquo;{search.trim()}&rdquo;</strong>
+                          ) : (
+                            "this date window"
+                          )}
+                          .
+                        </p>
+                        {search.trim() && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void runDirectZohoLookup(search, false)}
+                            className="h-8 text-xs bg-white"
+                          >
+                            <Search className="h-3.5 w-3.5 mr-1.5" />
+                            Search &ldquo;{search.trim()}&rdquo; Again in Zoho (incl. Inactive)
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {displayedProducts.map((p) =>
+                      renderProductCard(p, selectedIds.has(p.zohoId), toggleProduct)
+                    )}
+
+                    {visibleCount < filteredProducts.length && (
+                      <div className="pt-2 pb-1 flex flex-col items-center gap-1.5">
+                        <p className="text-[11px] text-slate-500 tabular-nums">
+                          Showing {displayedProducts.length.toLocaleString("en-IN")} of{" "}
+                          {filteredProducts.length.toLocaleString("en-IN")} matched products (all{" "}
+                          {selectedIds.size.toLocaleString("en-IN")} selected will import)
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setVisibleCount((prev) =>
+                              Math.min(prev + PAGE_RENDER_SIZE * 2, filteredProducts.length)
+                            )
+                          }
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                        >
+                          Show More Products
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -786,33 +1333,32 @@ export function ZohoStockImportSheet({
                   Import Completed Successfully
                 </h3>
                 <p className="text-xs text-slate-500 max-w-sm">
-                  The selected active products have been synced into your local stock catalog.
+                  The selected products have been synced into your local stock catalog.
                 </p>
               </div>
 
-              {/* Counts Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-4">
                 <div className="text-center">
                   <p className="text-xs text-slate-500 font-medium">Products Created</p>
-                  <p className="text-xl font-bold text-emerald-700 mt-1">
+                  <p className="text-xl font-bold text-emerald-700 mt-1 tabular-nums">
                     {importResult.createdProducts}
                   </p>
                 </div>
                 <div className="text-center">
                   <p className="text-xs text-slate-500 font-medium">Products Updated</p>
-                  <p className="text-xl font-bold text-blue-700 mt-1">
+                  <p className="text-xl font-bold text-blue-700 mt-1 tabular-nums">
                     {importResult.updatedProducts}
                   </p>
                 </div>
                 <div className="text-center">
                   <p className="text-xs text-slate-500 font-medium">Brands Created</p>
-                  <p className="text-xl font-bold text-purple-700 mt-1">
+                  <p className="text-xl font-bold text-purple-700 mt-1 tabular-nums">
                     {importResult.createdBrands}
                   </p>
                 </div>
                 <div className="text-center">
                   <p className="text-xs text-slate-500 font-medium">Categories Created</p>
-                  <p className="text-xl font-bold text-amber-700 mt-1">
+                  <p className="text-xl font-bold text-amber-700 mt-1 tabular-nums">
                     {importResult.createdCategories}
                   </p>
                 </div>
@@ -837,10 +1383,10 @@ export function ZohoStockImportSheet({
               <Button
                 type="button"
                 onClick={() => void runImport()}
-                disabled={busy || selectedIds.size === 0}
+                disabled={busy || effectiveSelectedItems.length === 0}
                 className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-9 px-4 font-semibold shadow-xs"
               >
-                Import Selected ({selectedIds.size})
+                Import Selected ({effectiveSelectedItems.length})
               </Button>
             </>
           )}

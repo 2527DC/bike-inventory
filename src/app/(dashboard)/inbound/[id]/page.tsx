@@ -16,6 +16,7 @@ import { useWarehouses } from "@/hooks/use-sites";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import { formatDateTime } from "@/lib/utils";
+import { InboundReceiveSheet } from "./_components/inbound-receive-sheet";
 
 const log = createLogger("inbound:detail");
 
@@ -141,6 +142,7 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   // "Applied to N · M kept by rule" after the bulk bin action (R1).
   const [bulkMessage, setBulkMessage] = useState("");
+  const [guidedLineId, setGuidedLineId] = useState<string | null>(null);
 
   // Per-LINE bin selection: lineItemId → binId. One bin per line (plan
   // 1509-assembly-queue-single-bin-and-product-assembly-level, D2) — it used to be one bin per
@@ -843,17 +845,30 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
                       {renderBinSelectors(li)}
                     </>
                   )}
-                  <button
-                    onClick={() => handleMarkItemDelivered(li)}
-                    disabled={itemLoading === li.id || !binForLine(li.id)}
-                    className="mt-2 w-full min-h-[44px] rounded-lg bg-green-50 text-green-700 text-xs font-medium border border-green-200 hover:bg-green-100 disabled:opacity-50"
-                  >
-                    {itemLoading === li.id
-                      ? "Receiving…"
-                      : binForLine(li.id)
-                        ? `Receive ×${li.quantity}`
-                        : "Choose a bin first"}
-                  </button>
+                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setGuidedLineId(li.id)}
+                      disabled={itemLoading === li.id}
+                      className="w-full min-h-[44px] rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      {binForLine(li.id)
+                        ? `Guided receive ×${li.quantity} → ${bins.find((b) => b.id === binForLine(li.id))?.code ?? putawayItems[li.id]?.suggestedBin?.code ?? "Bin"}`
+                        : `Choose bin & receive ×${li.quantity}`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMarkItemDelivered(li)}
+                      disabled={itemLoading === li.id || !binForLine(li.id)}
+                      className="w-full min-h-[44px] rounded-lg bg-green-50 text-green-700 text-xs font-semibold border border-green-200 hover:bg-green-100 disabled:opacity-50 cursor-pointer"
+                    >
+                      {itemLoading === li.id
+                        ? "Receiving…"
+                        : binForLine(li.id)
+                          ? `Quick receive ×${li.quantity}`
+                          : "Choose a bin first"}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -999,6 +1014,54 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
       )}
+
+      {(() => {
+        const guidedIdx = guidedLineId
+          ? shipment.lineItems.findIndex((x) => x.id === guidedLineId && !x.isDelivered)
+          : -1;
+        const activeGuided = guidedIdx >= 0 ? shipment.lineItems[guidedIdx] : null;
+        return (
+          <InboundReceiveSheet
+            open={activeGuided !== null}
+            shipmentNo={shipment.shipmentNo}
+            brandName={shipment.brand.name}
+            lineIndex={Math.max(0, guidedIdx)}
+            totalLines={shipment.lineItems.length}
+            line={
+              activeGuided
+                ? {
+                    id: activeGuided.id,
+                    productName: activeGuided.productName,
+                    sku: activeGuided.product?.sku ?? activeGuided.sku,
+                    quantity: activeGuided.quantity,
+                  }
+                : null
+            }
+            bins={bins}
+            selectedBinId={activeGuided ? binForLine(activeGuided.id) : ""}
+            ruleLocked={activeGuided ? isRuleLocked(activeGuided.id) : false}
+            ruleLabel={activeGuided ? putawayItems[activeGuided.id]?.matchedRule?.label : null}
+            ruleBin={activeGuided ? putawayItems[activeGuided.id]?.suggestedBin ?? null : null}
+            busy={activeGuided ? itemLoading === activeGuided.id : false}
+            onSelectBin={(binId) => {
+              if (activeGuided) setBinForLine(activeGuided.id, binId);
+            }}
+            onConfirmReceive={() => {
+              if (!activeGuided) return;
+              void handleMarkItemDelivered(activeGuided).then(() => {
+                setGuidedLineId(null);
+              });
+            }}
+            onReportIssue={() => {
+              if (!activeGuided) return;
+              setGuidedLineId(null);
+              setIssueModal({ lineItem: activeGuided });
+              setIssueQty(1);
+            }}
+            onClose={() => setGuidedLineId(null)}
+          />
+        );
+      })()}
 
       {confirmation && (
         <ActionConfirmation

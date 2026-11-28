@@ -346,9 +346,17 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
                   {order.requiredDocType === "TAX_INVOICE" ? "Tax invoice" : "Delivery challan"}
                 </span>
               )}
-              {order.eWayBillRequired && (
-                <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                  E-way bill required
+              {order.eWayBillNo ? (
+                <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 font-mono tabular-nums">
+                  E-Way Bill: {order.eWayBillNo}
+                </span>
+              ) : order.eWayBillRequired || (order.consignmentValue ?? 0) >= 50000 ? (
+                <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                  E-Way Bill Required — Unresolved
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  E-Way Bill Optional (&lt; ₹50,000)
                 </span>
               )}
             </div>
@@ -383,7 +391,14 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
               return (
                 <div key={item.id} className="rounded-lg border border-slate-200 p-3">
                   <p className="text-sm font-medium text-slate-900">{item.product.name}</p>
-                  <p className="text-xs text-slate-500 tabular-nums">{item.product.sku}</p>
+                  <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                    <p className="text-xs text-slate-500 tabular-nums">{item.product.sku}</p>
+                    {item.product.hsnCode && (
+                      <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-700 tabular-nums">
+                        HSN: {item.product.hsnCode}
+                      </span>
+                    )}
+                  </div>
                   <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
                     <span className="text-slate-500">
                       Sent <span className="font-semibold text-slate-900">{item.quantity}</span>

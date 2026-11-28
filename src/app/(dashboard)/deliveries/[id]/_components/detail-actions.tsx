@@ -203,15 +203,34 @@ export function DetailActions({
         </div>
       )}
 
-      {/* Inside Bangalore: SCHEDULED -> DELIVERED directly */}
+      {/* Inside Bangalore: SCHEDULED -> OUT_FOR_DELIVERY / Batch Dispatch / DELIVERED (INV-050, INV-053) */}
       {data.status === "SCHEDULED" && !isOuts && !showHandover && (
-        <button
-          onClick={() => setShowHandover("DELIVERED")}
-          disabled={actionLoading}
-          className="w-full flex items-center justify-center gap-2 bg-green-600 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
-        >
-          <CheckCircle2 className="h-4 w-4" /> Mark Delivered
-        </button>
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <button
+              onClick={() => handleStatusUpdate("OUT_FOR_DELIVERY")}
+              disabled={actionLoading || blockedByApproval}
+              title={dispatchTitle}
+              className="flex-1 flex items-center justify-center gap-2 bg-orange-600 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
+            >
+              <Truck className="h-4 w-4" /> Out for Delivery
+            </button>
+            <button
+              onClick={() => router.push(`/deliveries/dispatch?select=${encodeURIComponent(deliveryId)}`)}
+              disabled={actionLoading}
+              className="flex-1 flex items-center justify-center gap-2 bg-blue-600 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
+            >
+              <Truck className="h-4 w-4" /> Batch Dispatch
+            </button>
+          </div>
+          <button
+            onClick={() => setShowHandover("DELIVERED")}
+            disabled={actionLoading}
+            className="w-full flex items-center justify-center gap-2 bg-green-600 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
+          >
+            <CheckCircle2 className="h-4 w-4" /> Mark Delivered
+          </button>
+        </div>
       )}
 
       {/* Outstation: SCHEDULED -> dispatch form */}

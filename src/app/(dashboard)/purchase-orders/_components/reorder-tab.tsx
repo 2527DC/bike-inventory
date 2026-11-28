@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import {
   Search, AlertTriangle, Package, ChevronDown, ChevronUp,
-  Save, SlidersHorizontal,
+  Save, SlidersHorizontal, TrendingUp, Info,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { usePermissions } from "@/lib/use-permissions";
 import { apiFetch, apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import { ReorderSheet, type ReorderTarget } from "@/components/reorder-sheet";
+import type { ProductDemandForecast } from "@/app/api/reorder/forecast/route";
 
 const log = createLogger("purchase-orders:reorder-tab");
 
@@ -87,6 +88,14 @@ export function ReorderTab() {
   const [actionError, setActionError] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [showForecast, setShowForecast] = useState(true);
+  const [forecastMap, setForecastMap] = useState<Record<string, ProductDemandForecast>>({});
+  const [forecastMeta, setForecastMeta] = useState<{
+    asOf: string;
+    window30dStart: string;
+    window90dStart: string;
+    disclaimer: string;
+  } | null>(null);
 
   // This screen had no permission checks whatsoever before P10 — every action was shown to
   // anyone holding reorder.view. Both routes behind these buttons demand more than that.
@@ -110,12 +119,33 @@ export function ReorderTab() {
       if (data) {
         setGroups(data.groups);
         setSummary(data.summary);
+        if (data.groups.length > 0) {
+          setExpandedGroups((prev) => (prev.size > 0 ? prev : new Set([data.groups[0].id])));
+        }
         setLoadError(null);
       } else {
         log.error("reorder list failed", { query, message: error });
         setLoadError(error ?? "Could not load the reorder list");
       }
       setLoadedKey(requestKey);
+    });
+    apiTry<{
+      asOf: string;
+      window30dStart: string;
+      window90dStart: string;
+      disclaimer: string;
+      items: ProductDemandForecast[];
+    }>("/api/reorder/forecast").then(({ data }) => {
+      if (cancelled || !data) return;
+      const map: Record<string, ProductDemandForecast> = {};
+      for (const item of data.items) map[item.productId] = item;
+      setForecastMap(map);
+      setForecastMeta({
+        asOf: data.asOf,
+        window30dStart: data.window30dStart,
+        window90dStart: data.window90dStart,
+        disclaimer: data.disclaimer,
+      });
     });
     return () => {
       cancelled = true;
@@ -231,6 +261,35 @@ export function ReorderTab() {
         />
       </div>
 
+      {/* Demand Forecast & Stock Trends Header (INV-012) */}
+      <Card className="mb-3 border-blue-200 bg-blue-50/60">
+        <CardContent className="p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <TrendingUp className="h-4 w-4 text-blue-600 shrink-0" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <p className="text-xs font-semibold text-slate-900">Stock Trends & Demand Forecast</p>
+                  <Badge variant="info" className="text-[10px]">Advisory · Not Guaranteed Demand</Badge>
+                </div>
+                {forecastMeta && (
+                  <p className="text-[11px] text-slate-600 tabular-nums mt-0.5">
+                    Observed window: 30d ({forecastMeta.window30dStart} → {forecastMeta.asOf}) · 90d ({forecastMeta.window90dStart} → {forecastMeta.asOf})
+                  </p>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowForecast((prev) => !prev)}
+              className="px-2.5 py-1 rounded-md text-[11px] font-medium border border-blue-300 bg-white text-blue-700 hover:bg-blue-50 shrink-0"
+            >
+              {showForecast ? "Hide Forecast" : "Show Forecast"}
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Group By + Filter */}
       <div className="flex gap-2 mb-3">
         <div className="flex bg-slate-100 rounded-lg p-0.5 shrink-0">
@@ -316,6 +375,7 @@ export function ReorderTab() {
                     const isLow = isLowStock(product);
                     const isZero = product.currentStock === 0;
                     const editedLevel = reorderLevels[product.id];
+                    const fc = forecastMap[product.id];
 
                     return (
                       <div key={product.id}
@@ -357,6 +417,72 @@ export function ReorderTab() {
                             <p className="text-[11px] text-slate-400">in stock</p>
                           </div>
                         </div>
+
+                        {showForecast && fc && (
+                          <div className="mb-2 rounded-md border border-slate-200/80 bg-white/90 p-2 text-[11px]">
+                            <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-slate-100">
+                              <span className="font-semibold text-slate-700 flex items-center gap-1">
+                                <TrendingUp className="h-3 w-3 text-blue-600" />
+                                Observed vs Forecast ({fc.sourceWindow.from30d} → {fc.sourceWindow.asOf})
+                              </span>
+                              <span className={`px-1.5 py-0.5 rounded font-medium text-[10px] ${
+                                fc.forecast.confidence === "HIGH_90D"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : fc.forecast.confidence === "MODERATE_30D"
+                                  ? "bg-blue-50 text-blue-700"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}>
+                                {fc.forecast.confidence === "HIGH_90D"
+                                  ? "90d History"
+                                  : fc.forecast.confidence === "MODERATE_30D"
+                                  ? "Partial 90d History"
+                                  : fc.forecast.confidence === "LIMITED_HISTORY"
+                                  ? "Limited History (<30d)"
+                                  : "0 Recent Sales"}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
+                              <div>
+                                <p className="text-slate-400 text-[10px] uppercase">Observed Sales</p>
+                                <p className="font-semibold text-slate-800">
+                                  30d: {fc.observed.outwardUnits30d} · 90d: {fc.observed.outwardUnits90d}
+                                </p>
+                                {fc.observed.waitingPreBookings > 0 && (
+                                  <p className="text-[10px] text-purple-700 font-medium">
+                                    +{fc.observed.waitingPreBookings} pre-booked
+                                  </p>
+                                )}
+                              </div>
+                              <div>
+                                <p className="text-slate-400 text-[10px] uppercase">Lead-Time Signal</p>
+                                <p className="font-semibold text-slate-800">
+                                  {fc.leadDays}d lead · {fc.forecast.leadTimeDemandUnits} u
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-slate-400 text-[10px] uppercase">30d Forecast (Adv.)</p>
+                                <p className="font-semibold text-blue-700">
+                                  ~{fc.forecast.projected30dDemandUnits} units
+                                </p>
+                                <p className="text-[10px] text-slate-500">
+                                  Cover: {fc.forecast.daysOfCover !== null ? `${fc.forecast.daysOfCover}d` : "—"}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-slate-400 text-[10px] uppercase">Suggested Order</p>
+                                <p className="font-bold text-emerald-700">
+                                  {fc.forecast.suggestedOrderQty} units
+                                </p>
+                              </div>
+                            </div>
+                            {fc.forecast.missingHistoryNote && (
+                              <p className="mt-1 text-[10px] text-amber-700 flex items-center gap-1">
+                                <Info className="h-3 w-3 shrink-0" />
+                                {fc.forecast.missingHistoryNote}
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                         <div className="flex items-center gap-2">
                           <div className="flex-1">

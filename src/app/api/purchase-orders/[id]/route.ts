@@ -24,7 +24,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         // Every scalar of the line comes back, `name` included — the description as ordered.
         // `product` is null for a line raised from the vendor's sheet (plan 0909, D2); the
         // screen shows currentStock only when it is present.
-        items: { include: { product: { select: { name: true, sku: true, currentStock: true } } } },
+        items: { include: { product: { select: { name: true, sku: true, currentStock: true, hsnCode: true, gstRate: true } } } },
         createdBy: { select: { name: true } },
         approvedBy: { select: { name: true } },
         // Who sent it. The scalar sent* columns come back with the row, but the NAME needs the

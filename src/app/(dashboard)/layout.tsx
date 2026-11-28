@@ -64,7 +64,7 @@ export default function DashboardLayout({
         </div>
 
         <main className="flex-1 pb-nav lg:pb-10">
-          <div className="max-w-lg lg:max-w-6xl xl:max-w-7xl mx-auto px-4 py-4 lg:px-8 lg:py-6">
+          <div className="max-w-2xl md:max-w-4xl lg:max-w-6xl xl:max-w-7xl mx-auto px-4 py-4 lg:px-8 lg:py-6">
             {/* Asks for push once per browser, and keeps a granted device's token fresh (plan 2809) */}
             <PushPromptCard />
             {children}

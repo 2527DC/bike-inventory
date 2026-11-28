@@ -102,8 +102,8 @@ export function CategoryMultiSelect({
   }
 
   return (
-    <div className={cn("rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900", className)}>
-      <div className="relative border-b border-slate-100 p-2 dark:border-slate-800">
+    <div className={cn("rounded-lg border border-slate-200 bg-white", className)}>
+      <div className="relative border-b border-slate-100 p-2">
         <label htmlFor={searchId} className="sr-only">
           Search categories
         </label>
@@ -116,12 +116,12 @@ export function CategoryMultiSelect({
           value={query}
           disabled={disabled}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-10 w-full rounded-md border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          className="h-10 w-full rounded-md border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:opacity-50"
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5 text-[11px] dark:border-slate-800">
-        <span className="font-semibold text-slate-600 dark:text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5 text-[11px]">
+        <span className="font-semibold text-slate-600">
           {value.length} selected
           {query.trim() && <span className="font-normal text-slate-400"> · {shown.length} shown</span>}
         </span>
@@ -130,7 +130,7 @@ export function CategoryMultiSelect({
             type="button"
             onClick={selectAllShown}
             disabled={disabled || shown.length === 0 || allShownSelected}
-            className="min-h-[32px] rounded px-2 font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-40 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+            className="min-h-[32px] rounded px-2 font-medium text-indigo-600 hover:bg-indigo-50 disabled:opacity-40"
           >
             Select all shown
           </button>
@@ -138,7 +138,7 @@ export function CategoryMultiSelect({
             type="button"
             onClick={clearShown}
             disabled={disabled || !shown.some((o) => selected.has(o.id))}
-            className="min-h-[32px] rounded px-2 font-medium text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
+            className="min-h-[32px] rounded px-2 font-medium text-slate-500 hover:bg-slate-100 disabled:opacity-40"
           >
             Clear
           </button>
@@ -153,8 +153,8 @@ export function CategoryMultiSelect({
             <label
               key={o.id}
               className={cn(
-                "flex min-h-[40px] cursor-pointer items-center gap-2.5 border-b border-slate-50 px-3 py-1.5 text-xs last:border-b-0 hover:bg-slate-50 dark:border-slate-800/60 dark:hover:bg-slate-800/50",
-                selected.has(o.id) && "bg-indigo-50/60 dark:bg-indigo-950/30"
+                "flex min-h-[40px] cursor-pointer items-center gap-2.5 border-b border-slate-50 px-3 py-1.5 text-xs last:border-b-0 hover:bg-slate-50",
+                selected.has(o.id) && "bg-indigo-50/60"
               )}
             >
               <input
@@ -164,7 +164,7 @@ export function CategoryMultiSelect({
                 onChange={() => toggle(o.id)}
                 className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
               />
-              <span className="min-w-0 break-words text-slate-800 dark:text-slate-200">{o.path}</span>
+              <span className="min-w-0 break-words text-slate-800">{o.path}</span>
             </label>
           ))
         )}

@@ -1,5 +1,7 @@
+import { randomUUID } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { recomputeCurrentStock, recomputeReservedStock } from "@/lib/stock-location";
+import { classifyInvoiceLine } from "@/lib/deliveries/item-class";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("stock:hold");
@@ -119,7 +121,7 @@ export function shortRefusalMessage(lines: ShortLine[], floorName: string): stri
   return lines.map((l) => shortLineMessage(l, floorName)).join(" ");
 }
 
-/** Holdable lines: SKU present, positive quantity, the same SKU summed across lines. */
+/** Holdable lines: SKU present, positive quantity, requiresFloorStockHold (excludes SERVICE / non-stock lines), the same SKU summed across lines. */
 export function stockLines(lineItems: unknown): DeliveryLine[] {
   const raw = Array.isArray(lineItems) ? (lineItems as Array<Partial<DeliveryLine>>) : [];
   const bySku = new Map<string, DeliveryLine>();
@@ -127,6 +129,8 @@ export function stockLines(lineItems: unknown): DeliveryLine[] {
     const sku = typeof li.sku === "string" ? li.sku.trim() : "";
     const qty = Number(li.quantity ?? 0);
     if (!sku || !(qty > 0)) continue;
+    const cls = classifyInvoiceLine({ name: li.name, sku });
+    if (!cls.requiresFloorStockHold) continue;
     const prev = bySku.get(sku);
     if (prev) prev.quantity += qty;
     else bySku.set(sku, { name: String(li.name ?? sku), sku, quantity: qty });
@@ -166,11 +170,65 @@ async function levelOf(tx: Tx, productId: string, warehouseId: string) {
 }
 
 /**
+ * Ensure the `(productId, warehouseId)` StockLevel row exists and acquire a row-level
+ * `FOR UPDATE` lock inside the caller's transaction so concurrent reservations or handovers
+ * serialize cleanly instead of promising or deducting the same unit twice.
+ */
+async function lockLevelOf(tx: Tx, productId: string, warehouseId: string) {
+  const newId = randomUUID();
+  await tx.$executeRaw`
+    INSERT INTO "StockLevel" ("id", "productId", "warehouseId", "quantity", "reservedQuantity", "createdAt", "updatedAt")
+    VALUES (${newId}, ${productId}, ${warehouseId}, 0, 0, NOW(), NOW())
+    ON CONFLICT ("productId", "warehouseId") DO NOTHING
+  `;
+  const rows = await tx.$queryRaw<Array<{ quantity: number; reservedQuantity: number }>>`
+    SELECT "quantity", "reservedQuantity"
+    FROM "StockLevel"
+    WHERE "productId" = ${productId} AND "warehouseId" = ${warehouseId}
+    FOR UPDATE
+  `;
+  return { quantity: rows[0]?.quantity ?? 0, reserved: rows[0]?.reservedQuantity ?? 0 };
+}
+
+export interface UnmatchedHoldableLine {
+  name: string;
+  sku: string;
+  quantity: number;
+  reason: string;
+}
+
+/**
+ * Physical/holdable invoice lines that cannot be matched to a `Product` (either because the line
+ * carries no SKU or because its SKU does not exist in `products`). Service/non-stock lines
+ * (`!cls.requiresFloorStockHold`) are excluded.
+ */
+export async function unmatchedHoldableLines(tx: Tx, lineItems: unknown): Promise<UnmatchedHoldableLine[]> {
+  const raw = Array.isArray(lineItems) ? (lineItems as Array<Partial<DeliveryLine>>) : [];
+  const unmatched: UnmatchedHoldableLine[] = [];
+  for (const li of raw) {
+    const qty = Number(li.quantity ?? 0);
+    if (!(qty > 0)) continue;
+    const sku = typeof li.sku === "string" ? li.sku.trim() : "";
+    const name = typeof li.name === "string" && li.name.trim() ? li.name.trim() : sku || "Unnamed item";
+    const cls = classifyInvoiceLine({ name, sku });
+    if (!cls.requiresFloorStockHold) continue;
+    if (!sku) {
+      unmatched.push({ name, sku: "", quantity: qty, reason: "missing SKU" });
+      continue;
+    }
+    const product = await findDeliveryProduct(tx, sku);
+    if (!product) {
+      unmatched.push({ name, sku, quantity: qty, reason: `SKU "${sku}" not found in Stock` });
+    }
+  }
+  return unmatched;
+}
+
+/**
  * Try to hold this delivery's stock on its floor. Never throws on a shortage.
  *
  * Returns `held: true` and sets `stockReservedAt` when every line fits; otherwise holds nothing
- * and returns the short lines. Already held → no-op. A line whose SKU matches no product is
- * skipped, as the deduction has always done.
+ * and returns the short lines. Already held → no-op.
  */
 export async function holdDeliveryStock(
   tx: Tx,
@@ -181,13 +239,40 @@ export async function holdDeliveryStock(
     throw new Error("Dummy delivery: no warehouse matched this invoice number. No actions are allowed.");
   }
 
+  const unmatched = await unmatchedHoldableLines(tx, delivery.lineItems);
+  if (unmatched.length > 0) {
+    log.warn("hold refused — unmatched holdable lines", {
+      deliveryId: delivery.id,
+      warehouseId: delivery.warehouseId,
+      unmatched: unmatched.map((u) => ({ name: u.name, sku: u.sku, reason: u.reason })),
+    });
+    return {
+      held: false,
+      short: unmatched.map((u) => ({
+        name: u.name,
+        sku: u.sku || "NO-SKU",
+        available: 0,
+        needed: u.quantity,
+        productId: "",
+        elsewhere: [],
+      })),
+    };
+  }
+
   const storeId = await storeOfWarehouse(tx, delivery.warehouseId);
-  const plan: Array<{ productId: string; qty: number }> = [];
-  const short: ShortLine[] = [];
+  const resolved: Array<DeliveryLine & { productId: string }> = [];
   for (const line of stockLines(delivery.lineItems)) {
     const product = await findDeliveryProduct(tx, line.sku);
     if (!product) continue;
-    const { quantity, reserved } = await levelOf(tx, product.id, delivery.warehouseId);
+    resolved.push({ ...line, productId: product.id });
+  }
+  // Lock StockLevel rows in deterministic productId order to prevent deadlocks.
+  resolved.sort((a, b) => a.productId.localeCompare(b.productId));
+
+  const plan: Array<{ productId: string; qty: number }> = [];
+  const short: ShortLine[] = [];
+  for (const line of resolved) {
+    const { quantity, reserved } = await lockLevelOf(tx, line.productId, delivery.warehouseId);
     const available = quantity - reserved;
     if (available < line.quantity) {
       short.push({
@@ -195,12 +280,12 @@ export async function holdDeliveryStock(
         sku: line.sku,
         available: Math.max(0, available),
         needed: line.quantity,
-        productId: product.id,
+        productId: line.productId,
         // R13: the warning names the godown quantity, so the screen can say where to transfer from.
-        elsewhere: storeId ? await stockElsewhere(tx, product.id, storeId, delivery.warehouseId) : [],
+        elsewhere: storeId ? await stockElsewhere(tx, line.productId, storeId, delivery.warehouseId) : [],
       });
     } else {
-      plan.push({ productId: product.id, qty: line.quantity });
+      plan.push({ productId: line.productId, qty: line.quantity });
     }
   }
 
@@ -214,10 +299,9 @@ export async function holdDeliveryStock(
   }
 
   for (const p of plan) {
-    await tx.stockLevel.upsert({
+    await tx.stockLevel.update({
       where: { productId_warehouseId: { productId: p.productId, warehouseId: delivery.warehouseId } },
-      update: { reservedQuantity: { increment: p.qty } },
-      create: { productId: p.productId, warehouseId: delivery.warehouseId, quantity: 0, reservedQuantity: p.qty },
+      data: { reservedQuantity: { increment: p.qty } },
     });
     await recomputeReservedStock(tx, p.productId);
   }
@@ -322,20 +406,39 @@ export async function deductDeliveryFromFloor(
   if (!delivery.warehouseId) {
     throw new Error("Dummy delivery: no warehouse matched this invoice number. No actions are allowed.");
   }
+  const unmatched = await unmatchedHoldableLines(tx, delivery.lineItems);
+  if (unmatched.length > 0) {
+    const details = unmatched.map((u) => `${u.name} (${u.reason})`).join("; ");
+    log.warn("handover refused: unmatched holdable lines", {
+      deliveryId: delivery.id,
+      warehouseId: delivery.warehouseId,
+      unmatched,
+    });
+    throw new Error(
+      `Cannot complete handover: ${details}. Import or match every physical product SKU in Stock so inventory is deducted accurately.`
+    );
+  }
+
   const wasHeld = !!delivery.stockReservedAt;
   const storeId = await storeOfWarehouse(tx, delivery.warehouseId);
 
-  const plan: Array<DeliveryLine & { productId: string; quantity: number; reserved: number; onFloor: number }> = [];
+  const resolved: Array<DeliveryLine & { productId: string }> = [];
   for (const line of stockLines(delivery.lineItems)) {
     const product = await findDeliveryProduct(tx, line.sku);
     if (!product) continue;
-    const { quantity, reserved } = await levelOf(tx, product.id, delivery.warehouseId);
+    resolved.push({ ...line, productId: product.id });
+  }
+  resolved.sort((a, b) => a.productId.localeCompare(b.productId));
+
+  const plan: Array<DeliveryLine & { productId: string; quantity: number; reserved: number; onFloor: number }> = [];
+  for (const line of resolved) {
+    const { quantity, reserved } = await lockLevelOf(tx, line.productId, delivery.warehouseId);
     const usable = wasHeld ? quantity : quantity - reserved;
     if (usable < line.quantity) {
       log.warn("handover refused: floor short", {
         deliveryId: delivery.id,
         warehouseId: delivery.warehouseId,
-        productId: product.id,
+        productId: line.productId,
         usable,
         needed: line.quantity,
       });
@@ -347,25 +450,29 @@ export async function deductDeliveryFromFloor(
         sku: line.sku,
         available: Math.max(0, usable),
         needed: line.quantity,
-        productId: product.id,
-        elsewhere: storeId ? await stockElsewhere(tx, product.id, storeId, delivery.warehouseId) : [],
+        productId: line.productId,
+        elsewhere: storeId ? await stockElsewhere(tx, line.productId, storeId, delivery.warehouseId) : [],
       };
       throw new FloorShortError(shortLineMessage(shortLine, warehouseName), [shortLine]);
     }
-    plan.push({ ...line, productId: product.id, reserved, onFloor: quantity });
+    plan.push({ ...line, reserved, onFloor: quantity });
   }
 
   const moved: DeductedLine[] = [];
   for (const p of plan) {
     const previousStock = (await tx.product.findUnique({ where: { id: p.productId }, select: { currentStock: true } }))
       ?.currentStock ?? 0;
-    await tx.stockLevel.update({
-      where: { productId_warehouseId: { productId: p.productId, warehouseId: delivery.warehouseId } },
-      data: {
-        quantity: p.onFloor - p.quantity,
-        ...(wasHeld ? { reservedQuantity: Math.max(0, p.reserved - p.quantity) } : {}),
-      },
-    });
+    await tx.$executeRaw`
+      UPDATE "StockLevel"
+      SET
+        "quantity" = GREATEST(0, "quantity" - ${p.quantity}::int),
+        "reservedQuantity" = CASE
+          WHEN ${wasHeld} THEN GREATEST(0, "reservedQuantity" - ${p.quantity}::int)
+          ELSE "reservedQuantity"
+        END,
+        "updatedAt" = NOW()
+      WHERE "productId" = ${p.productId} AND "warehouseId" = ${delivery.warehouseId}
+    `;
     const newStock = await recomputeCurrentStock(tx, p.productId);
     if (wasHeld) await recomputeReservedStock(tx, p.productId);
     moved.push({ productId: p.productId, name: p.name, sku: p.sku, quantity: p.quantity, previousStock, newStock });
@@ -377,6 +484,106 @@ export async function deductDeliveryFromFloor(
     wasHeld,
   });
   return moved;
+}
+
+/**
+ * Reconcile floor reservations after an audit shrinkage or unit retirement reduces physical
+ * stock on `warehouseId` below `reservedQuantity` (or retires units held for an outward).
+ *
+ * Releases the newest held active deliveries on that warehouse that carry `productId` (and any
+ * specific `affectedDeliveryIds` whose reserved units were retired) so `reservedQuantity <= quantity`
+ * always holds and affected orders visibly revert to "Stock not reserved".
+ */
+export async function reconcileWarehouseReservations(
+  tx: Tx,
+  productId: string,
+  warehouseId: string,
+  affectedDeliveryIds: string[] = []
+): Promise<number> {
+  const product = await tx.product.findUnique({ where: { id: productId }, select: { sku: true } });
+  if (!product) return 0;
+
+  let releasedCount = 0;
+
+  // 1. Release any explicitly affected deliveries (e.g. whose reserved unit was retired as LOST/RESET)
+  if (affectedDeliveryIds.length > 0) {
+    const explicitDeliveries = await tx.delivery.findMany({
+      where: {
+        id: { in: affectedDeliveryIds },
+        warehouseId,
+        stockReservedAt: { not: null },
+        status: { notIn: [...TERMINAL_STATUSES] },
+      },
+      select: { id: true, invoiceNo: true, warehouseId: true, lineItems: true, stockReservedAt: true },
+    });
+    for (const d of explicitDeliveries) {
+      const released = await releaseDeliveryStock(tx, d);
+      if (released) {
+        await tx.delivery.update({ where: { id: d.id }, data: { stockReservedAt: null } });
+        await tx.inventoryUnit.updateMany({
+          where: { reservedForDeliveryId: d.id },
+          data: { reservedForDeliveryId: null, reservedAt: null },
+        });
+        releasedCount += 1;
+      }
+    }
+  }
+
+  // 2. Check if physical quantity on this warehouse is now below reservedQuantity
+  let { quantity, reserved } = await lockLevelOf(tx, productId, warehouseId);
+  if (reserved <= quantity) return releasedCount;
+
+  const heldDeliveries = await tx.delivery.findMany({
+    where: {
+      warehouseId,
+      stockReservedAt: { not: null },
+      status: { notIn: [...TERMINAL_STATUSES] },
+    },
+    orderBy: { stockReservedAt: "desc" },
+    select: { id: true, invoiceNo: true, warehouseId: true, lineItems: true, stockReservedAt: true },
+  });
+
+  for (const d of heldDeliveries) {
+    if (reserved <= quantity) break;
+    const carriesProduct = stockLines(d.lineItems).some((l) => l.sku === product.sku);
+    if (!carriesProduct) continue;
+    const released = await releaseDeliveryStock(tx, d);
+    if (released) {
+      await tx.delivery.update({ where: { id: d.id }, data: { stockReservedAt: null } });
+      await tx.inventoryUnit.updateMany({
+        where: { reservedForDeliveryId: d.id },
+        data: { reservedForDeliveryId: null, reservedAt: null },
+      });
+      releasedCount += 1;
+      const refreshed = await levelOf(tx, productId, warehouseId);
+      quantity = refreshed.quantity;
+      reserved = refreshed.reserved;
+    }
+  }
+
+  // 3. Final safety clamp if any orphan reservedQuantity exceeds physical quantity
+  if (reserved > quantity) {
+    await tx.stockLevel.update({
+      where: { productId_warehouseId: { productId, warehouseId } },
+      data: { reservedQuantity: Math.max(0, quantity) },
+    });
+    await recomputeReservedStock(tx, productId);
+    log.warn("clamped orphan reservedQuantity to physical stock", {
+      productId,
+      warehouseId,
+      previousReserved: reserved,
+      quantity,
+    });
+  }
+
+  if (releasedCount > 0) {
+    log.warn("reconciled floor reservations after stock reduction", {
+      productId,
+      warehouseId,
+      releasedDeliveries: releasedCount,
+    });
+  }
+  return releasedCount;
 }
 
 /** Statuses in which a delivery ought to hold stock; null `stockReservedAt` in one of these = "not reserved". */

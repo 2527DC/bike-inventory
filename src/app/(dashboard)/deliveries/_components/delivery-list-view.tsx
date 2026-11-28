@@ -30,6 +30,8 @@ interface DeliveryListViewProps {
   showCourier?: boolean;
   showAging?: boolean;
   emptyMessage?: string;
+  headerActionHref?: string;
+  headerActionLabel?: string;
 }
 
 interface DeliveryItem {
@@ -67,6 +69,8 @@ export function DeliveryListView({
   showCourier = false,
   showAging = true,
   emptyMessage = "No deliveries",
+  headerActionHref,
+  headerActionLabel,
 }: DeliveryListViewProps) {
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -127,6 +131,15 @@ export function DeliveryListView({
         <Badge variant="default" className="ml-auto text-xs">
           {deliveries.length}
         </Badge>
+        {headerActionHref && headerActionLabel && (
+          <Link
+            href={headerActionHref}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            <Truck className="h-3.5 w-3.5" />
+            {headerActionLabel}
+          </Link>
+        )}
       </div>
 
       {/* Search */}

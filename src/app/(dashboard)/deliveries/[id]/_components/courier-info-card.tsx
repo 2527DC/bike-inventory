@@ -21,42 +21,44 @@ interface CourierInfoCardProps {
 export function CourierInfoCard({ data, deliveryId, onSaved, onError }: CourierInfoCardProps) {
   const [courierName, setCourierName] = useState(data.courierName || "");
   const [courierTrackingNo, setCourierTrackingNo] = useState(data.courierTrackingNo || "");
+  const [vehicleNo, setVehicleNo] = useState(data.vehicleNo || "");
   const [courierCost, setCourierCost] = useState(data.courierCost ? String(data.courierCost) : "");
   const [loading, setLoading] = useState(false);
   const [showDispatchWhatsApp, setShowDispatchWhatsApp] = useState(false);
 
   const isEditable = ["OUT_FOR_DELIVERY", "PACKED", "SHIPPED", "IN_TRANSIT"].includes(data.status);
-  const isReadOnly = data.courierName && !isEditable;
+  const isReadOnly = (data.courierName || data.vehicleNo) && !isEditable;
 
   const handleSave = async () => {
     setLoading(true);
-    try {
-      await fetch(`/api/deliveries/${deliveryId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          courierName,
-          courierTrackingNo,
-          courierCost: courierCost ? parseFloat(courierCost) : undefined,
-        }),
-      });
-      setShowDispatchWhatsApp(true);
-      onSaved();
-    } catch (e) {
-      onError(e instanceof Error ? e.message : "Save courier failed");
-    } finally {
-      setLoading(false);
+    const res = await apiTry(`/api/deliveries/${deliveryId}`, {
+      method: "PUT",
+      json: {
+        courierName,
+        courierTrackingNo,
+        vehicleNo: vehicleNo.trim() || undefined,
+        courierCost: courierCost ? parseFloat(courierCost) : undefined,
+      },
+    });
+    setLoading(false);
+    if (res.error) {
+      log.warn("save courier failed", { deliveryId, httpStatus: res.status, message: res.error });
+      onError(res.error || "Save courier failed");
+      return;
     }
+    setShowDispatchWhatsApp(true);
+    onSaved();
   };
 
   const sendDispatchedWhatsApp = () => {
     if (!data.customerPhone) return;
     const productName = data.lineItems?.map((item) => item.name).join(", ") || "your order";
     const lineItemsText = data.lineItems?.map((item) => `- ${item.name} (Qty: ${item.quantity})`).join("\n") || "";
-    const trackingLink = data.courierTrackingNo || courierTrackingNo;
-    const vNo = data.vehicleNo;
+    const trackingLink = courierTrackingNo || data.courierTrackingNo;
+    const vNo = vehicleNo.trim() || data.vehicleNo;
+    const cName = courierName.trim() || data.courierName;
 
-    const msg = `Hello ${data.customerName},\n\nYour ${productName} is on the way!${vNo ? `\n\nVehicle No: ${vNo}` : ""}${trackingLink ? `\nTrack: ${trackingLink}` : ""}\n\nItems:\n${lineItemsText}\n\nThank you for choosing Bharath Cycle Hub!`;
+    const msg = `Hello ${data.customerName},\n\nYour ${productName} is on the way!${cName ? `\nCourier: ${cName}` : ""}${vNo ? `\nVehicle / Driver: ${vNo}` : ""}${trackingLink ? `\nTrack: ${trackingLink}` : ""}\n\nItems:\n${lineItemsText}\n\nThank you for choosing Bharath Cycle Hub!`;
     const digits = whatsappDigits(data.customerPhone);
     if (!digits) {
       log.warn("dispatched WhatsApp not opened: the phone has no digits", { deliveryId });
@@ -83,7 +85,8 @@ export function CourierInfoCard({ data, deliveryId, onSaved, onError }: CourierI
             <Truck className="h-4 w-4 text-blue-600 shrink-0" />
             <p className="text-xs font-semibold text-blue-900">Courier Details</p>
           </div>
-          <p className="text-xs text-blue-800">Courier: {data.courierName}</p>
+          {data.courierName && <p className="text-xs text-blue-800">Courier: {data.courierName}</p>}
+          {data.vehicleNo && <p className="text-xs text-blue-800">Vehicle / Driver: {data.vehicleNo}</p>}
           {data.courierTrackingNo && (
             <p className="text-xs text-blue-800">Tracking: {data.courierTrackingNo}</p>
           )}
@@ -102,22 +105,31 @@ export function CourierInfoCard({ data, deliveryId, onSaved, onError }: CourierI
     <>
       <Card className="mb-3 border-amber-200">
         <CardContent className="p-3 space-y-2">
-          <p className="text-xs font-semibold text-slate-700">Update Courier Info</p>
+          <p className="text-xs font-semibold text-slate-700">Update Courier / Porter / Driver Info</p>
           <div>
-            <label className="text-xs text-slate-500">Courier Name</label>
+            <label className="text-xs text-slate-500">Courier / Service Name</label>
             <Input
               value={courierName}
               onChange={(e) => setCourierName(e.target.value)}
-              placeholder="e.g. DTDC, BlueDart"
+              placeholder="e.g. Porter, Delhivery, DTDC, Own Vehicle"
               className="text-xs"
             />
           </div>
           <div>
-            <label className="text-xs text-slate-500">Tracking Number</label>
+            <label className="text-xs text-slate-500">Vehicle No / Driver Phone</label>
+            <Input
+              value={vehicleNo}
+              onChange={(e) => setVehicleNo(e.target.value)}
+              placeholder="e.g. KA-01-AB-1234 or Driver Name & Phone"
+              className="text-xs"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-slate-500">Tracking Number / Link</label>
             <Input
               value={courierTrackingNo}
               onChange={(e) => setCourierTrackingNo(e.target.value)}
-              placeholder="Tracking ID"
+              placeholder="Tracking ID or live tracking link"
               className="text-xs"
             />
           </div>

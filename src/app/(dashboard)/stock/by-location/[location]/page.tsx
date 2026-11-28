@@ -89,7 +89,14 @@ function fmt(n: number) {
 }
 
 export default function StockByLocationDetailPage({ params }: { params: Promise<{ location: string }> }) {
-  const { location } = use(params);
+  const { location: rawLocation } = use(params);
+  const upper = decodeURIComponent(rawLocation).toUpperCase();
+  const location =
+    upper === "BCH_FLOOR"
+      ? "BCH_STORE"
+      : upper === "BCC_FLOOR"
+        ? "BCC_STORE"
+        : rawLocation;
 
   return (
     <Suspense fallback={<SkeletonList count={6} type="card" />}>

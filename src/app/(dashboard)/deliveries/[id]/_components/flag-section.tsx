@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Flag } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Flag, ShieldAlert } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -58,7 +59,7 @@ export function FlagSection({ data, deliveryId, onFlagged, onResolved: _onResolv
       {/* Flag Banner (FLAGGED status) */}
       {data.status === "FLAGGED" && (
         <Card className="mb-3 border-red-200 bg-red-50">
-          <CardContent className="p-3">
+          <CardContent className="p-3 space-y-2">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-red-600 shrink-0" />
               <div>
@@ -71,6 +72,18 @@ export function FlagSection({ data, deliveryId, onFlagged, onResolved: _onResolv
                 )}
               </div>
             </div>
+            {(() => {
+              const unitMatch = `${data.flagReason || ""} ${data.notes || ""} ${data.deliveryNotes || ""}`.match(/U-\d{6}/i);
+              const unitParam = unitMatch ? `&unitCode=${encodeURIComponent(unitMatch[0].toUpperCase())}` : "";
+              return (
+                <Link
+                  href={`/complaints?tab=intake&customerName=${encodeURIComponent(data.customerName || "")}&customerPhone=${encodeURIComponent(data.customerPhone || "")}&reason=${encodeURIComponent(`Delivery ${data.invoiceNo}: ${data.flagReason || ""}`)}${unitParam}`}
+                  className="w-full inline-flex items-center justify-center gap-1.5 bg-white text-red-700 border border-red-300 hover:bg-red-100 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" /> Log Customer Complaint / Quality Issue
+                </Link>
+              );
+            })()}
           </CardContent>
         </Card>
       )}

@@ -14,6 +14,7 @@ import { createLogger } from "@/lib/logger";
 import { ExpenseList } from "./_components/expense-list";
 import { TotalsCard } from "./_components/totals-card";
 import { DeleteExpenseSheet } from "./_components/delete-expense-sheet";
+import { MinedCategoryInsightsCard } from "./_components/mined-category-insights-card";
 import { payerFilterLabel, storeFilterOptions, useExpenseFilters } from "./_components/use-expense-filters";
 import { CATEGORY_LABELS, CATEGORY_ORDER, categoryLabel, dayLabel, payerName, type ExpenseRow, type StoreOption } from "./_components/types";
 
@@ -189,6 +190,8 @@ function ExpensesScreen() {
       )}
 
       <TotalsCard query={query} reloadKey={totalsKey} shown={expenses.length} windowLabel={windowLabel} />
+
+      <MinedCategoryInsightsCard onSelectCategory={(category) => update({ category })} />
 
       <FilterSheet
         className={filters.payer ? "mb-2" : "mb-4"}

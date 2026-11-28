@@ -25,6 +25,7 @@ import { WhatsAppActions } from "../[id]/_components/whatsapp-actions";
 import { SelfFillLinkButton } from "../[id]/_components/self-fill-link-button";
 import { DetailActions } from "../[id]/_components/detail-actions";
 import { StockHoldCard } from "../[id]/_components/stock-hold-card";
+import { OutwardComplianceCard } from "../[id]/_components/outward-compliance-card";
 
 const log = createLogger("deliveries:detail");
 
@@ -207,6 +208,7 @@ export function DeliveryDetail({ id, backHref }: DeliveryDetailProps) {
           </div>
 
           <DeliveryDetailsCard data={data} deliveryId={id} onSaved={handleRefetch} onError={setActionError} />
+          <OutwardComplianceCard delivery={data} onDeliveryRefresh={handleRefetch} />
           <DeliveryDateEditor data={data} deliveryId={id} onSaved={handleRefetch} onError={setActionError} />
           <CourierInfoCard data={data} deliveryId={id} onSaved={handleRefetch} onError={setActionError} />
           <WhatsAppActions data={data} deliveryId={id} templates={templates} onSent={handleRefetch} />

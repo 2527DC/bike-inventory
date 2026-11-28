@@ -12,7 +12,8 @@ import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { resolveWarehouse, primaryFloorWarehouse } from "@/lib/warehouses";
 import { adjustWarehouseQty, deductAnywhere } from "@/lib/stock-location";
 import { inboundReceiveLineSchema, inboundCategorySchema } from "@/lib/validations";
-import { BinMoveRefused, createUnits, retireUnits } from "@/lib/units";
+import { BinMoveRefused, createUnits, retireUnits, syncBinStock } from "@/lib/units";
+import { reconcileWarehouseReservations } from "@/lib/deliveries/floor-stock";
 import { assertRuleBin, RuleBinLocked } from "@/lib/inbound/rule-bin";
 import { recordApprovalEvent } from "@/lib/approvals/events";
 import { logActivity } from "@/lib/activity-log";
@@ -379,7 +380,7 @@ export async function PUT(
                   storeId: floor?.storeId ?? null,
                   status: "PENDING",
                   prebookNotes: `Pre-booked item arrived: ${lineItem.productName} x${qty} | ${lineItem.shipment.brand.name} | ${lineItem.shipment.shipmentNo}`,
-                  lineItems: [{ name: lineItem.productName, quantity: qty }],
+                  lineItems: [{ name: lineItem.productName, sku: matchedProduct.sku, quantity: qty }],
                   verifiedById: user.id,
                 },
               });
@@ -526,9 +527,27 @@ export async function DELETE(
 
     const shipment = await prisma.inboundShipment.findUnique({
       where: { id },
-      include: { lineItems: true },
+      include: {
+        lineItems: {
+          include: {
+            bin: { select: { id: true, code: true, warehouseId: true } },
+          },
+        },
+      },
     });
     if (!shipment) return errorResponse("Not found", 404);
+
+    // Refuse deleting a received shipment if any of its units have already been sold or put in transit:
+    // reversing full receipt quantities after downstream sales would drain unrelated stock.
+    const movedDownstream = await prisma.inventoryUnit.count({
+      where: { inboundShipmentId: id, status: { in: ["SOLD", "TRANSFERRED"] } },
+    });
+    if (movedDownstream > 0) {
+      return errorResponse(
+        `Cannot delete shipment ${shipment.shipmentNo}: ${movedDownstream} received unit(s) have already been sold or dispatched on a transfer. Record a vendor return or credit note instead.`,
+        409
+      );
+    }
 
     const retired = await prisma.$transaction(async (tx) => {
       // ── DELETING AN APPROVED SHIPMENT IS AN APPROVAL BEING UNDONE (R26) ──
@@ -551,32 +570,46 @@ export async function DELETE(
         });
       }
 
-      // ── THE SHIPMENT'S UNITS GO WITH IT (plan 1709, P2) ──
-      //
-      // The stock is reversed below; its unit records used to stay behind, "unassembled" on
-      // Awaiting for cycles that no longer exist. Every unit not already sold, lost or reset is
-      // retired as LOST (history kept, P3), its open build tasks closed and its bin recounted.
-      // Done before the shipment row goes, while `inboundShipmentId` still points at it.
-      const unsold = await tx.inventoryUnit.findMany({
+      // Capture the actual warehouse(s) holding this shipment's live units BEFORE retiring them,
+      // as a fallback for older lines whose `binId` was null.
+      const liveShipmentUnits = await tx.inventoryUnit.findMany({
         where: { inboundShipmentId: id, status: { notIn: ["SOLD", "LOST", "RESET"] } },
-        select: { id: true },
+        select: { id: true, productId: true, warehouseId: true },
       });
-      const retiredUnits = await retireUnits(tx, unsold.map((u) => u.id), "LOST");
+      const unitWarehouseByProduct = new Map<string, string>();
+      for (const u of liveShipmentUnits) {
+        if (!unitWarehouseByProduct.has(u.productId)) {
+          unitWarehouseByProduct.set(u.productId, u.warehouseId);
+        }
+      }
 
-      // Reverse stock for delivered items
+      const retiredUnits = await retireUnits(tx, liveShipmentUnits.map((u) => u.id), "LOST");
+
+      // Reverse stock for delivered items from the exact warehouse that received them
       for (const li of shipment.lineItems) {
         if (li.isDelivered && li.productId) {
           const qty = li.deliveredQty ?? li.quantity;
           const product = await tx.product.findUnique({ where: { id: li.productId } });
           if (product && qty > 0) {
-            // THE FIX (R12). Was `currentStock: Math.max(0, currentStock - qty)`, which moved
-            // the cache and left StockLevel holding the units — so the next recompute undid
-            // the undo and the deleted shipment's stock came straight back.
-            //
-            // `deductAnywhere` rather than a specific warehouse because the one the receipt
-            // went into is not recorded: it arrives in the request body at receive time and
-            // InboundLineItem has no column for it. See that helper's note.
-            await deductAnywhere(tx, product.id, qty, `${li.productName} (${product.sku})`);
+            const targetWarehouseId = li.bin?.warehouseId ?? unitWarehouseByProduct.get(product.id) ?? null;
+            if (targetWarehouseId) {
+              const level = await tx.stockLevel.findUnique({
+                where: { productId_warehouseId: { productId: product.id, warehouseId: targetWarehouseId } },
+                select: { quantity: true },
+              });
+              const onHand = level?.quantity ?? 0;
+              if (onHand < qty) {
+                throw new Error(
+                  `Cannot reverse ${qty} of ${li.productName} (${product.sku}): receiving warehouse holds only ${onHand}. Some stock has already moved out.`
+                );
+              }
+              await adjustWarehouseQty(tx, product.id, targetWarehouseId, -qty);
+              if (li.bin?.id) await syncBinStock(tx, [li.bin.id]);
+              await reconcileWarehouseReservations(tx, product.id, targetWarehouseId);
+            } else {
+              // Legacy pre-bin receipt with no unit records: best-effort reversal
+              await deductAnywhere(tx, product.id, qty, `${li.productName} (${product.sku})`);
+            }
           }
           // Delete inventory transactions for this shipment
           await tx.inventoryTransaction.deleteMany({

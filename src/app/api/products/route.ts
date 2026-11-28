@@ -129,50 +129,36 @@ export async function GET(req: NextRequest) {
     // attention" into "every product that needs attention", with no error anywhere.
     //
     // Semantics are unchanged for search alone: `AND: [{ OR: … }]` ≡ `{ OR: … }`.
-    const and: Prisma.ProductWhereInput[] = [];
+    const includeCounts = searchParams.get("includeCounts") === "1";
+    const needsDetailsClause: Prisma.ProductWhereInput = {
+      OR: [
+        { brand: { name: { in: PLACEHOLDER_BRAND_NAMES_LOWER, mode: "insensitive" as const } } },
+        { category: { name: { equals: PLACEHOLDER_CATEGORY, mode: "insensitive" as const } } },
+        productHasNoBinWhere(),
+      ],
+    };
 
+    const searchAnd: Prisma.ProductWhereInput[] = [];
     if (search) {
       const fieldOR = (word: string) => ([
         { name: { contains: word, mode: "insensitive" as const } },
         { sku: { contains: word, mode: "insensitive" as const } },
         { brand: { name: { contains: word, mode: "insensitive" as const } } },
+        { category: { name: { contains: word, mode: "insensitive" as const } } },
       ]);
       // Every word must match SOMETHING — one AND entry per word, as before.
       for (const word of search.trim().split(/\s+/).filter(Boolean)) {
-        and.push({ OR: fieldOR(word) });
+        searchAnd.push({ OR: fieldOR(word) });
       }
     }
+
+    const and: Prisma.ProductWhereInput[] = [...searchAnd];
 
     if (noAssemblyOnly) and.push(hasNoAssemblyUnitsWhere(scope?.units));
 
     if (needsDetails) {
       log.debug("needs-details filter", { hasSearch: Boolean(search), storeId: storeId ?? null });
-      // A product "needs details" when nobody has given it a real brand OR a real category
-      // (plan 3009, R1–R3). Either one is enough. `Product.brandId` and `categoryId` are
-      // non-null, so an import with no value cannot record "unknown" — it writes a placeholder
-      // name instead, and matching those IS the query for "nobody has looked at this row yet".
-      // Case-insensitive, sharing `PLACEHOLDER_BRAND_NAMES_LOWER` / `PLACEHOLDER_CATEGORY` with
-      // `isPlaceholderBrand` / `isPlaceholderCategory` so the filter and the card can never
-      // disagree: if they did, a row would render as needing details while the filter passed it by.
-      //
-      // Category used to be excluded because every imported product was `Uncategorized`. The
-      // catalog import now writes the real Zoho category, so the placeholder is the exception
-      // again (665 of 5,738) and belongs in the queue.
-      //
-      // The bin is the other kind of missing detail, and the only one no import could ever
-      // fill: a bin is a physical shelf here and Zoho has never heard of it. Bins are always on
-      // (plan 2109, Q27), so a product with no bin always counts as needing one.
-      //
-      // "No bin" means no home bin AND no stock in any bin (plan 2209-audit-assigns-product-bin,
-      // R3): a product a bin audit put on a shelf is not missing a bin just because its home bin
-      // field was never written.
-      and.push({
-        OR: [
-          { brand: { name: { in: PLACEHOLDER_BRAND_NAMES_LOWER, mode: "insensitive" as const } } },
-          { category: { name: { equals: PLACEHOLDER_CATEGORY, mode: "insensitive" as const } } },
-          productHasNoBinWhere(),
-        ],
-      });
+      and.push(needsDetailsClause);
     }
 
     // A bin is a scope now (above), not a where-clause: `productInBinWhere` (plan 2209, R2) also
@@ -211,27 +197,27 @@ export async function GET(req: NextRequest) {
       assemblyLevel: true,
       category: { select: { id: true, name: true } },
       brand: { select: { id: true, name: true } },
-      bin: { select: { id: true, code: true, location: true } },
+      bin: {
+        select: {
+          id: true,
+          code: true,
+          location: true,
+          warehouse: { select: { id: true, name: true } },
+        },
+      },
     } satisfies Prisma.ProductSelect;
 
+    // Base active-catalogue filter (Search + Category + Brand only) used to compute tab counts
+    const countBaseWhere: Prisma.ProductWhereInput = {
+      ...(searchAnd.length > 0 && { AND: searchAnd }),
+      ...(categoryIds && { categoryId: categoryIds.length === 1 ? categoryIds[0] : { in: categoryIds } }),
+      ...(brandId && { brandId }),
+      status: "ACTIVE",
+    };
+
     if (scope) {
-      // The scoped list — a store (D8), and since plan 1410-stock-location-and-bin a location,
-      // a bin or a location's no-bin stock. `Product.currentStock` is the global cache across
-      // every warehouse, so under a scope it is the wrong number to show, sort by or range on.
-      // Each scope yields its own quantity per product, and Prisma cannot order or paginate on
-      // those — so this path fetches the matched set, bounded by "products the scope holds with
-      // quantity above zero", and sorts and pages it in code. The response shape is the same as
-      // below.
-      //
-      // "Present" is quantity > 0. `adjustWarehouseQty` clamps at zero (stock-location.ts:37),
-      // so > 0 and != 0 are the same set today; > 0 says what it means.
       const qtyOf = await scopedQuantities(scope);
 
-      // `currentStock` is set to undefined, not deleted: Prisma ignores an undefined field,
-      // and the range it carried (minStock/maxStock — which is also how the In Stock and
-      // No Stock chips arrive: minStock=1 / maxStock=0) is applied to the SCOPED quantity
-      // below. Left in the where clause it would test the global cache and contradict the
-      // Stock column the person is looking at.
       const scopedWhere: Prisma.ProductWhereInput = {
         ...where,
         currentStock: undefined,
@@ -240,15 +226,12 @@ export async function GET(req: NextRequest) {
       const matched = await prisma.product.findMany({
         where: scopedWhere,
         select,
-        // The stock sort is done in code on the scoped number; every other sort is a plain
-        // column and the database is still the right place for it.
         ...(sortBy !== "currentStock" && { orderBy: { [sortBy]: sortOrder } }),
       });
 
       let rows = matched.map((p) => ({ ...p, currentStock: qtyOf.get(p.id) ?? 0 }));
       if (minStock !== undefined) rows = rows.filter((p) => p.currentStock >= minStock);
       if (maxStock !== undefined) rows = rows.filter((p) => p.currentStock <= maxStock);
-      // Low against the SCOPE's quantity — the number the Stock column shows under a scope.
       if (lowStockOnly) rows = rows.filter(isLowStock);
       if (sortBy === "currentStock") {
         rows.sort((a, b) =>
@@ -258,24 +241,51 @@ export async function GET(req: NextRequest) {
       const total = rows.length;
       const pageRows = await withCondition(rows.slice(skip, skip + limit), scope.units);
 
+      let counts: Record<string, number> | undefined;
+      if (includeCounts) {
+        const scopedIds = [...qtyOf.keys()];
+        const [scopedBase, scopedNeedsDetails] = await Promise.all([
+          prisma.product.findMany({
+            where: { ...countBaseWhere, id: { in: scopedIds } },
+            select: { id: true, reorderLevel: true },
+          }),
+          prisma.product.count({
+            where: {
+              AND: [countBaseWhere, needsDetailsClause, { id: { in: scopedIds } }],
+            },
+          }),
+        ]);
+        let inStockCount = 0;
+        let lowStockCount = 0;
+        for (const sp of scopedBase) {
+          const q = qtyOf.get(sp.id) ?? 0;
+          if (q > 0) inStockCount += 1;
+          if (sp.reorderLevel > 0 && q <= sp.reorderLevel) lowStockCount += 1;
+        }
+        counts = {
+          all: scopedBase.length,
+          inStock: inStockCount,
+          lowStock: lowStockCount,
+          outOfStock: 0,
+          needsDetails: scopedNeedsDetails,
+        };
+      }
+
       log.debug("scoped product list", {
         scope: scope.kind,
         scopeId: scope.id,
         held: qtyOf.size,
         returned: pageRows.length,
       });
-      return paginatedResponse(pageRows, total, page, limit);
+      return paginatedResponse(pageRows, total, page, limit, counts ? { counts } : undefined);
     }
 
-    // Unscoped, low stock compares the cached total with the level — a column-to-column test,
-    // which Prisma expresses as a field reference. Wrapped in AND so it cannot collide with the
-    // minStock / maxStock range that already sits on `currentStock` in `where`.
     const listWhere: Prisma.ProductWhereInput = lowStockOnly
       ? { AND: [where, { currentStock: { lte: prisma.product.fields.reorderLevel } }] }
       : where;
     if (lowStockOnly) log.debug("low-stock filter", { hasSearch: Boolean(search), page });
 
-    const [products, total] = await Promise.all([
+    const [products, total, counts] = await Promise.all([
       prisma.product.findMany({
         where: listWhere,
         select,
@@ -284,9 +294,32 @@ export async function GET(req: NextRequest) {
         take: limit,
       }),
       prisma.product.count({ where: listWhere }),
+      includeCounts
+        ? Promise.all([
+            prisma.product.count({ where: countBaseWhere }),
+            prisma.product.count({ where: { AND: [countBaseWhere, { currentStock: { gte: 1 } }] } }),
+            prisma.product.count({
+              where: {
+                AND: [
+                  countBaseWhere,
+                  { reorderLevel: { gt: 0 } },
+                  { currentStock: { lte: prisma.product.fields.reorderLevel } },
+                ],
+              },
+            }),
+            prisma.product.count({ where: { AND: [countBaseWhere, { currentStock: { lte: 0 } }] } }),
+            prisma.product.count({ where: { AND: [countBaseWhere, needsDetailsClause] } }),
+          ]).then(([all, inStock, lowStock, outOfStock, needsDetailsCount]) => ({
+            all,
+            inStock,
+            lowStock,
+            outOfStock,
+            needsDetails: needsDetailsCount,
+          }))
+        : Promise.resolve(undefined),
     ]);
 
-    return paginatedResponse(await withCondition(products), total, page, limit);
+    return paginatedResponse(await withCondition(products), total, page, limit, counts ? { counts } : undefined);
   } catch (error) {
     if (error instanceof AuthError) {
       return errorResponse(error.message, error.status);

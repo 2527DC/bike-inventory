@@ -30,10 +30,21 @@ export function Sidebar() {
 
   const groups = buildNavTree(modules);
 
+  const allDesktopRoutes = modules
+    .map((m) => (m.route ? desktopHref(m.route) : null))
+    .filter((r): r is string => Boolean(r));
+
   function isActive(href: string) {
     const dHref = desktopHref(href);
     if (dHref === "/desktop") return pathname === "/desktop";
-    return pathname.startsWith(dHref);
+    if (pathname === dHref) return true;
+    if (!pathname.startsWith(dHref + "/")) return false;
+    return !allDesktopRoutes.some(
+      (other) =>
+        other !== dHref &&
+        other.length > dHref.length &&
+        (pathname === other || pathname.startsWith(other + "/"))
+    );
   }
 
   // Explicit open/closed choices; a section with no choice follows the route (open when one of

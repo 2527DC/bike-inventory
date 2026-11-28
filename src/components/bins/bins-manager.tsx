@@ -20,6 +20,7 @@ import {
   Pencil,
   Building2,
   ShieldOff,
+  ChevronDown,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -138,6 +139,7 @@ export function BinsManager() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterAssemblyOnly, setFilterAssemblyOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<"code-asc" | "qty-desc">("code-asc");
 
   // The "directory" / "Unmatched Inbound" tabs and the bin-tracking switch were removed (plan
   // 2109: R29 dropped, R34 makes a bin mandatory at receive, Q27 bins always on).
@@ -667,8 +669,14 @@ export function BinsManager() {
 
       const matchesAssembly = !filterAssemblyOnly || b.isAssemblyArea;
       return matchesSearch && matchesAssembly;
+    }).sort((a, b) => {
+      if (sortBy === "qty-desc") {
+        const diff = (b.unitCounts?.total ?? 0) - (a.unitCounts?.total ?? 0);
+        if (diff !== 0) return diff;
+      }
+      return a.code.localeCompare(b.code);
     });
-  }, [bins, warehouses, selectedWarehouseId, selectedStoreFilter, selectedKindFilter, searchQuery, filterAssemblyOnly]);
+  }, [bins, warehouses, selectedWarehouseId, selectedStoreFilter, selectedKindFilter, searchQuery, filterAssemblyOnly, sortBy]);
 
   // Group filtered bins by warehouse for directory view
   const warehousesWithBins = useMemo(() => {
@@ -716,15 +724,15 @@ export function BinsManager() {
       <Card
         key={bin.id}
         className={`relative overflow-hidden transition-all hover:shadow-md ${bin.isAssemblyArea
-          ? "border-amber-300/80 bg-amber-50/10 dark:border-amber-800/60 dark:bg-amber-950/5"
-          : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+          ? "border-amber-300/80 bg-amber-50/10"
+          : "border-slate-200 bg-white"
           }`}
       >
         <CardContent className="p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-mono text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                <span className="font-mono text-xl font-bold tracking-tight text-slate-900">
                   {bin.code}
                 </span>
                 {bin.isAssemblyArea && (
@@ -738,17 +746,17 @@ export function BinsManager() {
                   </Badge>
                 )}
               </div>
-              <div className="text-sm font-medium text-slate-700 dark:text-slate-300">{bin.name}</div>
+              <div className="text-sm font-medium text-slate-700">{bin.name}</div>
             </div>
 
             <div className="flex items-center gap-1">
               {bin.floor && (
-                <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
                   {bin.floor}
                 </span>
               )}
               {bin.zone && (
-                <span className="rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                <span className="rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
                   {bin.zone}
                 </span>
               )}
@@ -756,7 +764,7 @@ export function BinsManager() {
           </div>
 
           {/* Directions / Landmark Box */}
-          <div className="mt-3 flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+          <div className="mt-3 flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600">
             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
             <span className="italic leading-relaxed">
               {bin.directions || "No physical directions specified. Update landmark description."}
@@ -764,40 +772,40 @@ export function BinsManager() {
           </div>
 
           {/* Inventory Overview */}
-          <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800/80">
+          <div className="mt-4 flex flex-col gap-2.5 border-t border-slate-100 pt-3">
             {/* R5 / Q9: Total · Assembled · Unassembled, live items only. A no-assembly bin shows Total only. */}
-            <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                <Bike className={`h-4 w-4 ${hasCycles ? "text-emerald-600" : "text-slate-300"}`} />
-                <span className={`font-semibold ${hasCycles ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400"}`}>
+                <Bike className={`h-4 w-4 shrink-0 ${hasCycles ? "text-emerald-600" : "text-slate-400"}`} />
+                <span className={`font-semibold ${hasCycles ? "text-emerald-700" : "text-slate-600"}`}>
                   {counts.total}
                 </span>
-                <span className="text-[10px] text-slate-400">Total</span>
+                <span className="text-[11px] text-slate-500">Total</span>
                 {!bin.nonAssemblable && (
                   <>
                     <span className="text-slate-300">·</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{counts.assembled}</span>
-                    <span className="text-[10px] text-slate-400">Assembled</span>
+                    <span className="font-semibold text-slate-700">{counts.assembled}</span>
+                    <span className="text-[11px] text-slate-500">Assembled</span>
                     <span className="text-slate-300">·</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">{counts.unassembled}</span>
-                    <span className="text-[10px] text-slate-400">Unassembled</span>
+                    <span className="font-semibold text-slate-700">{counts.unassembled}</span>
+                    <span className="text-[11px] text-slate-500">Unassembled</span>
                   </>
                 )}
               </div>
               {overCapacity && (
-                <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                <span className="text-[11px] font-semibold text-amber-600">
                   {counts.total} / {bin.capacity} — over capacity
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center justify-end gap-1.5">
               {canEdit("bins") && (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => openEditModal(bin)}
-                  className="h-8 px-2.5 text-xs font-semibold gap-1 border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="h-8 px-2.5 text-xs font-semibold gap-1 border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                 >
                   <Pencil className="h-3 w-3 text-slate-500" />
                   Edit
@@ -809,7 +817,7 @@ export function BinsManager() {
                   variant="outline"
                   onClick={() => setDeletingBin(bin)}
                   aria-label={`Delete bin ${bin.code}`}
-                  className="h-8 px-2 text-xs border-slate-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-slate-800 dark:hover:bg-red-950/40"
+                  className="h-8 px-2 text-xs border-slate-200 bg-white text-red-600 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
@@ -818,7 +826,7 @@ export function BinsManager() {
                 size="sm"
                 variant="ghost"
                 onClick={() => openBinDetail(bin)}
-                className="h-8 px-3 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+                className="h-8 px-3 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700"
               >
                 Inspect
               </Button>
@@ -834,14 +842,14 @@ export function BinsManager() {
       {/* Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">
             <Boxes className="h-4 w-4" />
             <span>Warehouse Directory & Landmarks</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Warehouse Bins & Locations
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-500">
             Designate named landmarks, directions for counters, assembly staging areas, and auto-putaway rules.
           </p>
         </div>
@@ -853,7 +861,7 @@ export function BinsManager() {
             <Button
               variant="outline"
               onClick={() => setShowRulesModal(true)}
-              className="gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-900 dark:text-indigo-300 dark:hover:bg-indigo-950/40"
+              className="gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
             >
               <Sparkles className="h-4 w-4" />
               Home Bin Rules
@@ -885,10 +893,10 @@ export function BinsManager() {
       {/* The "Warehouse Directory" / "Unmatched Inbound" tabs were removed (plan 2109, R29
           dropped): every inbound line now needs a bin before it is received (R34). */}
           {/* Search & Filter Bar: Store, Kind, Warehouse & Quick Search */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
         {/* Store Filter */}
         <div className="flex flex-col min-w-[170px] flex-1">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Store / Branch
           </label>
           <select
@@ -897,7 +905,7 @@ export function BinsManager() {
               setSelectedStoreFilter(e.target.value);
               setSelectedWarehouseId("ALL");
             }}
-            className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
           >
             <option value="ALL">All Stores ({uniqueStores.length})</option>
             {uniqueStores.map((s) => (
@@ -910,7 +918,7 @@ export function BinsManager() {
 
         {/* Kind Filter (Floor vs Godown) */}
         <div className="flex flex-col min-w-[150px]">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Site Type
           </label>
           <select
@@ -919,7 +927,7 @@ export function BinsManager() {
               setSelectedKindFilter(e.target.value);
               setSelectedWarehouseId("ALL");
             }}
-            className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
           >
             <option value="ALL">All Types (Floor & Godown)</option>
             <option value="FLOOR">Floor (Showroom/Retail)</option>
@@ -929,13 +937,13 @@ export function BinsManager() {
 
         {/* Warehouse Dropdown */}
         <div className="flex flex-col min-w-[220px] flex-1">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Warehouse / Site Scope
           </label>
           <select
             value={selectedWarehouseId}
             onChange={(e) => setSelectedWarehouseId(e.target.value)}
-            className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
           >
             <option value="ALL">🌟 All Warehouses Directory ({selectableWarehouses.length})</option>
             {selectableWarehouses.map((w) => (
@@ -948,7 +956,7 @@ export function BinsManager() {
 
         {/* Search query input */}
         <div className="flex flex-col min-w-[200px] flex-1">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Search Landmarks & Bins
           </label>
           <div className="relative mt-1">
@@ -958,9 +966,24 @@ export function BinsManager() {
               placeholder="Search code, name, directions..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-3 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
             />
           </div>
+        </div>
+
+        {/* Sort By (INV-032: largest stock first for audit planning) */}
+        <div className="flex flex-col min-w-[160px]">
+          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Sort By
+          </label>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "code-asc" | "qty-desc")}
+            className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
+          >
+            <option value="code-asc">Bin Code (A–Z)</option>
+            <option value="qty-desc">Largest Stock First</option>
+          </select>
         </div>
 
         {/* Assembly areas toggle */}
@@ -968,8 +991,8 @@ export function BinsManager() {
           <button
             onClick={() => setFilterAssemblyOnly((prev) => !prev)}
             className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${filterAssemblyOnly
-              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-              : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400"
+              ? "bg-amber-100 text-amber-800"
+              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
           >
             <Wrench className="h-3.5 w-3.5" />
@@ -980,33 +1003,33 @@ export function BinsManager() {
 
       {/* KPI Stats Banner */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        <Card className="border-slate-200/80 bg-white/50 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/50">
+        <Card className="border-slate-200 bg-white">
           <CardContent className="p-4">
-            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Bins</div>
-            <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{filteredBins.length}</div>
-            <div className="mt-1 text-xs text-slate-400">Matching landmarks</div>
+            <div className="text-xs font-medium text-slate-600">Total Bins</div>
+            <div className="mt-1 text-2xl font-bold text-slate-900">{filteredBins.length}</div>
+            <div className="mt-1 text-xs text-slate-500">Matching landmarks</div>
           </CardContent>
         </Card>
 
-        <Card className="border-amber-200/80 bg-amber-50/30 backdrop-blur-sm dark:border-amber-900/40 dark:bg-amber-950/10">
+        <Card className="border-amber-200 bg-amber-50/60">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-amber-700 dark:text-amber-400">Assembly Staging</span>
+              <span className="text-xs font-medium text-amber-800">Assembly Staging</span>
               <Wrench className="h-4 w-4 text-amber-600" />
             </div>
-            <div className="mt-1 text-2xl font-bold text-amber-900 dark:text-amber-200">{assemblyBinsCount}</div>
-            <div className="mt-1 text-xs text-amber-700/70 dark:text-amber-400/70">Designated build zones</div>
+            <div className="mt-1 text-2xl font-bold text-amber-900">{assemblyBinsCount}</div>
+            <div className="mt-1 text-xs text-amber-700">Designated build zones</div>
           </CardContent>
         </Card>
 
-        <Card className="border-emerald-200/80 bg-emerald-50/30 backdrop-blur-sm dark:border-emerald-900/40 dark:bg-emerald-950/10">
+        <Card className="border-emerald-200 bg-emerald-50/60">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Bicycles Shelved</span>
+              <span className="text-xs font-medium text-emerald-800">Bicycles Shelved</span>
               <Bike className="h-4 w-4 text-emerald-600" />
             </div>
-            <div className="mt-1 text-2xl font-bold text-emerald-900 dark:text-emerald-200">{totalUnits}</div>
-            <div className="mt-1 text-xs text-emerald-700/70 dark:text-emerald-400/70">Coded units in bins</div>
+            <div className="mt-1 text-2xl font-bold text-emerald-900">{totalUnits}</div>
+            <div className="mt-1 text-xs text-emerald-700">Coded units in bins</div>
           </CardContent>
         </Card>
         {/* "Loose Parts Stock" is gone (R4): every received product is a coded bicycle, so the
@@ -1017,31 +1040,31 @@ export function BinsManager() {
       {loading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-44 animate-pulse rounded-xl border border-slate-200 bg-slate-100/80 dark:border-slate-800 dark:bg-slate-800/40" />
+            <div key={i} className="h-44 animate-pulse rounded-xl border border-slate-200 bg-slate-100/80" />
           ))}
         </div>
       ) : selectedWarehouseId === "ALL" ? (
         /* ALL WAREHOUSES DIRECTORY VIEW */
         <div className="space-y-8">
           {warehousesWithBins.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-12 text-center dark:border-slate-800 dark:bg-slate-900/20">
-              <Boxes className="h-10 w-10 text-slate-300 dark:text-slate-600" />
-              <h3 className="mt-3 text-base font-semibold text-slate-800 dark:text-slate-200">No Warehouses Found</h3>
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-12 text-center">
+              <Boxes className="h-10 w-10 text-slate-300" />
+              <h3 className="mt-3 text-base font-semibold text-slate-800">No Warehouses Found</h3>
               <p className="mt-1 text-xs text-slate-500 max-w-sm">
                 No warehouses match your current store or site filters.
               </p>
             </div>
           ) : (
             warehousesWithBins.map(({ warehouse: wh, bins: whBins }) => (
-              <div key={wh.id} className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/40 p-5 dark:border-slate-800/80 dark:bg-slate-900/20">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3 dark:border-slate-800/60">
+              <div key={wh.id} className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/40 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="rounded-lg bg-indigo-50 p-2 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                    <div className="rounded-lg bg-indigo-50 p-2 text-indigo-600">
                       <Building2 className="h-4 w-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-base font-bold text-slate-900 dark:text-white">
+                        <span className="text-base font-bold text-slate-900">
                           {wh.name}
                         </span>
                         <Badge variant="info" className="text-[10px] uppercase font-semibold">
@@ -1064,7 +1087,7 @@ export function BinsManager() {
                       size="sm"
                       variant="outline"
                       onClick={() => setSelectedWarehouseId(wh.id)}
-                      className="h-8 text-xs font-semibold gap-1 border-slate-200 text-slate-700 hover:bg-white dark:border-slate-700 dark:text-slate-300"
+                      className="h-8 text-xs font-semibold gap-1 border-slate-200 text-slate-700 hover:bg-white"
                     >
                       Focus Site
                     </Button>
@@ -1085,7 +1108,7 @@ export function BinsManager() {
                 </div>
 
                 {whBins.length === 0 ? (
-                  <div className="flex items-center justify-between rounded-xl border border-dashed border-slate-200 bg-white/50 p-4 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
+                  <div className="flex items-center justify-between rounded-xl border border-dashed border-slate-200 bg-white/50 p-4 text-xs text-slate-500">
                     <span>
                       {searchQuery ? "No bins match your search in this warehouse." : "No bins created for this warehouse yet."}
                     </span>
@@ -1116,9 +1139,9 @@ export function BinsManager() {
         /* SINGLE WAREHOUSE VIEW */
         <div>
           {filteredBins.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-12 text-center dark:border-slate-800 dark:bg-slate-900/20">
-              <Boxes className="h-10 w-10 text-slate-300 dark:text-slate-600" />
-              <h3 className="mt-3 text-base font-semibold text-slate-800 dark:text-slate-200">No Bins Found</h3>
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-12 text-center">
+              <Boxes className="h-10 w-10 text-slate-300" />
+              <h3 className="mt-3 text-base font-semibold text-slate-800">No Bins Found</h3>
               <p className="mt-1 text-xs text-slate-500 max-w-sm">
                 {searchQuery
                   ? "No bins match your search filter."
@@ -1148,15 +1171,15 @@ export function BinsManager() {
       {/* ── MODAL 1: ADD BIN ── */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 sm:p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Boxes className="h-5 w-5 text-indigo-600" />
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Create Warehouse Bin</h2>
+                <h2 className="text-lg font-bold text-slate-900">Create Warehouse Bin</h2>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1164,20 +1187,20 @@ export function BinsManager() {
 
             <form onSubmit={handleCreateBin} className="mt-4 space-y-4">
               {formError && (
-                <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
                   {formError}
                 </div>
               )}
 
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-semibold text-slate-700">
                   Target Warehouse *
                 </label>
                 <select
                   required
                   value={newBinWarehouseId}
                   onChange={(e) => setNewBinWarehouseId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
                 >
                   {warehouses.map((w) => (
                     <option key={w.id} value={w.id}>
@@ -1189,7 +1212,7 @@ export function BinsManager() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="text-xs font-semibold text-slate-700">
                     Bin Code *
                   </label>
                   <Input
@@ -1201,7 +1224,7 @@ export function BinsManager() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="text-xs font-semibold text-slate-700">
                     Display Name *
                   </label>
                   <Input
@@ -1215,7 +1238,7 @@ export function BinsManager() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-semibold text-slate-700">
                   Landmark Directions (Plain Language Description) *
                 </label>
                 <textarea
@@ -1223,13 +1246,13 @@ export function BinsManager() {
                   placeholder="e.g. Ground floor, left of entrance, first steel rack beside wall"
                   value={newBinDirections}
                   onChange={(e) => setNewBinDirections(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Floor</label>
+                  <label className="text-xs font-semibold text-slate-700">Floor</label>
                   <Input
                     placeholder="e.g. Ground Floor"
                     value={newBinFloor}
@@ -1238,7 +1261,7 @@ export function BinsManager() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Zone</label>
+                  <label className="text-xs font-semibold text-slate-700">Zone</label>
                   <Input
                     placeholder="e.g. Zone A"
                     value={newBinZone}
@@ -1248,7 +1271,7 @@ export function BinsManager() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 p-3">
                 <input
                   type="checkbox"
                   id="assemblyAreaCheck"
@@ -1256,13 +1279,13 @@ export function BinsManager() {
                   onChange={(e) => setNewBinIsAssembly(e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                 />
-                <label htmlFor="assemblyAreaCheck" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label htmlFor="assemblyAreaCheck" className="text-xs font-medium text-slate-700">
                   This is an <strong>Assembly Area</strong> (Units assigned to mechanics auto-move here)
                 </label>
               </div>
 
               {/* R42, P6, P6a — set here and never again. */}
-              <div className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+              <div className="flex items-start gap-2 rounded-lg border border-slate-200 p-3">
                 <input
                   type="checkbox"
                   id="nonAssemblableCheck"
@@ -1270,11 +1293,11 @@ export function BinsManager() {
                   onChange={(e) => setNewBinNonAssemblable(e.target.checked)}
                   className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                 />
-                <label htmlFor="nonAssemblableCheck" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label htmlFor="nonAssemblableCheck" className="text-xs font-medium text-slate-700">
                   Items here <strong>need no assembly</strong> (spares, accessories). They never show on
                   the build line, and once an item is in such a bin it cannot be moved into a bin that
                   holds items needing assembly.
-                  <span className="mt-1 block text-[11px] font-normal text-amber-600 dark:text-amber-400">
+                  <span className="mt-1 block text-[11px] font-normal text-amber-600">
                     This cannot be changed later — to change it, create another bin and move the items.
                   </span>
                 </label>
@@ -1296,14 +1319,14 @@ export function BinsManager() {
       {/* ── MODAL: EDIT BIN ── */}
       {editingBin && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 sm:p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg dark:bg-indigo-950 dark:text-indigo-400">
+                <div className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg">
                   <Pencil className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900">
                     Edit Warehouse Bin
                   </h2>
                   <p className="text-[11px] text-slate-500">{editingBin.warehouse.name}</p>
@@ -1311,7 +1334,7 @@ export function BinsManager() {
               </div>
               <button
                 onClick={() => setEditingBin(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1319,14 +1342,14 @@ export function BinsManager() {
 
             <form onSubmit={handleUpdateBin} className="mt-4 space-y-4 text-xs">
               {editFormError && (
-                <div className="rounded-lg bg-red-50 p-3 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                <div className="rounded-lg bg-red-50 p-3 text-xs font-medium text-red-700">
                   {editFormError}
                 </div>
               )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="font-semibold text-slate-700">
                     Bin Code *
                   </label>
                   <Input
@@ -1338,7 +1361,7 @@ export function BinsManager() {
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="font-semibold text-slate-700">
                     Display Name *
                   </label>
                   <Input
@@ -1352,7 +1375,7 @@ export function BinsManager() {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300">
+                <label className="font-semibold text-slate-700">
                   Landmark Directions (Plain Language Description)
                 </label>
                 <textarea
@@ -1360,13 +1383,13 @@ export function BinsManager() {
                   placeholder="e.g. Left side after entrance, second metal rack on upper tier"
                   value={editBinDirections}
                   onChange={(e) => setEditBinDirections(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+                  className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-xs text-slate-900 shadow-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Floor</label>
+                  <label className="font-semibold text-slate-700">Floor</label>
                   <Input
                     placeholder="Ground / 1st"
                     value={editBinFloor}
@@ -1375,7 +1398,7 @@ export function BinsManager() {
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Zone</label>
+                  <label className="font-semibold text-slate-700">Zone</label>
                   <Input
                     placeholder="Zone A"
                     value={editBinZone}
@@ -1384,7 +1407,7 @@ export function BinsManager() {
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Capacity</label>
+                  <label className="font-semibold text-slate-700">Capacity</label>
                   <Input
                     type="number"
                     min="0"
@@ -1397,7 +1420,7 @@ export function BinsManager() {
               </div>
 
               <div className="space-y-2 pt-1">
-                <div className="flex items-center gap-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
+                <div className="flex items-center gap-2 rounded-lg border border-slate-200 p-2.5">
                   <input
                     type="checkbox"
                     id="editAssemblyAreaCheck"
@@ -1405,7 +1428,7 @@ export function BinsManager() {
                     onChange={(e) => setEditBinIsAssembly(e.target.checked)}
                     className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                   />
-                  <label htmlFor="editAssemblyAreaCheck" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <label htmlFor="editAssemblyAreaCheck" className="text-xs font-medium text-slate-700">
                     This is an <strong>Assembly Area</strong> (Mechanics stage bikes here)
                   </label>
                 </div>
@@ -1414,9 +1437,9 @@ export function BinsManager() {
                     emptiness check. Delete on the card is the one way now. */}
 
                 {/* Read-only: the flag is fixed when the bin is created (R42, P6a). */}
-                <div className="flex items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-2.5">
                   <ShieldOff className="h-4 w-4 shrink-0 text-slate-400" />
-                  <div className="text-xs text-slate-600 dark:text-slate-400">
+                  <div className="text-xs text-slate-600">
                     {editingBin.nonAssemblable ? (
                       <>
                         Items here <strong>need no assembly</strong>.
@@ -1431,7 +1454,7 @@ export function BinsManager() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <Button type="button" variant="outline" onClick={() => setEditingBin(null)} className="h-9 text-xs">
                   Cancel
                 </Button>
@@ -1451,16 +1474,16 @@ export function BinsManager() {
       {/* ── MODAL 2: INSPECT BIN INVENTORY & MOVEMENT TRAIL ── */}
       {selectedBinForDetail && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 sm:p-4 backdrop-blur-sm">
-          <div className="flex max-h-[92vh] sm:max-h-[88vh] w-full max-w-3xl flex-col rounded-t-3xl sm:rounded-2xl bg-white shadow-2xl dark:bg-slate-900 animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
+          <div className="flex max-h-[92vh] sm:max-h-[88vh] w-full max-w-3xl flex-col rounded-t-3xl sm:rounded-2xl bg-white shadow-2xl animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 p-4 sm:p-5 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 p-4 sm:p-5">
               <div className="flex items-start sm:items-center gap-3 min-w-0">
-                <div className="shrink-0 px-3.5 py-1.5 rounded-xl bg-indigo-100 dark:bg-indigo-950 font-mono text-sm sm:text-base font-extrabold text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shadow-sm">
+                <div className="shrink-0 px-3.5 py-1.5 rounded-xl bg-indigo-100 font-mono text-sm sm:text-base font-extrabold text-indigo-800 border border-indigo-200 shadow-sm">
                   {selectedBinForDetail.code}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
                       {selectedBinForDetail.name}
                     </h2>
                     {selectedBinForDetail.isAssemblyArea && (
@@ -1474,12 +1497,12 @@ export function BinsManager() {
                       </Badge>
                     )}
                     {selectedBinForDetail.floor && (
-                      <span className="text-[11px] font-medium text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                      <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
                         {selectedBinForDetail.floor}
                       </span>
                     )}
                     {selectedBinForDetail.zone && (
-                      <span className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 dark:bg-indigo-950 px-2 py-0.5 rounded">
+                      <span className="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">
                         {selectedBinForDetail.zone}
                       </span>
                     )}
@@ -1490,7 +1513,7 @@ export function BinsManager() {
                   </p>
                   {/* R5 / Q9: live items only; a no-assembly bin shows Total only. */}
                   {detailCounts && (
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    <p className="mt-1 text-xs text-slate-600">
                       <strong>{detailCounts.total}</strong> Total
                       {!selectedBinForDetail.nonAssemblable && (
                         <>
@@ -1501,7 +1524,7 @@ export function BinsManager() {
                       {selectedBinForDetail.capacity != null &&
                         selectedBinForDetail.capacity > 0 &&
                         detailCounts.total > selectedBinForDetail.capacity && (
-                          <span className="ml-2 font-semibold text-amber-600 dark:text-amber-400">
+                          <span className="ml-2 font-semibold text-amber-600">
                             {detailCounts.total} / {selectedBinForDetail.capacity} — over capacity
                           </span>
                         )}
@@ -1516,7 +1539,7 @@ export function BinsManager() {
                     size="sm"
                     variant="outline"
                     onClick={() => openEditModal(selectedBinForDetail)}
-                    className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200"
+                    className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700 hover:bg-slate-100"
                   >
                     <Pencil className="h-3.5 w-3.5 text-slate-500" /> Edit
                   </Button>
@@ -1527,7 +1550,7 @@ export function BinsManager() {
                     size="sm"
                     variant="outline"
                     onClick={() => setDeletingBin(selectedBinForDetail)}
-                    className="h-8 gap-1.5 border-slate-200 text-xs text-red-600 hover:bg-red-50 dark:border-slate-800"
+                    className="h-8 gap-1.5 border-slate-200 text-xs text-red-600 hover:bg-red-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Delete
                   </Button>
@@ -1537,7 +1560,7 @@ export function BinsManager() {
                   size="sm"
                   variant="outline"
                   onClick={() => openMoveOut(selectedBinForDetail)}
-                  className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200"
+                  className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700 hover:bg-slate-100"
                 >
                   <ArrowRightLeft className="h-3.5 w-3.5 text-indigo-500" /> Move Out
                 </Button>
@@ -1553,7 +1576,7 @@ export function BinsManager() {
                       heading: `Bin ${selectedBinForDetail.code} · ${selectedBinForDetail.warehouse.name}`,
                     })
                   }
-                  className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200"
+                  className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700 hover:bg-slate-100"
                 >
                   <Printer className="h-3.5 w-3.5 text-indigo-500" /> Print labels
                 </Button>
@@ -1562,7 +1585,7 @@ export function BinsManager() {
 
                 <button
                   onClick={() => setSelectedBinForDetail(null)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 transition-colors"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -1580,23 +1603,23 @@ export function BinsManager() {
                       is a coded bicycle (D1), so it only repeated these same bicycles. */}
                   <div>
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-900 dark:text-white">
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-900">
                         <Bike className="h-4 w-4 text-emerald-600" />
                         <span>Items in this bin ({detailedUnits.length})</span>
                       </div>
                     </div>
 
                     {detailedUnits.length === 0 ? (
-                      <div className="mt-2 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400 dark:border-slate-800">
+                      <div className="mt-2 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">
                         No items currently in this bin.
                       </div>
                     ) : (
                       <div className="mt-3 space-y-3">
                         {unitsByProduct.map((g) => (
-                          <div key={g.product.id} className="rounded-xl border border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-900/40">
-                            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+                          <div key={g.product.id} className="rounded-xl border border-slate-200 bg-slate-50/50">
+                            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
                               <div className="min-w-0">
-                                <div className="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                <div className="truncate text-xs font-semibold text-slate-800">
                                   {g.product.name}
                                 </div>
                                 <div className="font-mono text-[11px] text-slate-400">
@@ -1607,11 +1630,11 @@ export function BinsManager() {
                                 ×{g.units.length}
                               </Badge>
                             </div>
-                            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                            <div className="divide-y divide-slate-100">
                               {g.units.map((u) => (
                                 <div key={u.id} className="flex items-center justify-between p-3 text-xs">
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                                    <span className="font-mono font-bold text-indigo-600">
                                       {u.unitCode}
                                     </span>
                                     <Badge variant="default" className="text-[10px]">
@@ -1683,21 +1706,21 @@ export function BinsManager() {
 
                   {/* Movement Audit Trail */}
                   <div>
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-900 dark:text-white">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase text-slate-900">
                       <History className="h-4 w-4 text-slate-400" />
                       <span>Recent Movements In / Out ({detailedMovements.length})</span>
                     </div>
 
                     {detailedMovements.length === 0 ? (
-                      <div className="mt-2 rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-slate-800">
+                      <div className="mt-2 rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
                         No movements logged for this bin.
                       </div>
                     ) : (
-                      <div className="mt-2 divide-y divide-slate-100 text-xs dark:divide-slate-800">
+                      <div className="mt-2 divide-y divide-slate-100 text-xs">
                         {detailedMovements.map((log) => (
                           <div key={log.id} className="flex items-center justify-between py-2 text-[11px]">
                             <div>
-                              <span className="font-semibold text-slate-700 dark:text-slate-300">
+                              <span className="font-semibold text-slate-700">
                                 {log.reason}
                               </span>
                               <span className="ml-2 text-slate-400">
@@ -1727,11 +1750,11 @@ export function BinsManager() {
       {/* ── MODAL 3: INTRA-WAREHOUSE MOVE ── */}
       {showMoveModal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 sm:p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-6 shadow-2xl animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft className="h-5 w-5 text-indigo-600" />
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                <h2 className="text-base font-bold text-slate-900">
                   {moveSourceBin && !moveUnitId
                     ? `Move everything out of ${moveSourceBin.code}`
                     : "Intra-Warehouse Relocate"}
@@ -1739,7 +1762,7 @@ export function BinsManager() {
               </div>
               <button
                 onClick={closeMoveModal}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1747,12 +1770,12 @@ export function BinsManager() {
 
             <form onSubmit={handleExecuteMove} className="mt-4 space-y-4 text-xs">
               {moveError && (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
                   {moveError}
                 </div>
               )}
 
-              <div className="rounded-lg bg-blue-50 p-3 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+              <div className="rounded-lg bg-blue-50 p-3 text-blue-700">
                 <div className="flex items-center gap-1.5 font-semibold">
                   <Info className="h-4 w-4" /> Move is Strictly Intra-Warehouse
                 </div>
@@ -1762,7 +1785,7 @@ export function BinsManager() {
               </div>
 
               {moveSourceBin && !moveUnitId && (
-                <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+                <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 leading-relaxed text-slate-700">
                   Every item in <strong>{moveSourceBin.code}</strong>
                   {moveSourceBin.unitCounts ? <> ({moveSourceBin.unitCounts.total} coded)</> : null}, plus any loose
                   stock, moves to the bin you choose. Each one is logged in the movement history.
@@ -1770,12 +1793,12 @@ export function BinsManager() {
               )}
 
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300">Target Bin *</label>
+                <label className="font-semibold text-slate-700">Target Bin *</label>
                 <select
                   required
                   value={moveToBinId}
                   onChange={(e) => setMoveToBinId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs text-slate-900"
                 >
                   <option value="">Select destination bin...</option>
                   {bins
@@ -1793,7 +1816,7 @@ export function BinsManager() {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300">
+                <label className="font-semibold text-slate-700">
                   Reason for Movement *
                 </label>
                 <Input
@@ -1821,12 +1844,12 @@ export function BinsManager() {
       {/* ── MODAL 4: HOME BIN RULES ── */}
       {showRulesModal && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 sm:p-4 backdrop-blur-sm">
-          <div className="flex max-h-[92vh] sm:max-h-[90vh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-2xl bg-white shadow-2xl dark:bg-slate-900 animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-100 p-5 dark:border-slate-800">
+          <div className="flex max-h-[92vh] sm:max-h-[90vh] w-full max-w-2xl flex-col rounded-t-3xl sm:rounded-2xl bg-white shadow-2xl animate-in slide-in-from-bottom-5 sm:zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-indigo-600" />
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  <h2 className="text-base font-bold text-slate-900">
                     Home Bin Rules
                   </h2>
                   <p className="text-xs text-slate-500">
@@ -1836,7 +1859,7 @@ export function BinsManager() {
               </div>
               <button
                 onClick={() => setShowRulesModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1844,14 +1867,14 @@ export function BinsManager() {
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
               {/* Warehouse Scope Selector */}
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/50">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <label className="text-xs font-semibold text-slate-700">
                   Warehouse Scope:
                 </label>
                 <select
                   value={rulesWarehouseId}
                   onChange={(e) => setRulesWarehouseId(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
                 >
                   {warehouses.map((w) => (
                     <option key={w.id} value={w.id}>
@@ -1862,16 +1885,16 @@ export function BinsManager() {
               </div>
 
               {/* Add Rule Form */}
-              <form onSubmit={handleSaveRule} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/40">
-                <div className="font-semibold text-slate-800 dark:text-slate-200">Add New Home Bin Rule</div>
+              <form onSubmit={handleSaveRule} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+                <div className="font-semibold text-slate-800">Add New Home Bin Rule</div>
 
                 {ruleError && (
-                  <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                  <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] font-medium text-red-700">
                     {ruleError}
                   </div>
                 )}
                 {ruleResult && (
-                  <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-[11px] font-medium text-emerald-800">
                     {ruleResult}
                   </div>
                 )}
@@ -1879,7 +1902,7 @@ export function BinsManager() {
                 <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                   {/* R6: searchable, like the category picker. */}
                   <div>
-                    <label htmlFor="rule-brand" className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                    <label htmlFor="rule-brand" className="text-[11px] font-medium text-slate-600">
                       Brand *
                     </label>
                     <SearchableSelect
@@ -1898,27 +1921,30 @@ export function BinsManager() {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">Home Bin *</label>
-                    <select
-                      required
-                      value={ruleBinId}
-                      onChange={(e) => setRuleBinId(e.target.value)}
-                      disabled={ruleSaving}
-                      className="mt-1 h-10 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-800 dark:text-white"
-                    >
-                      <option value="">Select destination bin...</option>
-                      {ruleBins.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.code} ({b.name}){b.nonAssemblable ? " — no assembly" : ""}
-                        </option>
-                      ))}
-                    </select>
+                    <label className="text-[11px] font-medium text-slate-600">Home Bin *</label>
+                    <div className="relative mt-1">
+                      <select
+                        required
+                        value={ruleBinId}
+                        onChange={(e) => setRuleBinId(e.target.value)}
+                        disabled={ruleSaving}
+                        className="h-10 min-h-[44px] w-full appearance-none rounded-lg border border-slate-300 bg-white px-3 py-2 pr-9 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <option value="">Select destination bin...</option>
+                        {ruleBins.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.code} ({b.name}){b.nonAssemblable ? " — no assembly" : ""}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    </div>
                   </div>
 
                   {/* R5, Q4: tick as many categories as this brand + bin should cover. Only leaf
                       categories are listed, so a rule can never name a parent (P13). */}
                   <div className="md:col-span-2">
-                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">Categories *</label>
+                    <label className="text-[11px] font-medium text-slate-600">Categories *</label>
                     <CategoryMultiSelect
                       categories={categories}
                       value={ruleCategoryIds}
@@ -1953,36 +1979,36 @@ export function BinsManager() {
 
               {/* Existing Rules List */}
               <div>
-                <div className="font-semibold text-slate-800 dark:text-slate-200">
+                <div className="font-semibold text-slate-800">
                   Active Rules ({homeRules.length})
                 </div>
 
                 {rulesLoading ? (
                   <div className="py-6 text-center text-slate-400">Loading rules...</div>
                 ) : homeRules.length === 0 ? (
-                  <div className="mt-2 rounded-lg border border-dashed border-slate-200 p-6 text-center text-slate-400 dark:border-slate-800">
+                  <div className="mt-2 rounded-lg border border-dashed border-slate-200 p-6 text-center text-slate-400">
                     No home bin rules configured for this warehouse yet.
                   </div>
                 ) : (
-                  <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                  <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
                     {homeRules.map((r) => (
-                      <div key={r.id} className={`flex items-center justify-between p-3 ${r.incomplete ? "bg-amber-50 dark:bg-amber-950/30" : ""}`}>
+                      <div key={r.id} className={`flex items-center justify-between p-3 ${r.incomplete ? "bg-amber-50" : ""}`}>
                         <div>
                           {r.incomplete && (
-                            <div className="mb-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            <div className="mb-1 text-[11px] font-medium text-amber-700">
                               Needs a brand and a category — delete it and add it again. Until then it lists nothing in this bin&apos;s audit.
                             </div>
                           )}
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            <span className="font-semibold text-slate-800">
                               {r.brand ? r.brand.name : "All Brands"}
                             </span>
                             <span className="text-slate-400">+</span>
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            <span className="font-semibold text-slate-800">
                               {r.categoryPath || r.category?.name || "All Categories"}
                             </span>
                             <span className="text-slate-400">→</span>
-                            <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                            <span className="font-mono font-bold text-indigo-600">
                               {r.bin.code}
                             </span>
                             <span className="text-slate-500">({r.bin.name})</span>
@@ -2026,25 +2052,25 @@ export function BinsManager() {
       {/* ── MODAL 6: THIS ITEM DOES NEED ASSEMBLY AFTER ALL (P6b) ── */}
       {markUnit && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-          <div className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-2xl duration-200 animate-in slide-in-from-bottom-5 sm:rounded-2xl sm:zoom-in-95 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-2xl duration-200 animate-in slide-in-from-bottom-5 sm:rounded-2xl sm:zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Wrench className="h-5 w-5 text-amber-600" />
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                <h2 className="text-base font-bold text-slate-900">
                   {markUnit.unitCode} needs assembly
                 </h2>
               </div>
               <button
                 onClick={() => setMarkUnit(null)}
                 aria-label="Close"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="mt-4 space-y-3 text-xs">
-              <p className="leading-relaxed text-slate-600 dark:text-slate-400">
+              <p className="leading-relaxed text-slate-600">
                 This item is in a bin whose contents need no assembly, so it is kept off the build
                 line and cannot be moved into a normal bin. Clearing that puts it back on the build
                 line. It stays in this bin until you relocate it — and putting it into a no-assembly
@@ -2052,13 +2078,13 @@ export function BinsManager() {
               </p>
 
               {markError && (
-                <div className="rounded-lg border border-red-200 bg-red-50 p-3 font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 font-medium text-red-700">
                   {markError}
                 </div>
               )}
 
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300">Why? *</label>
+                <label className="font-semibold text-slate-700">Why? *</label>
                 <Input
                   autoFocus
                   placeholder="e.g. Put in the spares bin by mistake — it is a cycle"
