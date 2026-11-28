@@ -828,62 +828,72 @@ export default function PetpoojaAttendancePayrollPage() {
   const totalIncentiveAmount = otAndIncentives.reduce((s, r) => s + r.incentiveTotal, 0);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] -m-4 sm:-m-6 p-4 sm:p-6 text-[#212529]">
+    <div className="space-y-3.5 pb-6 text-slate-900">
       {/* ====================================================================
           COMPACT SINGLE-ROW PETPOOJA (ATTENDO) TOP HEADER BAR
           ==================================================================== */}
-      <div className="bg-white rounded-xl border border-[#E5E9F2] px-3 py-2 mb-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-white rounded-lg border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <Link
             href="/team"
-            className="h-7 w-7 rounded-md border border-[#E5E9F2] bg-white hover:bg-[#F8FAFC] flex items-center justify-center text-[#495057] transition-colors shrink-0"
+            aria-label="Back to Team Management"
             title="Back to Team Management"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition-colors shrink-0 focus-ring"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Link>
 
           <div
-            className="flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E5E9F2] rounded-md px-2.5 py-1 min-w-0"
+            className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 min-w-0"
             title={`${data?.liveConnection?.organizationName || "Bharath Cycle Hub"} (#${data?.liveConnection?.organizationId || 9360}) · ${data?.liveConnection?.username || "Syed Ibrahim"} · HO #${data?.liveConnection?.hoId || 8365} · Full Day ${data?.shiftRule?.fullDayHours || "10:00:00"} · Grace ${data?.shiftRule?.graceMinutes ?? 15}m`}
           >
-            <Building2 className="h-3.5 w-3.5 text-[#0089DE] shrink-0" />
-            <span className="text-xs font-bold text-[#212529] truncate">
+            <Building2 className="h-3.5 w-3.5 text-slate-700 shrink-0" aria-hidden="true" />
+            <h1 className="text-xs sm:text-sm font-bold text-slate-900">
               {data?.liveConnection?.organizationName || "Bharath Cycle Hub"}
-            </span>
-            <span className="hidden sm:inline text-[11px] text-[#6C757D] font-mono">
+            </h1>
+            <span className="hidden sm:inline text-[11px] text-slate-500 font-mono tabular-nums">
               ({data?.liveConnection?.organizationId || 9360})
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF8F3] px-1.5 py-0.5 text-[10px] font-bold text-[#039855] shrink-0">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#039855] animate-pulse" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-green-50 border border-green-200 px-2 py-0.5 text-[10px] font-bold text-green-700 shrink-0">
+              <span className="h-1.5 w-1.5 rounded-full bg-green-600" />
               Live
             </span>
           </div>
         </div>
 
         {/* Compact Module Navigation Pills */}
-        <div className="flex items-center gap-1 bg-[#F4F6F9] p-0.5 rounded-lg border border-[#E5E9F2] overflow-x-auto scrollbar-none">
+        <div
+          role="tablist"
+          aria-label="Attendance and payroll views"
+          className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 overflow-x-auto scrollbar-none max-w-full"
+        >
           {[
             { id: "attendo_dashboard", label: "Dashboard" },
             { id: "muster_roll", label: `Muster (${monthlyRollup.length})` },
             { id: "ot_incentives", label: "OT & Inc" },
             { id: "salary_sheet", label: `Payroll (${formatINR(totalNetSalary)})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setMainView(tab.id as MainModuleView)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all whitespace-nowrap ${
-                mainView === tab.id
-                  ? "bg-[#0089DE] text-white shadow-xs"
-                  : "text-[#495057] hover:text-[#212529] hover:bg-white/60"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ].map((tab) => {
+            const active = mainView === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setMainView(tab.id as MainModuleView)}
+                className={`min-h-[40px] sm:min-h-[32px] px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap tabular-nums focus-ring ${
+                  active
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Compact Icon-Only Right Controls: Sync Live, Cookie Session, Excel, PDF */}
+        {/* Compact Right Controls: Sync Live, Cookie Session, Excel, PDF */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
@@ -891,18 +901,18 @@ export default function PetpoojaAttendancePayrollPage() {
             disabled={syncingLive}
             title="Sync Live from Petpooja"
             aria-label="Sync Live from Petpooja"
-            className="h-8 w-8 rounded-lg bg-[#0089DE] hover:bg-[#0073BD] text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 focus-ring"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncingLive ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${syncingLive ? "animate-spin" : ""}`} aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => setShowCookieForm(!showCookieForm)}
             title="Update Petpooja Web Cookie Session"
             aria-label="Update Petpooja Web Cookie Session"
-            className="h-8 w-8 rounded-lg border border-[#E5E9F2] bg-white hover:bg-[#F8FAFC] text-[#495057] hover:text-[#0089DE] flex items-center justify-center transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer focus-ring"
           >
-            <KeyRound className="h-3.5 w-3.5" />
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -915,9 +925,9 @@ export default function PetpoojaAttendancePayrollPage() {
             }
             title="Export to Excel"
             aria-label="Export to Excel"
-            className="h-8 w-8 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 border border-green-200/70 flex items-center justify-center transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 flex items-center justify-center transition-colors cursor-pointer focus-ring"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -931,9 +941,9 @@ export default function PetpoojaAttendancePayrollPage() {
             }
             title="Export to PDF"
             aria-label="Export to PDF"
-            className="h-8 w-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200/70 flex items-center justify-center transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 flex items-center justify-center transition-colors cursor-pointer focus-ring"
           >
-            <FileDown className="h-3.5 w-3.5" />
+            <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -942,31 +952,35 @@ export default function PetpoojaAttendancePayrollPage() {
       {showCookieForm && (
         <form
           onSubmit={handleSaveCookies}
-          className="bg-white rounded-xl border border-[#0089DE]/30 p-4 mb-4 shadow-xs space-y-3"
+          className="bg-white rounded-lg border border-slate-200 border-l-4 border-l-slate-900 p-4 space-y-3"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-[#212529]">
+              <h3 className="text-sm font-bold text-slate-900">
                 Update Petpooja Web Cookie Session (`payroll.petpooja.com`)
               </h3>
-              <p className="text-xs text-[#6C757D]">
+              <p className="text-xs text-slate-500">
                 Paste any &quot;Copy as cURL (bash)&quot; from Chrome DevTools on `payroll.petpooja.com` or raw `refresh_token` / `csrf_token`.
               </p>
             </div>
             <button
               type="button"
+              aria-label="Close session form"
               onClick={() => setShowCookieForm(false)}
-              className="text-[#6C757D] hover:text-[#212529]"
+              className="min-h-[40px] min-w-[40px] sm:min-h-[32px] sm:min-w-[32px] inline-flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-ring"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
           <textarea
             rows={3}
             value={rawCurlOrCookies}
             onChange={(e) => setRawCurlOrCookies(e.target.value)}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             placeholder="curl --url 'https://payroll.petpooja.com/api/V1/authentication/refresh_token' -b 'refresh_token=...; csrf_token=...' ..."
-            className="w-full rounded-lg border border-[#E5E9F2] bg-[#F8FAFC] p-2.5 font-mono text-xs text-[#212529]"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
             required
           />
           <div className="flex justify-end gap-2">
@@ -975,6 +989,7 @@ export default function PetpoojaAttendancePayrollPage() {
               variant="outline"
               size="sm"
               onClick={() => setShowCookieForm(false)}
+              className="min-h-[40px] sm:min-h-[34px]"
             >
               Cancel
             </Button>
@@ -982,7 +997,7 @@ export default function PetpoojaAttendancePayrollPage() {
               type="submit"
               size="sm"
               disabled={savingCookies}
-              className="bg-[#0089DE] hover:bg-[#0073BD] text-white"
+              className="min-h-[40px] sm:min-h-[34px] bg-slate-900 hover:bg-slate-800 text-white"
             >
               {savingCookies ? "Verifying..." : "Save & Refresh Live Session"}
             </Button>
@@ -1015,19 +1030,19 @@ export default function PetpoojaAttendancePayrollPage() {
           {/* ================================================================
               SECTION 1: EXACT PETPOOJA 5-CARD `OverviewDashCard` STRIP
               ================================================================ */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 mb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
             {/* Card 1: Total Employees */}
             <div
-              className="bg-white rounded-xl border border-[#E5E9F2] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] hover:border-[#0089DE]/40 transition-all flex items-center gap-3.5 group relative"
+              className="bg-white rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition-colors flex items-center gap-3.5 group relative"
               title={`Monthly Payroll: ${empStats.monthlyPayrollEmpCount} | Hourly Payroll: ${empStats.hourlyPayrollEmpCount} | Total Employees: ${empStats.totalEmpCount}`}
             >
               <TotalEmpIcon />
               <div>
-                <div className="flex items-center gap-1.5 text-[13px] font-medium text-[#6C757D]">
+                <div className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
                   <span>Total Employees</span>
-                  <Info className="h-3.5 w-3.5 text-[#98A2B3]" />
+                  <Info className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 </div>
-                <div className="text-2xl font-bold text-[#212529] mt-0.5">
+                <div className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
                   {empStats.totalEmpCount}
                 </div>
               </div>
@@ -1037,15 +1052,15 @@ export default function PetpoojaAttendancePayrollPage() {
             <button
               type="button"
               onClick={() => setOverviewDrawerMode("CURRENTLY_WORKING")}
-              className="bg-white rounded-xl border border-[#E5E9F2] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] hover:border-[#039855]/50 hover:bg-[#EDF8F3]/20 transition-all flex items-center gap-3.5 text-left cursor-pointer"
+              className="bg-white rounded-lg border border-slate-200 p-4 hover:border-green-400 hover:bg-green-50/20 transition-colors flex items-center gap-3.5 text-left cursor-pointer focus-ring"
             >
               <CurrentlyWorkIcon />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between text-[13px] font-medium text-[#6C757D]">
+                <div className="flex items-center justify-between text-[13px] font-medium text-slate-500">
                   <span>Currently Working</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 </div>
-                <div className="text-2xl font-bold text-[#212529] mt-0.5">
+                <div className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
                   {empStats.workingEmpCount}
                 </div>
               </div>
@@ -1055,15 +1070,15 @@ export default function PetpoojaAttendancePayrollPage() {
             <button
               type="button"
               onClick={() => setOverviewDrawerMode("ON_BREAK")}
-              className="bg-white rounded-xl border border-[#E5E9F2] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] hover:border-[#F38525]/50 hover:bg-[#FEF3EB]/20 transition-all flex items-center gap-3.5 text-left cursor-pointer"
+              className="bg-white rounded-lg border border-slate-200 p-4 hover:border-amber-400 hover:bg-amber-50/20 transition-colors flex items-center gap-3.5 text-left cursor-pointer focus-ring"
             >
               <OnBreakIcon />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between text-[13px] font-medium text-[#6C757D]">
+                <div className="flex items-center justify-between text-[13px] font-medium text-slate-500">
                   <span>On Break</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 </div>
-                <div className="text-2xl font-bold text-[#212529] mt-0.5">
+                <div className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
                   {empStats.onBreakEmpCount}
                 </div>
               </div>
@@ -1073,15 +1088,15 @@ export default function PetpoojaAttendancePayrollPage() {
             <button
               type="button"
               onClick={() => setOverviewDrawerMode("TIME_OFF")}
-              className="bg-white rounded-xl border border-[#E5E9F2] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] hover:border-[#8280FF]/50 hover:bg-[#F4F4FF]/30 transition-all flex items-center gap-3.5 text-left cursor-pointer"
+              className="bg-white rounded-lg border border-slate-200 p-4 hover:border-slate-400 hover:bg-slate-50 transition-colors flex items-center gap-3.5 text-left cursor-pointer focus-ring"
             >
               <TimeOffIcon />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between text-[13px] font-medium text-[#6C757D]">
+                <div className="flex items-center justify-between text-[13px] font-medium text-slate-500">
                   <span>Time Off</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 </div>
-                <div className="text-2xl font-bold text-[#212529] mt-0.5">
+                <div className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
                   {empStats.timeOffEmpCount}
                 </div>
               </div>
@@ -1092,18 +1107,18 @@ export default function PetpoojaAttendancePayrollPage() {
               type="button"
               onClick={() => setOverviewDrawerMode("PENDING_BIO")}
               title={`Fingerprint: ${empStats.pendingFingerprint} / ${empStats.requiredFingerprint}`}
-              className="bg-white rounded-xl border border-[#E5E9F2] p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] hover:border-[#C52031]/40 hover:bg-[#FFF5F6]/30 transition-all flex items-center gap-3.5 text-left cursor-pointer"
+              className="bg-white rounded-lg border border-slate-200 p-4 hover:border-red-300 hover:bg-red-50/20 transition-colors flex items-center gap-3.5 text-left cursor-pointer focus-ring"
             >
               <PendingBioIcon />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between text-[13px] font-medium text-[#6C757D]">
+                <div className="flex items-center justify-between text-[13px] font-medium text-slate-500">
                   <span className="flex items-center gap-1">
                     Pending Fingerprint
-                    <Info className="h-3.5 w-3.5 text-[#98A2B3]" />
+                    <Info className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                   </span>
-                  <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3]" />
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 </div>
-                <div className="text-2xl font-bold text-[#212529] mt-0.5">
+                <div className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
                   {empStats.pendingBiometric}
                 </div>
               </div>
@@ -1116,28 +1131,29 @@ export default function PetpoojaAttendancePayrollPage() {
           {mainView === "attendo_dashboard" && (
             <div className="space-y-4">
               {/* QUICK ATTENDANCE SUMMARY CARD */}
-              <div className="bg-white rounded-xl border border-[#E5E9F2] shadow-[0_1px_3px_rgba(16,24,40,0.04)] overflow-hidden">
+              <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
                 {/* Card Header (`ps-card-header`) */}
-                <div className="px-4 py-3 border-b border-[#E5E9F2] flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
+                <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h2
                       id="quick-attendance-heading"
-                      className="text-[16px] font-bold text-[#212529]"
+                      className="text-sm sm:text-base font-bold text-slate-900"
                     >
                       Quick Attendance Summary
                     </h2>
                     {activeShiftName !== "ALL" && (
-                      <span className="text-sm font-semibold text-[#0089DE]">
+                      <span className="text-xs sm:text-sm font-semibold text-[#0089DE]">
                         ({activeShiftName})
                       </span>
                     )}
                     {departmentFilter !== "ALL" && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#EBF6FD] px-2 py-0.5 text-xs font-semibold text-[#0089DE]">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-xs font-semibold text-blue-700">
                         Dept: {departmentFilter}
                         <button
                           type="button"
+                          aria-label="Clear department filter"
                           onClick={() => setDepartmentFilter("ALL")}
-                          className="ml-1 hover:text-[#212529]"
+                          className="ml-1 hover:text-slate-900"
                         >
                           ×
                         </button>
@@ -1145,16 +1161,19 @@ export default function PetpoojaAttendancePayrollPage() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <search className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     {/* Search by name or ID */}
-                    <div className="relative w-52 sm:w-64">
-                      <Search className="h-3.5 w-3.5 text-[#98A2B3] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <div className="relative flex-1 sm:w-60 min-w-[180px]">
+                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                       <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         placeholder="Search by name or ID..."
-                        className="w-full h-8 pl-8 pr-3 rounded-lg border border-[#E5E9F2] bg-[#F8FAFC] text-xs text-[#212529] focus:outline-none focus:border-[#0089DE]"
+                        className="w-full min-h-[44px] sm:min-h-[34px] pl-8 pr-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-slate-900"
                       />
                     </div>
 
@@ -1169,28 +1188,29 @@ export default function PetpoojaAttendancePayrollPage() {
                           setMonth(d.slice(0, 7));
                         }
                       }}
-                      className="h-8 rounded-lg border border-[#E5E9F2] bg-white px-2.5 text-xs font-medium text-[#212529]"
+                      className="min-h-[44px] sm:min-h-[34px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 tabular-nums focus-ring"
                     />
 
                     <Button
+                      type="button"
                       size="sm"
                       variant="outline"
                       onClick={() => setShowPunchForm(!showPunchForm)}
-                      className="h-8 text-xs border-[#E5E9F2] text-[#0089DE] hover:bg-[#EBF6FD]/50"
+                      className="min-h-[44px] sm:min-h-[34px] text-xs border-slate-200 text-slate-700 hover:bg-slate-50"
                     >
-                      <Plus className="h-3.5 w-3.5 mr-1" />
+                      <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
                       Add Punch
                     </Button>
-                  </div>
+                  </search>
                 </div>
 
                 {/* Manual Punch Form (Collapsible) */}
                 {showPunchForm && (
                   <form
                     onSubmit={handleRecordPunch}
-                    className="p-4 bg-[#F8FAFC] border-b border-[#E5E9F2] space-y-3"
+                    className="p-4 bg-slate-50 border-b border-slate-200 space-y-3"
                   >
-                    <div className="text-xs font-bold text-[#212529]">
+                    <div className="text-xs font-bold text-slate-900">
                       Record Manual Biometric Punch / Leave Exception
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -1203,7 +1223,11 @@ export default function PetpoojaAttendancePayrollPage() {
                       <Input
                         value={punchEmpCode}
                         onChange={(e) => setPunchEmpCode(e.target.value)}
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         placeholder="Code (e.g. 56)"
+                        className="font-mono tabular-nums"
                       />
                       <Input
                         value={punchRoleName}
@@ -1214,17 +1238,19 @@ export default function PetpoojaAttendancePayrollPage() {
                         type="date"
                         value={punchDate}
                         onChange={(e) => setPunchDate(e.target.value)}
+                        className="tabular-nums"
                       />
                       <Input
                         type="time"
                         value={punchInTime}
                         onChange={(e) => setPunchInTime(e.target.value)}
                         disabled={leaveOverride !== "AUTO"}
+                        className="tabular-nums"
                       />
                       <select
                         value={leaveOverride}
                         onChange={(e) => setLeaveOverride(e.target.value)}
-                        className="h-9 rounded-md border border-[#E5E9F2] bg-white px-2.5 text-xs"
+                        className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs"
                       >
                         <option value="AUTO">Biometric Punch</option>
                         <option value="APPROVED_LEAVE">Approved Leave</option>
@@ -1244,7 +1270,7 @@ export default function PetpoojaAttendancePayrollPage() {
                         type="submit"
                         size="sm"
                         disabled={submittingPunch}
-                        className="bg-[#0089DE] text-white"
+                        className="bg-slate-900 hover:bg-slate-800 text-white"
                       >
                         {submittingPunch ? "Saving..." : "Save Punch"}
                       </Button>
@@ -1730,27 +1756,30 @@ export default function PetpoojaAttendancePayrollPage() {
               VIEW 2: PETPOOJA MONTHLY MUSTER ROLL (`FD` / `HD` / `A` / 30-DAY GRID)
               ================================================================ */}
           {mainView === "muster_roll" && (
-            <div className="bg-white rounded-xl border border-[#E5E9F2] shadow-[0_1px_3px_rgba(16,24,40,0.04)] overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#E5E9F2] flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2
                     id="muster-roll-heading"
-                    className="text-[16px] font-bold text-[#212529]"
+                    className="text-sm sm:text-base font-bold text-slate-900 tabular-nums"
                   >
-                    Petpooja Monthly Muster Roll & LOP Summary ({month})
+                    Petpooja Monthly Muster Roll &amp; LOP Summary ({month})
                   </h2>
-                  <p className="text-xs text-[#6C757D]">
+                  <p className="text-xs text-slate-500">
                     Live day-by-day attendance codes from `/api/reports/muster` — Full Day (FD = 10h), Half Day (HD = 5h), Absent (A), Week Off (WO), and Late Penalty (&gt;4 lates = ₹100/day).
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <search className="flex items-center gap-2 w-full sm:w-auto">
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     placeholder="Filter employee..."
-                    className="h-8 w-52 text-xs"
+                    className="min-h-[44px] sm:min-h-[34px] w-full sm:w-56 text-xs"
                   />
-                </div>
+                </search>
               </div>
 
               <div

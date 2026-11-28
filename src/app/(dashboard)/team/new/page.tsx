@@ -3,9 +3,11 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { SiteSelect } from "@/components/site-select";
 import { apiTry, apiFetch } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -91,111 +93,130 @@ export default function NewTeamMemberPage() {
   }
 
   return (
-    <div>
-      <div className="flex items-center gap-3 mb-4">
-        <Link
-          href="/team"
-          aria-label="Back"
-          className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring"
-        >
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <h1 className="text-lg font-bold text-slate-900">Add Team Member</h1>
-      </div>
+    <div className="max-w-2xl space-y-4">
+      <WorkbenchHeader
+        backHref="/team"
+        backLabel="Team"
+        eyebrow="Organization & Access"
+        title="Add Team Member"
+        subtitle="Assign identity, site scope, role, and login access code"
+      />
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-3">
           <p className="text-sm text-red-700">{error}</p>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Name *</label>
-          <Input
-            placeholder="Full name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoFocus
-            className="min-h-[44px]"
-          />
-        </div>
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="member-name" className="block text-sm font-medium text-slate-700 mb-1">
+                Name *
+              </label>
+              <Input
+                id="member-name"
+                placeholder="Full name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoFocus
+                className="min-h-[44px]"
+              />
+            </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Email *</label>
-          <Input
-            type="email"
-            placeholder="name@bch.local"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="min-h-[44px]"
-          />
-        </div>
+            <div>
+              <label htmlFor="member-email" className="block text-sm font-medium text-slate-700 mb-1">
+                Email *
+              </label>
+              <Input
+                id="member-email"
+                type="email"
+                placeholder="name@bch.local"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="min-h-[44px]"
+              />
+            </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Role *</label>
-          <select
-            value={roleId}
-            onChange={(e) => setRoleId(e.target.value)}
-            disabled={rolesLoading}
-            className="flex min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus-ring disabled:opacity-60"
-          >
-            {rolesLoading && <option>Loading roles...</option>}
-            {roles.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
+            <div>
+              <label htmlFor="member-role" className="block text-sm font-medium text-slate-700 mb-1">
+                Role *
+              </label>
+              <select
+                id="member-role"
+                value={roleId}
+                onChange={(e) => setRoleId(e.target.value)}
+                disabled={rolesLoading}
+                className="flex min-h-[44px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus-ring disabled:opacity-60"
+              >
+                {rolesLoading && <option>Loading roles...</option>}
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
 
-          {selected && (
-            <p className="mt-1.5 flex items-start gap-1.5 text-xs text-slate-500">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-              <span>
-                {selected.description || "No description."}{" "}
-                <strong className="text-slate-700">
-                  {selected._count.permissions} permission
-                  {selected._count.permissions === 1 ? "" : "s"}
-                </strong>{" "}
-                granted.{" "}
-                <Link href="/team/permissions" className="underline hover:text-slate-900">
-                  Edit this role
-                </Link>
-              </span>
-            </p>
-          )}
-        </div>
+              {selected && (
+                <p className="mt-1.5 flex items-start gap-1.5 text-xs text-slate-500">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    {selected.description || "No description."}{" "}
+                    <strong className="text-slate-700 tabular-nums">
+                      {selected._count.permissions} permission
+                      {selected._count.permissions === 1 ? "" : "s"}
+                    </strong>{" "}
+                    granted.{" "}
+                    <Link href="/team/permissions" className="underline hover:text-slate-900">
+                      Edit this role
+                    </Link>
+                  </span>
+                </p>
+              )}
+            </div>
 
-        <SiteSelect
-          storeId={storeId}
-          warehouseId={warehouseId}
-          onChange={({ storeId: s, warehouseId: w }) => {
-            setStoreId(s);
-            setWarehouseId(w);
-          }}
-          disabled={submitting}
-        />
+            <SiteSelect
+              storeId={storeId}
+              warehouseId={warehouseId}
+              onChange={({ storeId: s, warehouseId: w }) => {
+                setStoreId(s);
+                setWarehouseId(w);
+              }}
+              disabled={submitting}
+            />
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Access Code *</label>
-          <Input
-            placeholder="e.g. JOHN123"
-            value={accessCode}
-            onChange={(e) => setAccessCode(e.target.value.toUpperCase())}
-            className="font-mono uppercase tabular-nums min-h-[44px]"
-          />
-          <p className="text-xs text-slate-500 mt-1">Used to log in. Must be unique.</p>
-        </div>
+            <div>
+              <label htmlFor="member-access-code" className="block text-sm font-medium text-slate-700 mb-1">
+                Access Code *
+              </label>
+              <Input
+                id="member-access-code"
+                placeholder="e.g. JOHN123"
+                value={accessCode}
+                onChange={(e) => setAccessCode(e.target.value.toUpperCase())}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="font-mono uppercase tabular-nums min-h-[44px]"
+              />
+              <p className="text-xs text-slate-500 mt-1">Used to log in. Must be unique.</p>
+            </div>
 
-        <Button
-          type="submit"
-          size="lg"
-          disabled={!name || !email || !accessCode || !roleId || submitting}
-          className="w-full min-h-[48px] bg-emerald-600 hover:bg-emerald-700 focus-ring"
-        >
-          {submitting ? "Creating..." : "Add Member"}
-        </Button>
-      </form>
+            <Button
+              type="submit"
+              size="lg"
+              disabled={!name || !email || !accessCode || !roleId || submitting}
+              className="w-full min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white focus-ring"
+            >
+              {submitting ? "Creating..." : "Add Member"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

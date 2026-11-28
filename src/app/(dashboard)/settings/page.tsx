@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { usePermissions } from "@/lib/use-permissions";
 import { moduleIcon } from "@/lib/module-icons";
 
@@ -35,14 +36,14 @@ const ENTRIES: Entry[] = [
   {
     href: "/settings/integrations",
     title: "Integrations",
-    description: "Zoho Books, Zakya POS and Zoho Inventory connections",
+    description: "Zoho Books, Zakya POS, Zoho Inventory, and Google Contacts connections",
     icon: "Cloud",
     module: "zoho",
   },
   {
     href: "/settings/ai",
     title: "AI",
-    description: "Provider, model and API key behind statement parsing, screenshot scanning and catalogue import",
+    description: "Provider, model, API key, and token spend behind statement parsing and scanning",
     icon: "Sparkles",
     module: "settings_ai",
   },
@@ -59,7 +60,7 @@ const ENTRIES: Entry[] = [
   {
     href: "/settings/approvals",
     title: "Approvals",
-    description: "What counts as an approver error, how long after an approval, and the rate per approver",
+    description: "What counts as an approver error, how long after an approval, and stuck thresholds",
     icon: "ShieldCheck",
     module: "settings",
     action: "edit",
@@ -98,7 +99,7 @@ const ENTRIES: Entry[] = [
   {
     href: "/more/whatsapp-templates",
     title: "WhatsApp Templates",
-    description: "Customer messaging templates",
+    description: "Customer delivery messaging templates",
     icon: "MessageSquare",
     module: "whatsapp_templates",
   },
@@ -112,16 +113,17 @@ export default function SettingsPage() {
   const visible = loading ? [] : ENTRIES.filter((e) => can(e.module, e.action || "view"));
 
   return (
-    <div>
-      <div className="mb-4">
-        <h1 className="text-lg font-bold text-slate-900">Settings</h1>
-        <p className="text-[11px] text-slate-500">Configure how the application behaves</p>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        eyebrow="System Administration"
+        title="Settings"
+        subtitle="Configure storage, external integrations, AI models, notifications, and store governance"
+      />
 
       {loading ? (
-        <div className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-20 rounded-lg bg-slate-100 animate-pulse" />
           ))}
         </div>
       ) : visible.length === 0 ? (
@@ -130,29 +132,41 @@ export default function SettingsPage() {
             <p className="text-sm text-slate-500">
               You do not have access to any settings areas.
             </p>
-            <p className="text-[11px] text-slate-400 mt-1">
+            <p className="text-xs text-slate-400 mt-1">
               Ask an administrator to grant them at Team → Roles &amp; Permissions.
             </p>
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {visible.map((entry) => {
             const Icon = moduleIcon(entry.icon);
             return (
-              <Link key={entry.href} href={entry.href} className="block focus-ring rounded-xl">
-                <Card className="hover:border-slate-300 transition-colors">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                      <Icon className="h-4.5 w-4.5 text-slate-600" />
+              <Link
+                key={entry.href}
+                href={entry.href}
+                className="group block rounded-lg border border-slate-200 bg-white p-4 hover:border-slate-400 transition-colors focus-ring"
+              >
+                <div className="flex items-start gap-3">
+                  <span
+                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center shrink-0 transition-colors"
+                    aria-hidden="true"
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-bold text-slate-900">{entry.title}</h2>
+                      <ArrowRight
+                        className="h-4 w-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition-all shrink-0"
+                        aria-hidden="true"
+                      />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-slate-900">{entry.title}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{entry.description}</p>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
-                  </CardContent>
-                </Card>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      {entry.description}
+                    </p>
+                  </div>
+                </div>
               </Link>
             );
           })}

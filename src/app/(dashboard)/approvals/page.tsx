@@ -156,11 +156,21 @@ export default function ApprovalsPage() {
 
   return (
     <div className="pb-6">
-      <div className="mb-4">
-        <h1 className="text-lg font-bold text-slate-900">Requests</h1>
-        <p className="text-[11px] text-slate-500">
-          Everything waiting for an approval you can give
-        </p>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+            Supervisor Gate · Sign-Off Queue
+          </p>
+          <div className="flex items-center gap-2.5 mt-0.5">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">Requests</h1>
+            {requests.length > 0 && (
+              <Badge variant="danger">{requests.length} pending</Badge>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Everything waiting for an approval you can give
+          </p>
+        </div>
       </div>
 
       {banner && (

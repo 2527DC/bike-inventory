@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { FilterSheet } from "@/components/filter-sheet";
 import { DesktopTable } from "@/components/desktop-table";
 import { usePermissions } from "@/lib/use-permissions";
@@ -260,90 +261,138 @@ export default function PreBookingsPage() {
   const waitingCount = preBookings.filter((pb) => pb.status === "WAITING").length;
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Pre-Bookings</h1>
-          <p className="text-xs text-slate-500">Customer cycle reservations</p>
-        </div>
-        <div className="flex gap-2">
-          {canMatch && filter === "WAITING" && waitingCount > 0 && (
-            <Button size="sm" variant="outline" onClick={handleAutoMatch} disabled={autoMatching}
-              className="text-amber-700 border-amber-200 hover:bg-amber-50">
-              {autoMatching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4 mr-1" />}
-              Auto Match
-            </Button>
-          )}
-          {canCreate && !showForm && (
-            <Button size="sm" onClick={() => setShowForm(true)} className="bg-purple-600 hover:bg-purple-700">
-              <Plus className="h-4 w-4 mr-1" /> New
-            </Button>
-          )}
-        </div>
-      </div>
+    <div className="space-y-3.5 pb-8">
+      <WorkbenchHeader
+        eyebrow="Outbound & Reservations"
+        title="Pre-Bookings"
+        subtitle="Customer cycle reservations linked to incoming Zoho shipments"
+        badge={
+          waitingCount > 0 ? (
+            <Badge variant="warning" className="tabular-nums">
+              {waitingCount} waiting
+            </Badge>
+          ) : undefined
+        }
+        actions={
+          <>
+            {canMatch && filter === "WAITING" && waitingCount > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleAutoMatch()}
+                disabled={autoMatching}
+                className="min-h-[44px] sm:min-h-[38px] text-amber-800 border-amber-300 bg-white hover:bg-amber-50"
+              >
+                {autoMatching ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Zap className="h-4 w-4 mr-1" aria-hidden="true" />}
+                Auto Match
+              </Button>
+            )}
+            {canCreate && !showForm && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setShowForm(true)}
+                className="min-h-[44px] sm:min-h-[38px] bg-slate-900 hover:bg-slate-800 text-white"
+              >
+                <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> New pre-booking
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700">
-          {actionError}
-          <button onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError("")} className="underline font-semibold shrink-0 cursor-pointer">
+            dismiss
+          </button>
         </div>
       )}
 
       {matchResult && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-2 mb-3">
-          <p className="text-xs text-blue-700">{matchResult}</p>
+        <div role="status" className="bg-blue-50 border border-blue-200 rounded-lg p-2.5">
+          <p className="text-xs font-medium text-blue-800">{matchResult}</p>
         </div>
       )}
 
       {/* Create Form */}
       {showForm && (
-        <Card className="mb-3 border-purple-200 bg-purple-50/50">
-          <CardContent className="p-3 space-y-3">
-            <p className="text-xs font-semibold text-purple-800">New Pre-Booking</p>
+        <Card className="border-slate-300 rounded-lg shadow-none bg-white">
+          <CardContent className="p-4 space-y-3">
+            <p className="text-xs font-bold uppercase tracking-[0.04em] text-slate-700">New Pre-Booking</p>
 
             <div>
-              <label className="block text-xs text-slate-600 mb-0.5">Zoho Invoice No *</label>
+              <label htmlFor="pb-invoice" className="block text-xs font-semibold text-slate-700 mb-1">Zoho Invoice No *</label>
               <div className="flex gap-2">
-                <Input value={zohoInvoiceNo} onChange={(e) => setZohoInvoiceNo(e.target.value)}
-                  placeholder="e.g. 017616" onKeyDown={(e) => e.key === "Enter" && handleSearchZoho()} />
+                <Input
+                  id="pb-invoice"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={zohoInvoiceNo}
+                  onChange={(e) => setZohoInvoiceNo(e.target.value)}
+                  placeholder="e.g. 017616"
+                  className="min-h-[44px] font-mono"
+                  onKeyDown={(e) => e.key === "Enter" && void handleSearchZoho()}
+                />
                 {canLookup && (
-                  <Button variant="outline" onClick={handleSearchZoho} disabled={searching} className="shrink-0">
-                    {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label="Search Zoho invoice"
+                    onClick={() => void handleSearchZoho()}
+                    disabled={searching}
+                    className="shrink-0 min-h-[44px] min-w-[44px]"
+                  >
+                    {searching ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
                   </Button>
                 )}
               </div>
-              {canLookup && <p className="text-[10px] text-slate-400 mt-0.5">Search to auto-fill from Zoho</p>}
+              {canLookup && <p className="text-[11px] text-slate-500 mt-1">Search to auto-fill customer and model from Zoho</p>}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-slate-600 mb-0.5">Customer *</label>
-                <Input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Name" />
+                <label htmlFor="pb-customer" className="block text-xs font-semibold text-slate-700 mb-1">Customer *</label>
+                <Input id="pb-customer" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Customer full name" className="min-h-[44px]" />
               </div>
               <div>
-                <label className="block text-xs text-slate-600 mb-0.5">Phone</label>
-                <Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="Phone" />
+                <label htmlFor="pb-phone" className="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+                <Input id="pb-phone" type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="10-digit mobile" className="min-h-[44px]" />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs text-slate-600 mb-0.5">Sales Person</label>
-              <Input value={salesPerson} onChange={(e) => setSalesPerson(e.target.value)} placeholder="Auto-filled from Zoho" />
+              <label htmlFor="pb-salesperson" className="block text-xs font-semibold text-slate-700 mb-1">Sales Person</label>
+              <Input id="pb-salesperson" value={salesPerson} onChange={(e) => setSalesPerson(e.target.value)} placeholder="Auto-filled from Zoho" className="min-h-[44px]" />
             </div>
 
             <div>
-              <label className="block text-xs text-slate-600 mb-0.5">Product Name *</label>
-              <Input value={productName} onChange={(e) => setProductName(e.target.value)}
-                placeholder='e.g. "Hero Sprint 26" or "Firefox Road 700c"' />
+              <label htmlFor="pb-product" className="block text-xs font-semibold text-slate-700 mb-1">Product Name *</label>
+              <Input
+                id="pb-product"
+                value={productName}
+                onChange={(e) => setProductName(e.target.value)}
+                placeholder='e.g. "Hero Sprint 26" or "Firefox Road 700c"'
+                className="min-h-[44px]"
+              />
             </div>
 
-            {error && <p className="text-xs text-red-600">{error}</p>}
+            {error && <p role="alert" className="text-xs font-medium text-red-600">{error}</p>}
 
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setShowForm(false)} className="flex-1">Cancel</Button>
-              <Button onClick={handleCreate} disabled={submitting || !customerName || !zohoInvoiceNo || !productName}
-                className="flex-1 bg-purple-600 hover:bg-purple-700">
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create"}
+            <div className="flex gap-2 pt-1">
+              <Button type="button" variant="outline" onClick={() => setShowForm(false)} className="flex-1 min-h-[44px]">
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void handleCreate()}
+                disabled={submitting || !customerName || !zohoInvoiceNo || !productName}
+                className="flex-1 min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white"
+              >
+                {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : "Create pre-booking"}
               </Button>
             </div>
           </CardContent>
@@ -351,21 +400,22 @@ export default function PreBookingsPage() {
       )}
 
       {/* Filter */}
-      <FilterSheet
-        className="mb-3"
-        groups={[{
-          label: "Status",
-          value: filter,
-          defaultValue: "ALL",
-          options: [
-            { key: "WAITING", label: STATUS_BADGE.WAITING.label },
-            { key: "MATCHED", label: STATUS_BADGE.MATCHED.label },
-            { key: "FULFILLED", label: STATUS_BADGE.FULFILLED.label },
-            { key: "ALL", label: "All" },
-          ],
-          onChange: (key) => setFilter(key as StatusFilter),
-        }]}
-      />
+      <search aria-label="Filter pre-bookings">
+        <FilterSheet
+          groups={[{
+            label: "Status",
+            value: filter,
+            defaultValue: "ALL",
+            options: [
+              { key: "WAITING", label: STATUS_BADGE.WAITING.label },
+              { key: "MATCHED", label: STATUS_BADGE.MATCHED.label },
+              { key: "FULFILLED", label: STATUS_BADGE.FULFILLED.label },
+              { key: "ALL", label: "All" },
+            ],
+            onChange: (key) => setFilter(key as StatusFilter),
+          }]}
+        />
+      </search>
 
       {/* List */}
       {loading ? (
@@ -439,58 +489,65 @@ export default function PreBookingsPage() {
               ? "border-l-green-500"
               : "border-l-slate-200";
             return (
-              <div key={pb.id} className={`rounded-xl border border-slate-200 border-l-4 ${accent} bg-white shadow-sm`}>
-                <div className="p-3">
+              <div key={pb.id} className={`rounded-lg border border-slate-200 border-l-4 ${accent} bg-white`}>
+                <div className="p-3.5">
                   <div className="flex items-start justify-between mb-1">
                     <div className="flex-1 min-w-0 mr-2">
                       <p className="text-sm font-semibold text-slate-900 truncate">{pb.customerName}</p>
-                      <p className="text-xs text-slate-500">{pb.productName}</p>
+                      <p className="text-xs text-slate-600">{pb.productName}</p>
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <Badge variant={badge.variant}>{badge.label}</Badge>
                       {active && (
                         <span className={`inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full tabular-nums ${agingColor(pb.createdAt)}`}>
-                          <Clock className="h-2.5 w-2.5" /> {daysAgo(pb.createdAt)}
+                          <Clock className="h-2.5 w-2.5" aria-hidden="true" /> {daysAgo(pb.createdAt)}
                         </span>
                       )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <span className="text-[11px] text-slate-400 tabular-nums">Invoice: {pb.zohoInvoiceNo}</span>
-                    {pb.brand && <span className="text-[11px] text-slate-400">| {pb.brand.name}</span>}
-                    {pb.salesPerson && <span className="text-[11px] text-slate-400">| Sales: {pb.salesPerson}</span>}
+                    <span className="text-[11px] font-mono text-slate-500 tabular-nums">Invoice: {pb.zohoInvoiceNo}</span>
+                    {pb.brand && <span className="text-[11px] text-slate-500">· {pb.brand.name}</span>}
+                    {pb.salesPerson && <span className="text-[11px] text-slate-500">· Sales: {pb.salesPerson}</span>}
                   </div>
 
                   {/* Matched — show shipment tracking */}
                   {pb.matchedShipment && (
                     <Link href={`/inbound/${pb.matchedShipment.id}`}
-                      className="mt-2 bg-blue-50 rounded-lg p-2 flex items-center justify-between">
-                      <p className="text-xs text-blue-700 tabular-nums">
-                        Matched: {pb.matchedShipment.shipmentNo} |{" "}
+                      className="mt-2.5 bg-blue-50 border border-blue-200 rounded-lg p-2.5 min-h-[44px] flex items-center justify-between">
+                      <p className="text-xs font-medium text-blue-800 tabular-nums">
+                        Matched: <span className="font-mono">{pb.matchedShipment.shipmentNo}</span> ·{" "}
                         ETA: {new Date(pb.matchedShipment.expectedDeliveryDate).toLocaleDateString("en-IN")}
                       </p>
-                      <Truck className="h-3.5 w-3.5 text-blue-500" />
+                      <Truck className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
                     </Link>
                   )}
 
                   {/* Waiting — show manual match button */}
                   {pb.status === "WAITING" && canMatch && (
-                    <button onClick={() => openManualMatch(pb)}
-                      className="mt-2 w-full py-1.5 rounded-lg bg-amber-50 text-amber-700 text-xs font-medium border border-amber-200 hover:bg-amber-100 flex items-center justify-center gap-1.5">
-                      <Link2 className="h-3.5 w-3.5" /> Match to Inbound Item
+                    <button
+                      type="button"
+                      onClick={() => void openManualMatch(pb)}
+                      className="mt-2.5 w-full min-h-[44px] rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Match to Inbound Item
                     </button>
                   )}
 
                   <div className="flex items-center justify-between mt-2">
-                    <span className="text-[11px] text-slate-400 tabular-nums">
+                    <span className="text-[11px] text-slate-500 tabular-nums">
                       {new Date(pb.createdAt).toLocaleDateString("en-IN")} by {pb.createdBy.name}
                     </span>
                     {pb.customerPhone && (
-                      <a href={`https://wa.me/91${pb.customerPhone.replace(/\D/g, "").slice(-10)}`}
-                        target="_blank" rel="noopener noreferrer"
-                        className="p-1.5 rounded-full hover:bg-green-50">
-                        <Phone className="h-3.5 w-3.5 text-green-600" />
+                      <a
+                        href={`https://wa.me/91${pb.customerPhone.replace(/\D/g, "").slice(-10)}`}
+                        aria-label={`WhatsApp ${pb.customerName}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-green-100 hover:bg-green-200"
+                      >
+                        <Phone className="h-4 w-4 text-green-700" aria-hidden="true" />
                       </a>
                     )}
                   </div>
@@ -506,20 +563,33 @@ export default function PreBookingsPage() {
       {manualMatchPb && (
         <div className="fixed inset-0 z-[60] bg-black/40 flex items-end justify-center">
           <div className="bg-white w-full max-w-lg rounded-t-2xl max-h-[80vh] flex flex-col">
-            <div className="p-4 border-b flex items-center justify-between">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <p className="text-sm font-bold text-slate-900">Match: {manualMatchPb.customerName}</p>
                 <p className="text-xs text-slate-500">{manualMatchPb.productName}</p>
               </div>
-              <button onClick={() => setManualMatchPb(null)} className="p-1.5 hover:bg-slate-100 rounded-full">
-                <X className="h-5 w-5 text-slate-400" />
+              <button
+                type="button"
+                aria-label="Close match modal"
+                onClick={() => setManualMatchPb(null)}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-100 rounded-full"
+              >
+                <X className="h-5 w-5 text-slate-400" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-3 border-b">
-              <Input value={itemSearch} onChange={(e) => setItemSearch(e.target.value)}
-                placeholder="Search by product, brand, or shipment..." className="text-sm" />
-            </div>
+            <search aria-label="Search available in-transit items" className="p-3 border-b border-slate-200">
+              <Input
+                type="search"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={itemSearch}
+                onChange={(e) => setItemSearch(e.target.value)}
+                placeholder="Search by product, brand, or shipment…"
+                className="text-sm min-h-[44px]"
+              />
+            </search>
 
             <div className="flex-1 overflow-y-auto p-3 space-y-2">
               {loadingItems ? (

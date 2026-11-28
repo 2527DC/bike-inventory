@@ -354,21 +354,43 @@ export default function VendorIssueDetailPage({
   }
 
   return (
-    <div>
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-4">
-        <button onClick={goBack} className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </button>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-bold text-slate-900 tabular-nums truncate">{issue.issueNo}</h1>
-          <p className="text-xs text-slate-500 truncate">
-            {issue.issueSource === "CLIENT" ? `Client: ${issue.clientName || "Unknown"}` : `Brand: ${issue.vendor?.name || "Unknown"}`}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={goBack}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 mb-1.5 focus-ring"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Ops Issues</span>
+          </button>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-0.5">
+            {issue.issueSource === "CLIENT" ? `Client · ${issue.clientName || "Unknown"}` : `Brand · ${issue.vendor?.name || "Unknown"}`}
           </p>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 tabular-nums">{issue.issueNo}</h1>
+            <Badge variant={STATUS_VARIANT[issue.status] || "default"}>
+              {issue.status.replace(/_/g, " ")}
+            </Badge>
+            <Badge variant={PRIORITY_VARIANT[issue.priority] || "default"}>
+              {issue.priority}
+            </Badge>
+          </div>
         </div>
-        <Badge variant={STATUS_VARIANT[issue.status] || "default"}>
-          {issue.status.replace(/_/g, " ")}
-        </Badge>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleWhatsAppShare}
+          className="min-h-[40px] shrink-0 text-green-700 border-green-300 hover:bg-green-50"
+        >
+          <Share2 className="w-3.5 h-3.5 mr-1.5" />
+          <span className="hidden sm:inline">{contactDigits() ? `WhatsApp → ${contactLabel()}` : "Share on WhatsApp"}</span>
+          <span className="sm:hidden">Share</span>
+        </Button>
       </div>
 
       {/* Info Card */}
@@ -464,10 +486,13 @@ export default function VendorIssueDetailPage({
                 <input
                   type="text"
                   inputMode="numeric"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={ticketDraft}
                   onChange={(e) => setTicketDraft(e.target.value)}
                   placeholder="Ticket / reference no. (e.g. eMotorad)"
-                  className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+                  className="w-full min-h-[40px] px-3 rounded-lg border border-slate-300 bg-white text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900"
                 />
                 <div className="flex flex-wrap gap-2">
                   {[

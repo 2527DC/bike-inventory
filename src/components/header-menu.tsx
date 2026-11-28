@@ -96,8 +96,8 @@ export function HeaderMenu({ className }: { className?: string }) {
 
   const rowClass = (active: boolean) =>
     cn(
-      "flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-lg hover:bg-slate-50 transition-colors focus-ring",
-      active ? "bg-slate-100 text-slate-900 font-semibold" : "text-slate-700"
+      "flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-lg transition-colors focus-ring",
+      active ? "bg-red-700 text-white font-semibold" : "text-slate-700 hover:bg-slate-50"
     );
 
   return (
@@ -136,12 +136,12 @@ export function HeaderMenu({ className }: { className?: string }) {
             tabIndex={-1}
             className="relative w-[86%] max-w-xs h-full bg-white shadow-xl flex flex-col focus:outline-none drawer-in"
           >
-            <div className="flex items-center justify-between px-4 h-14 border-b border-slate-200 shrink-0 safe-top">
-              <span className="text-base font-bold text-slate-900">Menu</span>
+            <div className="flex items-center justify-between px-4 h-14 bg-slate-900 text-white border-b border-slate-800 shrink-0 safe-top">
+              <span className="text-sm font-bold tracking-tight">BCH OPS · Menu</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer focus-ring"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg hover:bg-white/10 text-slate-300 cursor-pointer focus-ring"
                 aria-label="Close menu"
               >
                 <X className="h-5 w-5" />

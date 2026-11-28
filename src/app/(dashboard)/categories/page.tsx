@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, useEffect, useCallback, Fragment } from "react";
-import Link from "next/link";
-import { ArrowLeft, Tag, Plus, Check, X, Package, Search } from "lucide-react";
+import { Tag, Plus, Check, X, Package, Search, FolderTree } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { ZohoTaxonomySheet } from "@/components/zoho-taxonomy-sheet";
 import { usePermissions } from "@/lib/use-permissions";
 import { apiFetch, apiTry, ApiError } from "@/lib/api-client";
@@ -382,120 +382,171 @@ export default function CategoriesPage() {
   }
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-4">
-        {/* Back to /stock: Categories left the menu and is reached from /stock (plan 1709, Q27). */}
-        <Link href="/stock" aria-label="Back" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="flex-1">
-          <h1 className="text-lg font-bold text-slate-900">Categories</h1>
-          <p className="text-xs text-slate-500 tabular-nums">
-            {query ? `${matchCount} found · ` : ""}
-            {activeCount} active{inactiveCount > 0 ? ` · ${inactiveCount} inactive` : ""} · {totalProducts} product
-            {totalProducts === 1 ? "" : "s"} filed
-          </p>
+    <div className="space-y-3.5 pb-8">
+      <WorkbenchHeader
+        eyebrow="Catalog Taxonomy"
+        title="Categories"
+        backHref="/stock"
+        backLabel="Stock & inventory"
+        subtitle={
+          <span className="tabular-nums">
+            {query ? `${matchCount} matching · ` : ""}
+            Hierarchical product categories and merge rules
+          </span>
+        }
+        actions={
+          <>
+            {/* Renders nothing at all without categories.fetch, so it is safe beside New. */}
+            <ZohoTaxonomySheet kind="category" onDone={() => void load()} />
+            {canCreate("categories") && !creating && (
+              <Button
+                size="sm"
+                className="min-h-[44px] sm:min-h-[38px] bg-slate-900 hover:bg-slate-800 text-white"
+                onClick={() => setCreating(true)}
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                New category
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      {!loading && categories.length > 0 && (
+        <div className="grid grid-cols-3 gap-2.5">
+          <KpiTile
+            label="Active"
+            value={activeCount.toLocaleString("en-IN")}
+            tone="success"
+            icon={<FolderTree className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Inactive"
+            value={inactiveCount.toLocaleString("en-IN")}
+            tone={inactiveCount > 0 ? "warning" : "neutral"}
+            icon={<Tag className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Products Filed"
+            value={totalProducts.toLocaleString("en-IN")}
+            icon={<Package className="h-4 w-4" />}
+          />
         </div>
-        {/* Renders nothing at all without categories.fetch, so it is safe beside New. */}
-        <ZohoTaxonomySheet kind="category" onDone={() => void load()} />
-        {canCreate("categories") && !creating && (
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1" />New
-          </Button>
-        )}
-      </div>
+      )}
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
 
       {creating && (
-        <Card className="mb-3 border-blue-200">
-          <CardContent className="p-3 flex flex-col gap-2">
+        <Card className="border-slate-300 rounded-lg shadow-none bg-white">
+          <CardContent className="p-3.5 flex flex-col gap-2.5">
+            <p className="text-xs font-semibold uppercase tracking-[0.04em] text-slate-600">New Category</p>
             <Input
               placeholder="Category name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void create()}
+              onKeyDown={(e) => !e.nativeEvent.isComposing && e.key === "Enter" && void create()}
               autoFocus
-              className="min-h-[40px]"
+              className="min-h-[44px] border-slate-300"
               aria-label="Category name"
             />
             <div>
-              <label htmlFor="new-category-parent" className="text-[10px] font-medium text-slate-500 uppercase tracking-wide">
+              <label htmlFor="new-category-parent" className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.04em]">
                 Parent (optional)
               </label>
               <CategoryTreeSelect
                 id="new-category-parent"
+                className="mt-1"
                 categories={activeRows}
                 value={newParentId}
                 onChange={setNewParentId}
                 placeholder="Top level (no parent)"
               />
             </div>
-            <div className="flex gap-2 justify-end">
-              <Button size="sm" onClick={() => void create()} disabled={!newName.trim() || busy === "new"} aria-label="Create">
-                <Check className="h-3.5 w-3.5" />
-              </Button>
+            <div className="flex gap-2 justify-end pt-1">
               <Button
+                type="button"
                 size="sm"
                 variant="outline"
+                className="min-h-[40px]"
                 onClick={() => { setCreating(false); setNewName(""); setNewParentId(null); }}
-                aria-label="Cancel"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-[40px] bg-slate-900 hover:bg-slate-800 text-white"
+                onClick={() => void create()}
+                disabled={!newName.trim() || busy === "new"}
+              >
+                <Check className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                Create
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Search by name */}
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-        <Input
-          type="text"
-          placeholder="Search categories by name..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 pr-9 min-h-[40px]"
-          aria-label="Search categories by name"
-        />
-        {search && (
-          <button
-            type="button"
-            onClick={() => setSearch("")}
-            aria-label="Clear search"
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      {/* Search & Status Filter */}
+      <search aria-label="Search and filter categories" className="space-y-2.5">
+        <div className="relative">
+          <label htmlFor="cat-search-input" className="sr-only">
+            Search categories by name
+          </label>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+          <Input
+            id="cat-search-input"
+            name="search"
+            type="search"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Search categories by name…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 pr-9 min-h-[44px] lg:min-h-[40px] bg-white border-slate-200 rounded-lg"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 focus-ring rounded"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
-      {/* Active / Inactive / All — the same pill row /vendors uses for its sort. */}
-      <div className="flex gap-1.5 mb-3 pb-1" role="group" aria-label="Show categories">
-        {STATUS_CHIPS.map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            onClick={() => setStatusFilter(s.key)}
-            aria-pressed={statusFilter === s.key}
-            className={`shrink-0 px-2.5 py-1 min-h-[32px] rounded-full text-[11px] font-medium transition-colors focus-ring ${
-              statusFilter === s.key ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-        {parentIds.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(parentIds))}
-            className="ml-auto shrink-0 px-2.5 py-1 min-h-[32px] rounded-full text-[11px] font-medium text-slate-500 hover:bg-slate-100 focus-ring"
-          >
-            {allCollapsed ? "Expand all" : "Collapse all"}
-          </button>
-        )}
-      </div>
+        {/* Active / Inactive / All */}
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show categories">
+          {STATUS_CHIPS.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => setStatusFilter(s.key)}
+              aria-pressed={statusFilter === s.key}
+              className={`shrink-0 px-3 min-h-[40px] rounded-full text-xs font-semibold transition-colors focus-ring cursor-pointer ${
+                statusFilter === s.key
+                  ? "bg-slate-900 text-white"
+                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+          {parentIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(parentIds))}
+              className="ml-auto shrink-0 px-3 min-h-[40px] rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-ring cursor-pointer"
+            >
+              {allCollapsed ? "Expand all" : "Collapse all"}
+            </button>
+          )}
+        </div>
+      </search>
 
       {loading ? (
         <SkeletonList count={5} type="card" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   FileText,
   Sparkles,
@@ -31,10 +31,24 @@ interface Props {
 
 export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen && dialogRef.current && !dialogRef.current.open) {
+      dialogRef.current.showModal();
+    }
+  }, [isOpen]);
+
+  const closeModal = () => {
+    if (dialogRef.current?.open) {
+      dialogRef.current.close();
+    }
+    setIsOpen(false);
+  };
 
   // Extracted data state
   const [invoiceData, setInvoiceData] = useState<ExtractedVendorInvoice | null>(null);
@@ -221,53 +235,67 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
       <div className="flex items-center gap-2">
         <Button
           type="button"
+          variant="outline"
+          size="md"
           onClick={() => {
             setIsOpen(true);
             setError(null);
             setSuccessInfo(null);
           }}
-          className="gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow"
+          className="min-h-[44px] gap-2 border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
         >
-          <Sparkles className="h-4 w-4" />
-          Upload Vendor Invoice (AI)
+          <Sparkles className="h-4 w-4 text-red-700" />
+          <span>Upload Vendor Invoice (AI)</span>
         </Button>
       </div>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="relative w-full max-w-5xl bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-800 my-8 overflow-hidden flex flex-col max-h-[90vh]">
+        <dialog
+          ref={dialogRef}
+          aria-labelledby="ai-invoice-dialog-title"
+          onClose={() => setIsOpen(false)}
+          className="m-auto w-[calc(100%-1.5rem)] max-w-5xl rounded-xl border border-slate-300 bg-white p-0 text-slate-900 shadow-[0_20px_25px_-5px_rgba(15,23,42,0.12),0_8px_10px_-6px_rgba(15,23,42,0.08)] [overscroll-behavior:contain] backdrop:bg-slate-900/40 backdrop:[overflow:hidden] backdrop:[overscroll-behavior:contain]"
+        >
+          <div className="flex flex-col max-h-[90vh] overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-950/50">
-              <div className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-blue-600" />
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                  AI Vendor Invoice Extraction & Zoho Books Sync
-                </h2>
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="h-9 w-9 rounded-lg bg-red-50 border border-red-200 text-red-700 inline-flex items-center justify-center shrink-0">
+                  <FileText className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+                    AI Procurement Extraction
+                  </p>
+                  <h1 id="ai-invoice-dialog-title" className="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+                    Vendor Invoice Review &amp; Zoho Books Sync
+                  </h1>
+                </div>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsOpen(false)}
-                className="h-8 w-8 p-0 text-gray-500 hover:text-gray-700"
+              <button
+                type="button"
+                aria-label="Close invoice extraction dialog"
+                onClick={closeModal}
+                className="min-h-[40px] min-w-[40px] rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 transition-colors focus-ring"
               >
                 <X className="h-5 w-5" />
-              </Button>
+              </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 overflow-y-auto flex-1 space-y-6">
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
               {error && (
-                <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
-                    <div className="font-medium">{error}</div>
+                <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
+                    <div className="font-medium text-xs sm:text-sm">{error}</div>
                   </div>
                   {pushToZoho && (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="shrink-0 text-xs border-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 text-red-700 dark:text-red-300"
+                      className="shrink-0 min-h-[38px] text-xs border-red-300 hover:bg-red-100 text-red-700"
                       onClick={() => {
                         setPushToZoho(false);
                         setError(null);
@@ -280,39 +308,41 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
               )}
 
               {successInfo ? (
-                <div className="py-12 px-6 text-center space-y-4">
-                  <div className="inline-flex items-center justify-center h-16 w-16 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 mb-2">
-                    <CheckCircle2 className="h-10 w-10" />
+                <div className="py-10 px-4 text-center space-y-4">
+                  <div className="inline-flex items-center justify-center h-14 w-14 rounded-full bg-green-50 border border-green-200 text-green-700 mb-1">
+                    <CheckCircle2 className="h-8 w-8" />
                   </div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                    Invoice Created Successfully!
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400 max-w-md mx-auto text-sm">
-                    Purchase Order <span className="font-semibold text-gray-900 dark:text-gray-100">{successInfo.poNumber}</span> has been raised.
+                  <h2 className="text-xl font-bold text-slate-900">
+                    Invoice Created Successfully
+                  </h2>
+                  <p className="text-slate-600 max-w-md mx-auto text-sm">
+                    Purchase Order <span className="font-semibold font-mono tabular-nums text-slate-900">{successInfo.poNumber}</span> has been raised.
                   </p>
                   {successInfo.zohoBillNumber ? (
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-sm font-medium">
-                      <CheckCircle2 className="h-4 w-4 text-blue-600" />
-                      Zoho Books Bill created: <span className="font-bold">{successInfo.zohoBillNumber}</span>
+                    <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs sm:text-sm font-medium">
+                      <CheckCircle2 className="h-4 w-4 text-blue-700" />
+                      Zoho Books Bill created: <span className="font-bold font-mono tabular-nums">{successInfo.zohoBillNumber}</span>
                     </div>
                   ) : (
-                    <div className="text-sm text-amber-600 dark:text-amber-400">
+                    <div className="text-xs sm:text-sm text-amber-700">
                       Zoho Bill was not pushed (integration inactive or skipped).
                     </div>
                   )}
 
-                  <div className="pt-6 flex justify-center gap-3">
+                  <div className="pt-4 flex flex-wrap justify-center gap-2.5">
                     <Button
+                      type="button"
                       onClick={() => {
-                        setIsOpen(false);
+                        closeModal();
                         window.location.href = `/purchase-orders/${successInfo.purchaseOrderId}`;
                       }}
-                      className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
+                      variant="default"
+                      className="min-h-[44px] gap-2"
                     >
                       View Purchase Order
                       <ExternalLink className="h-4 w-4" />
                     </Button>
-                    <Button variant="outline" onClick={() => setIsOpen(false)}>
+                    <Button type="button" variant="outline" className="min-h-[44px]" onClick={closeModal}>
                       Close
                     </Button>
                   </div>
@@ -327,7 +357,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                       const dropped = e.dataTransfer.files[0];
                       if (dropped) handleFileSelect(dropped);
                     }}
-                    className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-10 text-center hover:border-blue-500 hover:bg-blue-50/20 dark:hover:bg-blue-950/10 transition-colors cursor-pointer"
+                    className="border-2 border-dashed border-slate-300 rounded-xl p-8 sm:p-10 text-center bg-slate-50/60 hover:border-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
                     onClick={() => {
                       const input = document.createElement("input");
                       input.type = "file";
@@ -340,24 +370,24 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                     }}
                   >
                     {extracting ? (
-                      <div className="py-8 space-y-3">
-                        <Loader2 className="h-10 w-10 text-blue-600 animate-spin mx-auto" />
-                        <div className="text-base font-medium text-gray-900 dark:text-gray-100">
+                      <div className="py-6 space-y-2.5">
+                        <Loader2 className="h-9 w-9 text-red-700 animate-spin mx-auto" />
+                        <div className="text-sm sm:text-base font-semibold text-slate-900">
                           AI is analyzing invoice and extracting line items...
                         </div>
-                        <div className="text-xs text-gray-500">
-                          Reading vendor details, HSN codes, rates, and tax calculations
+                        <div className="text-xs text-slate-500">
+                          Reading vendor details, HSN codes, unit rates, and GST calculations
                         </div>
                       </div>
                     ) : (
                       <div className="space-y-3">
-                        <div className="inline-flex items-center justify-center h-12 w-12 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 mx-auto">
-                          <Upload className="h-6 w-6" />
+                        <div className="inline-flex items-center justify-center h-12 w-12 rounded-lg bg-white border border-slate-200 text-red-700 mx-auto">
+                          <Upload className="h-5 w-5" />
                         </div>
-                        <div>
-                          <span className="font-semibold text-blue-600 hover:underline">Click to upload</span> or drag and drop invoice PDF/image
+                        <div className="text-sm text-slate-700">
+                          <span className="font-semibold text-slate-900 underline underline-offset-2">Click to upload</span> or drag and drop vendor invoice PDF / image
                         </div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                        <p className="text-xs text-slate-500">
                           PDF, PNG, JPG up to 25MB (e.g. EMotorad, Cultsport, Hero Tax Invoices)
                         </p>
                       </div>
@@ -366,13 +396,13 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                 </div>
               ) : (
                 /* Step 2: Invoice Review & Edit */
-                <div className="space-y-6">
+                <div className="space-y-5">
                   {/* Vendor & Header Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Vendor Box */}
-                    <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                    <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <label htmlFor="ai-inv-vendor" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600 flex items-center gap-1.5">
                           <Building className="h-3.5 w-3.5" />
                           Vendor / Supplier
                         </label>
@@ -400,9 +430,10 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                         </div>
                       </div>
                       <select
+                        id="ai-inv-vendor"
                         value={selectedVendorId}
                         onChange={(e) => setSelectedVendorId(e.target.value)}
-                        className="w-full text-sm font-medium border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-900 p-2 focus:ring-2 focus:ring-blue-500"
+                        className="w-full min-h-[40px] text-sm font-medium border border-slate-300 rounded-lg bg-white px-3 text-slate-900 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
                       >
                         <option value="">-- Choose matching vendor --</option>
                         {vendors.map((v) => (
@@ -412,56 +443,66 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                         ))}
                       </select>
                       {invoiceData.vendor.gstin && (
-                        <div className="text-xs text-gray-500">
-                          Invoice GSTIN: <span className="font-mono font-medium text-gray-700 dark:text-gray-300">{invoiceData.vendor.gstin}</span>
+                        <div className="text-xs text-slate-500">
+                          Invoice GSTIN: <span className="font-mono font-semibold text-slate-800 tabular-nums">{invoiceData.vendor.gstin}</span>
                         </div>
                       )}
                     </div>
 
                     {/* Invoice Meta Box */}
-                    <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 space-y-3">
+                    <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                          <label htmlFor="ai-inv-number" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
                             Invoice No *
                           </label>
                           <Input
+                            id="ai-inv-number"
                             value={invoiceNumber}
+                            autoCorrect="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
                             onChange={(e) => setInvoiceNumber(e.target.value)}
-                            className="h-8 text-sm font-medium mt-1"
+                            className="h-9 text-xs sm:text-sm font-mono font-medium mt-1 tabular-nums"
                             placeholder="e.g. 27-EM-2627-14004"
                           />
                         </div>
                         <div>
-                          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                          <label htmlFor="ai-inv-date" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
                             Invoice Date *
                           </label>
                           <Input
+                            id="ai-inv-date"
                             type="date"
                             value={invoiceDate}
                             onChange={(e) => setInvoiceDate(e.target.value)}
-                            className="h-8 text-sm mt-1"
+                            className="h-9 text-xs sm:text-sm mt-1 tabular-nums"
                           />
                         </div>
                         <div>
-                          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                          <label htmlFor="ai-inv-due" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
                             Due Date
                           </label>
                           <Input
+                            id="ai-inv-due"
                             type="date"
                             value={dueDate}
                             onChange={(e) => setDueDate(e.target.value)}
-                            className="h-8 text-sm mt-1"
+                            className="h-9 text-xs sm:text-sm mt-1 tabular-nums"
                           />
                         </div>
                         <div>
-                          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                          <label htmlFor="ai-inv-ref" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
                             Order / Ref No
                           </label>
                           <Input
+                            id="ai-inv-ref"
                             value={referenceNumber}
+                            autoCorrect="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
                             onChange={(e) => setReferenceNumber(e.target.value)}
-                            className="h-8 text-sm mt-1"
+                            className="h-9 text-xs sm:text-sm font-mono mt-1 tabular-nums"
                             placeholder="e.g. ORD/2627/666"
                           />
                         </div>
@@ -472,81 +513,94 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                   {/* Line Items Table */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                        Line Items ({lineItems.length})
-                      </h4>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        Extracted Line Items ({lineItems.length})
+                      </h2>
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={addLineItem}
-                        className="h-7 text-xs gap-1"
+                        className="min-h-[36px] text-xs gap-1"
                       >
-                        <Plus className="h-3 w-3" />
+                        <Plus className="h-3.5 w-3.5" />
                         Add Line
                       </Button>
                     </div>
 
-                    <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-x-auto">
-                      <table className="w-full text-xs text-left">
-                        <thead className="bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 uppercase tracking-wider font-semibold border-b border-gray-200 dark:border-gray-700">
+                    <div
+                      tabIndex={0}
+                      role="region"
+                      aria-label="Extracted invoice line items"
+                      className="border border-slate-200 rounded-lg overflow-x-auto bg-white"
+                    >
+                      <table className="w-full text-xs text-left border-collapse">
+                        <thead className="bg-slate-50 text-[11px] text-slate-600 uppercase tracking-[0.04em] font-semibold border-b border-slate-300">
                           <tr>
-                            <th className="py-2.5 px-3">Item Description</th>
+                            <th className="py-2.5 px-3 min-w-[200px]">Item Description</th>
                             <th className="py-2.5 px-2 w-24">HSN</th>
                             <th className="py-2.5 px-2 w-20 text-right">Qty</th>
                             <th className="py-2.5 px-2 w-28 text-right">Unit Rate (₹)</th>
                             <th className="py-2.5 px-2 w-20 text-right">GST %</th>
                             <th className="py-2.5 px-2 w-24 text-right">Tax (₹)</th>
                             <th className="py-2.5 px-3 w-28 text-right">Total (₹)</th>
-                            <th className="py-2.5 px-2 w-10 text-center"></th>
+                            <th className="py-2.5 px-2 w-10 text-center"><span className="sr-only">Remove</span></th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-200 dark:divide-gray-800 font-medium">
+                        <tbody className="divide-y divide-slate-200 font-medium">
                           {lineItems.map((li) => (
-                            <tr key={li.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/40">
+                            <tr key={li.id} className="hover:bg-slate-50/80 transition-colors">
                               <td className="p-2">
                                 <Input
+                                  aria-label="Item description"
                                   value={li.name}
                                   onChange={(e) => updateLineItem(li.id!, { name: e.target.value })}
-                                  className="h-7 text-xs font-medium"
+                                  className="h-8 text-xs font-medium"
                                 />
                                 {li.matchedProductName && (
-                                  <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 truncate max-w-xs">
+                                  <div className="text-[10px] text-green-700 mt-0.5 truncate max-w-xs">
                                     Catalog: {li.matchedProductName}
                                   </div>
                                 )}
                               </td>
                               <td className="p-2">
                                 <Input
+                                  aria-label="HSN code"
                                   value={li.hsn || ""}
+                                  autoCorrect="off"
+                                  autoCapitalize="none"
+                                  spellCheck={false}
                                   onChange={(e) => updateLineItem(li.id!, { hsn: e.target.value })}
-                                  className="h-7 text-xs"
+                                  className="h-8 text-xs font-mono tabular-nums"
                                   placeholder="HSN"
                                 />
                               </td>
                               <td className="p-2">
                                 <Input
+                                  aria-label="Quantity"
                                   type="number"
                                   value={li.quantity}
                                   onChange={(e) => updateLineItem(li.id!, { quantity: parseInt(e.target.value) || 1 })}
-                                  className="h-7 text-xs text-right"
+                                  className="h-8 text-xs text-right tabular-nums"
                                   min={1}
                                 />
                               </td>
                               <td className="p-2">
                                 <Input
+                                  aria-label="Unit rate"
                                   type="number"
                                   step="0.01"
                                   value={li.rate}
                                   onChange={(e) => updateLineItem(li.id!, { rate: parseFloat(e.target.value) || 0 })}
-                                  className="h-7 text-xs text-right"
+                                  className="h-8 text-xs text-right tabular-nums"
                                 />
                               </td>
                               <td className="p-2">
                                 <select
+                                  aria-label="GST percentage"
                                   value={li.gstPercent}
                                   onChange={(e) => updateLineItem(li.id!, { gstPercent: parseFloat(e.target.value) || 0 })}
-                                  className="h-7 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-900 w-full text-right"
+                                  className="h-8 text-xs border border-slate-300 rounded-md bg-white w-full text-right px-1.5 tabular-nums focus:outline-none focus:border-slate-900"
                                 >
                                   <option value={0}>0%</option>
                                   <option value={5}>5%</option>
@@ -555,10 +609,10 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                                   <option value={28}>28%</option>
                                 </select>
                               </td>
-                              <td className="p-2 text-right text-gray-600 dark:text-gray-400 font-mono">
+                              <td className="p-2 text-right text-slate-600 font-mono tabular-nums whitespace-nowrap">
                                 {li.taxAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </td>
-                              <td className="p-2 text-right font-bold text-gray-900 dark:text-gray-100 font-mono">
+                              <td className="p-2 text-right font-bold text-slate-900 font-mono tabular-nums whitespace-nowrap">
                                 {li.total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </td>
                               <td className="p-2 text-center">
@@ -566,8 +620,9 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                                   type="button"
                                   variant="ghost"
                                   size="sm"
+                                  aria-label="Remove line item"
                                   onClick={() => removeLineItem(li.id!)}
-                                  className="h-7 w-7 p-0 text-red-500 hover:text-red-700"
+                                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
@@ -580,40 +635,40 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                   </div>
 
                   {/* Totals Summary */}
-                  <div className="flex flex-col sm:flex-row items-end justify-between gap-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700">
-                    <div className="flex items-center gap-3 text-sm">
-                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 p-4 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="space-y-1 text-sm">
+                      <label className="inline-flex min-h-[36px] items-center gap-2 cursor-pointer select-none">
                         <input
                           type="checkbox"
                           checked={pushToZoho}
                           onChange={(e) => setPushToZoho(e.target.checked)}
-                          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          className="h-4 w-4 rounded border-slate-300 accent-slate-900"
                         />
-                        <span className="font-semibold text-gray-900 dark:text-gray-100">
+                        <span className="font-semibold text-slate-900">
                           Push Draft Bill to Zoho Books
                         </span>
                       </label>
-                      <span className="text-xs text-gray-500">
-                        (Posts to Purchases → Bills as Draft with original PDF attached)
-                      </span>
+                      <p className="text-xs text-slate-500">
+                        Posts to Purchases → Bills as Draft with original PDF attached
+                      </p>
                     </div>
 
-                    <div className="w-full sm:w-72 space-y-1.5 text-right text-xs">
-                      <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                    <div className="w-full sm:w-72 space-y-1.5 text-right text-xs tabular-nums">
+                      <div className="flex justify-between text-slate-600">
                         <span>Taxable Subtotal:</span>
-                        <span className="font-mono font-medium">
+                        <span className="font-mono font-semibold text-slate-900">
                           ₹{subTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </div>
-                      <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                      <div className="flex justify-between text-slate-600">
                         <span>Tax Total:</span>
-                        <span className="font-mono font-medium">
+                        <span className="font-mono font-semibold text-slate-900">
                           ₹{taxTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </div>
-                      <div className="flex justify-between text-sm font-bold text-gray-900 dark:text-gray-100 pt-1 border-t border-gray-200 dark:border-gray-700">
+                      <div className="flex justify-between text-sm font-bold text-slate-900 pt-1.5 border-t border-slate-300">
                         <span>Grand Total:</span>
-                        <span className="font-mono text-blue-600 dark:text-blue-400">
+                        <span className="font-mono text-red-700">
                           ₹{grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </div>
@@ -625,35 +680,39 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
 
             {/* Modal Footer */}
             {invoiceData && !successInfo && (
-              <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-950/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-200 bg-slate-50">
                 <Button
+                  type="button"
                   variant="outline"
                   onClick={() => {
                     setInvoiceData(null);
                     setFile(null);
                   }}
                   disabled={saving}
+                  className="min-h-[40px]"
                 >
                   Upload Different Invoice
                 </Button>
 
                 <div className="flex items-center gap-2">
-                  <Button variant="ghost" onClick={() => setIsOpen(false)} disabled={saving}>
+                  <Button type="button" variant="ghost" onClick={closeModal} disabled={saving} className="min-h-[40px]">
                     Cancel
                   </Button>
-                    <Button
+                  <Button
+                    type="button"
+                    variant="crimson"
                     onClick={handleSaveAndPush}
                     disabled={saving || !selectedVendorId || lineItems.length === 0}
-                    className="bg-blue-600 hover:bg-blue-700 text-white gap-2 font-semibold shadow"
+                    className="min-h-[44px] gap-2"
                   >
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {pushToZoho ? "Save as Draft & Sync to Zoho Books" : "Save Draft Purchase Order"}
+                    {pushToZoho ? "Save Draft & Sync to Zoho Books" : "Save Draft Purchase Order"}
                   </Button>
                 </div>
               </div>
             )}
           </div>
-        </div>
+        </dialog>
       )}
     </>
   );

@@ -20,23 +20,28 @@ export default function StatusFilter({
   const overdueCount = counts["OVERDUE"] || 0;
 
   return (
-    <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-2 px-4">
+    <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
       {statuses.map((s) => {
         const count = s.key ? (counts[s.key] || 0) : Object.values(counts).reduce((a, b) => a + b, 0);
         const active = selected === s.key;
         return (
           <button
             key={s.key || "all"}
+            type="button"
             onClick={() => onChange(s.key)}
-            className={`tap-target flex-shrink-0 flex items-center gap-1 px-4 py-2 rounded-full font-semibold text-sm transition-all ${
+            className={`shrink-0 min-h-[44px] sm:min-h-[36px] flex items-center gap-1.5 px-3.5 rounded-full font-semibold text-xs border transition-colors focus-ring ${
               active
-                ? "bg-gray-800 text-white"
-                : "bg-white text-gray-600 border border-gray-200"
+                ? "bg-slate-900 text-white border-slate-900"
+                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
             }`}
           >
-            <span className="text-lg">{s.emoji}</span>
+            <span aria-hidden="true">{s.emoji}</span>
             <span>{s.label}</span>
-            <span className={`ml-1 px-1.5 py-0.5 rounded-full text-xs ${active ? "bg-gray-600" : "bg-gray-100"}`}>
+            <span
+              className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
+                active ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-600"
+              }`}
+            >
               {count}
             </span>
           </button>
@@ -44,16 +49,21 @@ export default function StatusFilter({
       })}
       {overdueCount > 0 && (
         <button
+          type="button"
           onClick={() => onChange("OVERDUE")}
-          className={`tap-target flex-shrink-0 flex items-center gap-1 px-4 py-2 rounded-full font-semibold text-sm transition-all ${
+          className={`shrink-0 min-h-[44px] sm:min-h-[36px] flex items-center gap-1.5 px-3.5 rounded-full font-semibold text-xs border transition-colors focus-ring ${
             selected === "OVERDUE"
-              ? "bg-red-600 text-white"
-              : "bg-red-50 text-red-600 border border-red-200"
+              ? "bg-red-700 text-white border-red-700"
+              : "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
           }`}
         >
-          <span className="text-lg">🚨</span>
+          <span aria-hidden="true">🚨</span>
           <span>Overdue</span>
-          <span className={`ml-1 px-1.5 py-0.5 rounded-full text-xs ${selected === "OVERDUE" ? "bg-red-500" : "bg-red-100"}`}>
+          <span
+            className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
+              selected === "OVERDUE" ? "bg-red-800 text-white" : "bg-red-100 text-red-800"
+            }`}
+          >
             {overdueCount}
           </span>
         </button>

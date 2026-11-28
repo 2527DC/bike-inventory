@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, AlertTriangle, CheckCircle2, Download, Loader2, ListPlus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Loader2, ListPlus } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import type { ExtractionView, SheetLine } from "@/lib/po-extraction/types";
@@ -437,36 +439,35 @@ export default function NewPurchaseOrderPage() {
   const allDone = sections.length > 0 && created.length === sections.filter((s) => s.items.length > 0).length;
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <Link href="/purchase-orders" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-            <ArrowLeft className="h-5 w-5 text-slate-600" />
-          </Link>
-          <h1 className="text-lg font-bold text-slate-900 truncate">
-            {sections.length > 1 ? `New Purchase Orders (${sections.length})` : "New Purchase Order"}
-          </h1>
-        </div>
-        <InvoiceReviewModal
-          vendors={vendors}
-          onSuccess={(result) => {
-            log.info("invoice created successfully", result);
-          }}
-        />
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/purchase-orders"
+        backLabel="Purchase Orders"
+        eyebrow="Procurement"
+        title={sections.length > 1 ? `New Purchase Orders (${sections.length})` : "New Purchase Order"}
+        subtitle="Select supplier, import reorder items or sheet lines, or extract a vendor tax invoice with AI."
+        actions={
+          <InvoiceReviewModal
+            vendors={vendors}
+            onSuccess={(result) => {
+              log.info("invoice created successfully", result);
+            }}
+          />
+        }
+      />
 
       {pageError && (
-        <div className="bg-red-50 text-red-700 text-sm p-3 rounded-lg mb-4">{pageError}</div>
+        <div className="bg-red-50 border border-red-200 text-red-700 text-sm p-3 rounded-lg">{pageError}</div>
       )}
 
       {preparing && (
-        <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-4 text-sm text-slate-600 flex items-center gap-2">
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm text-slate-600 flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin" /> Working out who supplies these products…
         </div>
       )}
 
       {sections.length > 1 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
           <p className="text-sm font-semibold text-blue-900">
             {sections.length} vendors, {sections.length} purchase orders
           </p>
@@ -480,7 +481,7 @@ export default function NewPurchaseOrderPage() {
       {/* Carried-over products nobody supplies. Named rather than dropped: a shorter order
           than the one selected, with no explanation, is how stock quietly fails to arrive. */}
       {prepared && prepared.unresolved.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
           <p className="text-sm font-semibold text-amber-900">
             {prepared.unresolved.length} product{prepared.unresolved.length === 1 ? " has" : "s have"} no vendor
           </p>
@@ -500,26 +501,35 @@ export default function NewPurchaseOrderPage() {
       )}
 
       <div className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Expected Delivery</label>
-            <Input type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} className="min-h-[44px]" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Notes</label>
-            <Input
-              placeholder="Any notes for these POs..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="min-h-[44px]"
-            />
-          </div>
-        </div>
-        {sections.length > 1 && (
-          <p className="text-[11px] text-slate-400 -mt-2">
-            The expected date and notes apply to every order below.
-          </p>
-        )}
+        <Card>
+          <CardContent className="p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="po-expected-date" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                  Expected Delivery
+                </label>
+                <Input id="po-expected-date" type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} className="min-h-[44px] tabular-nums" />
+              </div>
+              <div>
+                <label htmlFor="po-notes" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                  Order Notes
+                </label>
+                <Input
+                  id="po-notes"
+                  placeholder="Any notes for these POs..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="min-h-[44px]"
+                />
+              </div>
+            </div>
+            {sections.length > 1 && (
+              <p className="text-[11px] text-slate-500 mt-2">
+                The expected date and notes apply to every order below.
+              </p>
+            )}
+          </CardContent>
+        </Card>
 
         {sections.map((s) => (
           <VendorSection

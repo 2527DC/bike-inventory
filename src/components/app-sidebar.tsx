@@ -6,8 +6,7 @@ import { usePathname } from "next/navigation";
 import { LogOut, LayoutDashboard, ChevronRight } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
-import { usePermissions } from "@/lib/use-permissions";
-import { clearPermissionCache } from "@/lib/use-permissions";
+import { usePermissions, clearPermissionCache } from "@/lib/use-permissions";
 import { moduleIcon } from "@/lib/module-icons";
 import { useScrollShadows } from "@/lib/use-scroll-shadows";
 import { buildNavTree, showDividerBefore } from "@/lib/nav-tree";
@@ -17,20 +16,6 @@ interface AppSidebarProps {
   className?: string;
 }
 
-// Persisted EXPANDER OVERRIDES, keyed by parent module key.
-//
-// A record of explicit choices, not a set of open sections — and the difference is the
-// whole design. A section is open by default when the current page is inside it, so a plain
-// `Set<open>` cannot express "I closed the section I am standing in": the key was never in
-// the set, so removing it is a no-op and the section springs straight back open. Here
-// `false` is a real, storable answer.
-//
-//   undefined -> follow the route (open iff a child is active)
-//   true      -> the user opened it
-//   false     -> the user closed it, even though a child is active
-//
-// try/catch on both sides: a private window or blocked site data THROWS on access, and a
-// nav that crashes over a saved preference is worse than one that forgets.
 const OPEN_KEY = "bch:sidebar:open";
 
 type ExpandOverrides = Record<string, boolean>;
@@ -50,16 +35,13 @@ function readOverrides(): ExpandOverrides {
 
 function writeOverrides(o: ExpandOverrides) {
   try {
+    localStorage.getItem(OPEN_KEY);
     localStorage.setItem(OPEN_KEY, JSON.stringify(o));
   } catch {
-    /* storage unavailable — the nav still works, it just forgets */
+    /* storage unavailable */
   }
 }
 
-// Desktop sidebar. Every entry comes from the `modules` table filtered by the user's `view`
-// permission — there is no hardcoded per-role tab list any more. Seeding a new module makes it
-// appear here for whoever holds its view grant, with no change to this file. The tree itself is
-// built by src/lib/nav-tree.ts, shared with every other menu renderer.
 export function AppSidebar({ className }: AppSidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
@@ -89,33 +71,9 @@ export function AppSidebar({ className }: AppSidebarProps) {
     );
   }
 
-  // ── Build the tree ─────────────────────────────────────────────────────────
-  // Two levels, no deeper. See src/lib/nav-tree.ts for the rules (routeless parent = expander
-  // only; `dividerBefore` = a line above that child).
   const groups = buildNavTree(modules);
-
-  // ── Expanded state ─────────────────────────────────────────────────────────
-  // State holds only the user's EXPLICIT choices; whether a section is open is DERIVED
-  // from those plus the current route. Three behaviours fall out of that split, and all
-  // three break if you store "is open" directly instead:
-  //
-  //   1. A deep link (…/staff-lms/learning/lessons/abc123 pasted from WhatsApp) lands with
-  //      its section already open, on the FIRST PAINT — no collapsed-then-jump flash.
-  //   2. The scroll-into-view latch below finds `activeRef` mounted. That latch is
-  //      one-shot: if the active child is still unmounted when it fires, it finds nothing,
-  //      burns the latch, and the sidebar never scrolls to the active item again.
-  //   3. A manual collapse STAYS collapsed while you navigate inside that section — the
-  //      `false` override outranks the route.
-  //
-  // Only the overrides are state, and they persist to localStorage.
   const [overrides, setOverrides] = useState<ExpandOverrides>(() => readOverrides());
 
-  // Resolve each section: an explicit choice wins, otherwise follow the route.
-  //
-  // This is derived on every render rather than seeded once into state, because on the
-  // FIRST render `modules` is still empty — the permission fetch has not landed — so there
-  // is no tree to read the active route out of yet. A one-shot initialiser would therefore
-  // auto-open nothing, forever.
   const expandedKeys = new Set<string>();
   for (const g of groups) {
     for (const node of g.items) {
@@ -133,33 +91,24 @@ export function AppSidebar({ className }: AppSidebarProps) {
     });
   }
 
-  // Fade edges telling the user the list is cut off. Keyed on the module count so the
-  // measurement re-runs once the permission fetch replaces the skeleton.
   const { ref: navRef, atTop, atBottom, onScroll } = useScrollShadows<HTMLElement>([
     modules.length,
   ]);
 
-  // Bring the current page's entry into view on load. Without this, landing directly on a
-  // deep route (/analytics, /services/*) leaves the sidebar scrolled to the top with the
-  // active item off-screen, so the nav gives no clue where you are.
   const activeRef = useRef<HTMLAnchorElement | null>(null);
-  // A ref, not state: this is a one-shot latch on a DOM side effect and must not re-render.
   const didScrollToActive = useRef(false);
   useEffect(() => {
     if (didScrollToActive.current || !activeRef.current) return;
     activeRef.current.scrollIntoView({ block: "nearest" });
     didScrollToActive.current = true;
-    // `expandedKeys.size` is in the deps because the active item may be a CHILD, and a
-    // child inside a collapsed section is unmounted — activeRef would be null, the latch
-    // would burn on nothing, and the sidebar would never scroll to it. The derivation above
-    // already opens the containing section on first paint; this dep is the belt to that
-    // pair of braces.
   }, [modules.length, expandedKeys.size]);
 
   const linkClass = (active: boolean) =>
     cn(
-      "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-      active ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+      "flex items-center gap-2.5 px-3 py-2 min-h-[38px] rounded-lg text-[13px] font-medium transition-colors focus-ring",
+      active
+        ? "bg-red-700 text-white font-semibold shadow-2xs"
+        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
     );
 
   return (
@@ -169,14 +118,24 @@ export function AppSidebar({ className }: AppSidebarProps) {
         className
       )}
     >
-      <div className="flex items-center gap-2.5 px-5 h-16 border-b border-slate-100 shrink-0">
+      {/* Stitch Dark-Navy Navigational Brand Anchor (`#0F172A`, `S002 W`) */}
+      <div className="flex items-center gap-2.5 px-4 h-14 bg-slate-900 text-white border-b border-slate-800 shrink-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.jpg" alt="BCH OPS" className="h-9 w-9 rounded-lg object-cover" />
-        <span className="text-base font-bold text-slate-900">BCH OPS</span>
+        <img
+          src="/logo.jpg"
+          alt="BCH OPS"
+          className="h-8 w-8 rounded-md object-cover ring-1 ring-white/15 shrink-0"
+        />
+        <div className="min-w-0 leading-tight">
+          <span className="block text-sm font-bold tracking-tight text-white truncate">
+            BCH OPS
+          </span>
+          <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400 truncate">
+            Operations Core
+          </span>
+        </div>
       </div>
 
-      {/* `min-h-0` is what lets the nav shrink below its content height instead of pushing the
-          footer past the bottom of the h-screen aside; `relative` anchors the fade edges. */}
       <div className="relative flex-1 min-h-0">
         {!atTop && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-gradient-to-b from-white to-transparent" />
@@ -185,134 +144,129 @@ export function AppSidebar({ className }: AppSidebarProps) {
         <nav
           ref={navRef}
           onScroll={onScroll}
-          className="h-full overflow-y-auto overscroll-contain scrollbar-thin py-3 px-3"
+          aria-label="Primary navigation"
+          className="h-full overflow-y-auto overscroll-contain scrollbar-thin py-3 px-2.5"
         >
-        {loading && (
-          <div className="space-y-2 px-1 py-2">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-8 rounded-lg bg-slate-100 animate-pulse" />
-            ))}
-          </div>
-        )}
+          {loading && (
+            <div className="space-y-2 px-1 py-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-8 rounded-lg bg-slate-100 animate-pulse" />
+              ))}
+            </div>
+          )}
 
-        {!loading && groups.length === 0 && (
-          <p className="px-3 py-4 text-xs text-slate-400">
-            No modules assigned. Ask an admin to grant your role access.
-          </p>
-        )}
-
-        {/* Requests — above the module tree because it is the one row that says somebody is
-            waiting on you. Not a module (see ApprovalsNavLink); renders nothing at zero, so it
-            never adds a line for a person who approves nothing. The mobile badge in the header
-            is the same count in the other shape. */}
-        {!loading && <ApprovalsNavLink className="mb-1" />}
-
-        {groups.map((group) => (
-          <div key={group.title} className="mt-4 first:mt-0">
-            <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-              {group.title}
+          {!loading && groups.length === 0 && (
+            <p className="px-3 py-4 text-xs text-slate-400">
+              No modules assigned. Ask an admin to grant your role access.
             </p>
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const Icon = moduleIcon(item.icon) ?? LayoutDashboard;
-                const hasChildren = item.children.length > 0;
-                const expanded = hasChildren && expandedKeys.has(item.key);
+          )}
 
-                // A parent counts as active only on its OWN route — never because a child
-                // is active, or every child click would highlight two rows at once.
-                const selfActive = !!item.route && isActive(item.route);
-                const activeChild = item.children.find((c) => isActive(c.route!));
+          {!loading && <ApprovalsNavLink className="mb-1.5" />}
 
-                // A routed parent is TWO hit targets: the label navigates, the chevron
-                // toggles — a whole-row toggle would make it impossible to collapse the
-                // section you are standing in without navigating away first. A ROUTELESS
-                // parent (R28) has nowhere to go, so the whole row is one toggle button.
-                const label = (
-                  <>
-                    <Icon className="h-4.5 w-4.5 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </>
-                );
+          {groups.map((group) => (
+            <div key={group.title} className="mt-4 first:mt-0">
+              <p className="px-3 mb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
+                {group.title}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = moduleIcon(item.icon) ?? LayoutDashboard;
+                  const hasChildren = item.children.length > 0;
+                  const expanded = hasChildren && expandedKeys.has(item.key);
+                  const selfActive = !!item.route && isActive(item.route);
+                  const activeChild = item.children.find((c) => isActive(c.route!));
 
-                const chevron = (
-                  <ChevronRight
-                    className={cn("h-4 w-4 shrink-0 transition-transform", expanded && "rotate-90")}
-                  />
-                );
+                  const label = (
+                    <>
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </>
+                  );
 
-                return (
-                  <div key={item.key}>
-                    {!item.route && hasChildren ? (
-                      <button
-                        type="button"
-                        onClick={() => toggle(item.key)}
-                        aria-expanded={expanded}
-                        aria-controls={`nav-${item.key}`}
-                        className={cn(
-                          linkClass(false),
-                          "w-full text-left",
-                          activeChild && !expanded && "text-slate-900"
-                        )}
-                      >
-                        {label}
-                        <span className="ml-auto text-slate-400">{chevron}</span>
-                      </button>
-                    ) : (
-                      <div className="flex items-center gap-0.5">
-                        <Link
-                          ref={selfActive && !activeChild ? activeRef : undefined}
-                          href={item.route!}
-                          className={cn(linkClass(selfActive), "flex-1 min-w-0")}
+                  const chevron = (
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={cn("h-3.5 w-3.5 shrink-0 transition-transform", expanded && "rotate-90")}
+                    />
+                  );
+
+                  return (
+                    <div key={item.key}>
+                      {!item.route && hasChildren ? (
+                        <button
+                          type="button"
+                          onClick={() => toggle(item.key)}
+                          aria-expanded={expanded}
+                          aria-controls={`nav-${item.key}`}
+                          className={cn(
+                            linkClass(false),
+                            "w-full text-left cursor-pointer",
+                            activeChild && !expanded && "text-slate-900 font-semibold bg-slate-50"
+                          )}
                         >
                           {label}
-                        </Link>
-
-                        {hasChildren && (
-                          <button
-                            type="button"
-                            onClick={() => toggle(item.key)}
-                            aria-expanded={expanded}
-                            aria-controls={`nav-${item.key}`}
-                            aria-label={`${expanded ? "Collapse" : "Expand"} ${item.label}`}
-                            className="shrink-0 w-7 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                          <span className="ml-auto text-slate-400">{chevron}</span>
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-0.5">
+                          <Link
+                            ref={selfActive && !activeChild ? activeRef : undefined}
+                            href={item.route!}
+                            aria-current={selfActive ? "page" : undefined}
+                            className={cn(linkClass(selfActive), "flex-1 min-w-0")}
                           >
-                            {chevron}
-                          </button>
-                        )}
-                      </div>
-                    )}
+                            {label}
+                          </Link>
 
-                    {/* UNMOUNTED when collapsed, not CSS-hidden — a hidden-but-mounted
-                        link is still tabbable and still read by screen readers. */}
-                    {expanded && (
-                      <div id={`nav-${item.key}`} role="group" className="mt-0.5 ml-4 space-y-0.5 border-l border-slate-100 pl-2">
-                        {item.children.map((child, i) => {
-                          const ChildIcon = moduleIcon(child.icon) ?? LayoutDashboard;
-                          const childActive = isActive(child.route!);
-                          return (
-                            <div key={child.key}>
-                              {showDividerBefore(item.children, i) && (
-                                <div role="separator" className="my-1.5 mx-2 border-t border-slate-200" />
-                              )}
-                              <Link
-                                ref={childActive ? activeRef : undefined}
-                                href={child.route!}
-                                className={linkClass(childActive)}
-                              >
-                                <ChildIcon className="h-4 w-4 shrink-0" />
-                                <span className="truncate">{child.label}</span>
-                              </Link>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                          {hasChildren && (
+                            <button
+                              type="button"
+                              onClick={() => toggle(item.key)}
+                              aria-expanded={expanded}
+                              aria-controls={`nav-${item.key}`}
+                              aria-label={`${expanded ? "Collapse" : "Expand"} ${item.label}`}
+                              className="shrink-0 w-7 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer focus-ring"
+                            >
+                              {chevron}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {expanded && (
+                        <div
+                          id={`nav-${item.key}`}
+                          role="group"
+                          className="mt-0.5 ml-3.5 space-y-0.5 border-l border-slate-200 pl-2"
+                        >
+                          {item.children.map((child, i) => {
+                            const ChildIcon = moduleIcon(child.icon) ?? LayoutDashboard;
+                            const childActive = isActive(child.route!);
+                            return (
+                              <div key={child.key}>
+                                {showDividerBefore(item.children, i) && (
+                                  <div role="separator" className="my-1.5 mx-2 border-t border-slate-200" />
+                                )}
+                                <Link
+                                  ref={childActive ? activeRef : undefined}
+                                  href={child.route!}
+                                  aria-current={childActive ? "page" : undefined}
+                                  className={linkClass(childActive)}
+                                >
+                                  <ChildIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                  <span className="truncate">{child.label}</span>
+                                </Link>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
         </nav>
 
         {!atBottom && (
@@ -320,31 +274,32 @@ export function AppSidebar({ className }: AppSidebarProps) {
         )}
       </div>
 
-      <div className="border-t border-slate-200 px-4 py-3 shrink-0">
-        <div className="flex items-center gap-3">
-          {/* Opens /profile — push on this device, devices, mutes (plan 2809) */}
+      <div className="border-t border-slate-200 bg-slate-50/70 px-3.5 py-2.5 shrink-0">
+        <div className="flex items-center gap-2.5">
           <Link
             href="/profile"
             title="Profile and notifications"
-            className="flex flex-1 min-w-0 items-center gap-3 rounded-lg -m-1 p-1 hover:bg-slate-50 focus-ring"
+            className="flex flex-1 min-w-0 items-center gap-2.5 rounded-lg -m-1 p-1 hover:bg-slate-100 focus-ring"
           >
-            <div className="h-9 w-9 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
-              <span className="text-xs font-semibold text-slate-600">{initials}</span>
+            <div className="h-8 w-8 rounded-full bg-red-700 text-white flex items-center justify-center shrink-0">
+              <span className="text-[11px] font-bold">{initials}</span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-slate-900 truncate">{userName}</p>
-              <p className="text-[11px] text-slate-400 truncate">{role?.name || ""}</p>
+              <p className="text-xs font-semibold text-slate-900 truncate">{userName}</p>
+              <p className="text-[11px] text-slate-500 truncate">{role?.name || "Operator"}</p>
             </div>
           </Link>
           <button
+            type="button"
             onClick={() => {
               clearPermissionCache();
               signOut({ callbackUrl: "/login" });
             }}
-            className="text-slate-400 hover:text-red-500 transition-colors"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer focus-ring"
             title="Sign out"
+            aria-label="Sign out"
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>

@@ -3,11 +3,12 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, Upload, FileSpreadsheet, Loader2, CheckCircle2,
+  Upload, FileSpreadsheet, Loader2, CheckCircle2,
   AlertTriangle, Eye, ChevronDown, ChevronUp,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 
@@ -132,30 +133,38 @@ export default function BankUploadPage() {
     : ((stepIndex + 0.5) / STEPS.length) * 100;
 
   return (
-    <div>
-      <div className="flex items-center gap-3 mb-4">
-        <Link href="/accounts" className="p-1"><ArrowLeft className="h-5 w-5 text-slate-600" /></Link>
-        <h1 className="text-lg font-bold text-slate-900">Bank Statement</h1>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/accounts"
+        backLabel="Accounts Hub"
+        eyebrow="Reconciliation"
+        title="Bank Statement Upload"
+        subtitle="Upload CSV or XLS statements from ICICI, HDFC Hub, Centre HDFC, or Dhanlaxmi for AI matching."
+      />
 
       {/* Upload Card */}
-      <Card className="mb-4 border-dashed border-2 border-slate-300">
-        <CardContent className="p-4">
-          <div className="text-center mb-3">
-            <FileSpreadsheet className="h-8 w-8 text-slate-400 mx-auto mb-1" />
-            <p className="text-sm font-medium text-slate-700">Upload Weekly Bank Statement</p>
-            <p className="text-[10px] text-slate-500">CSV or XLS from ICICI, HDFC Hub, Centre HDFC, or Dhanlaxmi</p>
+      <Card className="border-slate-300 bg-white">
+        <CardContent className="p-4 sm:p-5">
+          <div className="text-center mb-4">
+            <div className="h-10 w-10 rounded-lg bg-slate-100 text-slate-700 inline-flex items-center justify-center mx-auto mb-2">
+              <FileSpreadsheet className="h-5 w-5" />
+            </div>
+            <p className="text-sm font-bold text-slate-900">Select Bank Account &amp; Upload Statement</p>
+            <p className="text-xs text-slate-500 mt-0.5">Supports `.csv`, `.xls`, `.xlsx`, and `.txt` bank exports</p>
           </div>
 
           {/* Bank Selector */}
-          <div className="flex flex-wrap gap-2 justify-center mb-3">
+          <div className="flex flex-wrap gap-2 justify-center mb-4" role="group" aria-label="Select bank account">
             {BANK_ACCOUNTS.map((b) => (
               <button
                 key={b}
                 type="button"
+                aria-pressed={bank === b}
                 onClick={() => setBank(b)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  bank === b ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                className={`min-h-[44px] px-4 rounded-lg text-xs font-semibold border transition-colors focus-ring ${
+                  bank === b
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                 }`}
               >
                 {b}
@@ -164,8 +173,8 @@ export default function BankUploadPage() {
           </div>
 
           {/* File Input */}
-          <label className={`flex items-center justify-center gap-2 w-full py-3 rounded-lg text-sm font-medium cursor-pointer transition-colors ${
-            uploading ? "bg-slate-100 text-slate-400" : "bg-blue-600 text-white hover:bg-blue-700"
+          <label className={`flex min-h-[44px] items-center justify-center gap-2 w-full py-3 rounded-lg text-sm font-semibold cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2 ${
+            uploading ? "bg-slate-100 text-slate-400" : "bg-red-700 text-white hover:bg-red-800"
           }`}>
             {uploading ? (
               <>
@@ -175,13 +184,13 @@ export default function BankUploadPage() {
             ) : (
               <>
                 <Upload className="h-4 w-4" />
-                Choose File & Upload
+                Choose File &amp; Upload ({bank})
               </>
             )}
             <input
               type="file"
               accept=".csv,.xls,.xlsx,.txt"
-              className="hidden"
+              className="sr-only"
               disabled={uploading}
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -288,13 +297,14 @@ export default function BankUploadPage() {
       )}
 
       {/* Past Statements */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <h2 className="text-sm font-semibold text-slate-900">Past Uploads</h2>
+      <search aria-label="Filter uploaded bank statements" className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-slate-900">Past Uploads</h2>
         <div className="flex flex-wrap items-center gap-1.5">
           <select
+            aria-label="Filter by bank"
             value={bankFilter}
             onChange={(e) => setBankFilter(e.target.value)}
-            className="h-7 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700"
+            className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 focus:outline-none focus:border-slate-900"
           >
             <option value="ALL">All 4 Banks</option>
             {BANK_ACCOUNTS.map((b) => (
@@ -305,26 +315,31 @@ export default function BankUploadPage() {
             <button
               key={p}
               type="button"
+              aria-pressed={periodFilter === p}
               onClick={() => setPeriodFilter(p)}
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold ${
-                periodFilter === p ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+              className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                periodFilter === p
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
               }`}
             >
               {p === "ALL" ? "All Weeks" : p === "7D" ? "This Week" : "Last 30 Days"}
             </button>
           ))}
         </div>
-      </div>
+      </search>
 
       {loading ? (
         <div className="flex items-center justify-center py-8">
           <div className="h-5 w-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
         </div>
       ) : statements.length === 0 ? (
-        <div className="text-center py-8">
-          <FileSpreadsheet className="h-6 w-6 text-slate-300 mx-auto mb-1" />
-          <p className="text-xs text-slate-400">No statements uploaded yet</p>
-        </div>
+        <Card>
+          <CardContent className="py-10 text-center">
+            <FileSpreadsheet className="h-7 w-7 text-slate-300 mx-auto mb-1.5" />
+            <p className="text-xs font-medium text-slate-500">No bank statements uploaded yet</p>
+          </CardContent>
+        </Card>
       ) : (
         <div className="space-y-2">
           {statements
@@ -334,43 +349,47 @@ export default function BankUploadPage() {
               const days = periodFilter === "7D" ? 7 : 30;
               return Date.now() - new Date(s.createdAt).getTime() <= days * 86400000;
             })
-            .map((s) => (
-            <Link key={s.id} href={`/accounts/reconcile/${s.id}`}>
-              <Card className="hover:border-slate-300 transition-colors mb-2">
-                <CardContent className="p-3">
-                  <div className="flex items-start justify-between mb-1">
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant="default" className="text-[10px]">{s.bank}</Badge>
-                        <span className="text-sm font-medium text-slate-900">{s.fileName}</span>
+            .map((s) => {
+              const pendingCount = s.txnCount - s.matchedCount - s.flaggedCount;
+              return (
+                <Link key={s.id} href={`/accounts/reconcile/${s.id}`} className="block focus-ring rounded-lg">
+                  <Card className="hover:border-slate-300 transition-colors">
+                    <CardContent className="p-3.5">
+                      <div className="flex items-start justify-between gap-2 mb-1.5">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Badge variant="default" className="text-[10px] uppercase">{s.bank}</Badge>
+                            <span className="text-sm font-semibold text-slate-900 truncate">{s.fileName}</span>
+                          </div>
+                          <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                            {s.fromDate && s.toDate
+                              ? `${new Date(s.fromDate).toLocaleDateString("en-IN")} – ${new Date(s.toDate).toLocaleDateString("en-IN")}`
+                              : new Date(s.createdAt).toLocaleDateString("en-IN")}
+                            {" · "}by {s.uploadedBy.name}
+                          </p>
+                        </div>
+                        <Eye className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
                       </div>
-                      <p className="text-[10px] text-slate-500 mt-0.5">
-                        {s.fromDate && s.toDate
-                          ? `${new Date(s.fromDate).toLocaleDateString("en-IN")} — ${new Date(s.toDate).toLocaleDateString("en-IN")}`
-                          : new Date(s.createdAt).toLocaleDateString("en-IN")}
-                        {" | "}by {s.uploadedBy.name}
-                      </p>
-                    </div>
-                    <Eye className="h-4 w-4 text-slate-400 shrink-0" />
-                  </div>
 
-                  <div className="flex gap-3 mt-1.5 text-[10px]">
-                    <span className="text-slate-500">{s.txnCount} txns</span>
-                    <span className="text-green-600">{s.matchedCount} matched</span>
-                    {s.flaggedCount > 0 && (
-                      <span className="text-red-600">{s.flaggedCount} flagged</span>
-                    )}
-                    <span className="text-slate-400">{s.txnCount - s.matchedCount - s.flaggedCount} pending</span>
-                  </div>
-
-                  <div className="flex gap-3 mt-1 text-[10px]">
-                    <span className="text-green-600">In: {formatCurrency(s.totalCredits)}</span>
-                    <span className="text-red-600">Out: {formatCurrency(s.totalDebits)}</span>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs tabular-nums">
+                        <div className="flex items-center gap-3">
+                          <span className="text-slate-600 font-medium">{s.txnCount} txns</span>
+                          <span className="text-green-700 font-medium">{s.matchedCount} matched</span>
+                          {s.flaggedCount > 0 && (
+                            <span className="text-red-700 font-semibold">{s.flaggedCount} flagged</span>
+                          )}
+                          <span className="text-slate-500">{pendingCount} pending</span>
+                        </div>
+                        <div className="flex items-center gap-3 font-semibold">
+                          <span className="text-green-700">In: {formatCurrency(s.totalCredits)}</span>
+                          <span className="text-red-700">Out: {formatCurrency(s.totalDebits)}</span>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+            })}
         </div>
       )}
     </div>

@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import { JOB_TYPE, BIKE_CATEGORIES, getBikeCategory } from "@/lib/services/constants";
 import { getInwardWhatsAppUrl } from "@/lib/services/whatsapp";
 import { errorMessage } from "@/lib/utils";
+import { WorkbenchHeader } from "@/components/ui/workbench";
+import { Button } from "@/components/ui/button";
 
 // Job types that skip KYC — go straight to mechanic assign
 const SKIP_KYC_TYPES = ["QFX", "FSVC", "SND", "WSH"];
@@ -261,42 +263,50 @@ export default function CounterPage() {
 
   // Error banner component
   const errorBanner = error ? (
-    <div className="mx-4 mb-3 bg-red-600 rounded-xl p-3 flex items-start gap-2 shadow-lg">
-      <span className="text-white text-sm font-bold flex-1">⚠️ {error}</span>
-      <button onClick={() => setError(null)} className="text-white/70 font-bold text-sm">✕</button>
+    <div className="mb-3 bg-red-50 border border-red-200 border-l-4 border-l-red-600 rounded-lg p-3 flex items-start gap-2">
+      <span className="text-red-800 text-xs sm:text-sm font-semibold flex-1">{error}</span>
+      <button type="button" aria-label="Dismiss error" onClick={() => setError(null)} className="text-red-600 font-bold text-xs px-1">✕</button>
     </div>
   ) : null;
 
   // ─── Step 1: Job type selection ───
   if (step === 1) {
     return (
-      <div className="p-4 pb-24">
+      <div className="space-y-4 pb-24 max-w-3xl">
         {errorBanner}
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold">What type of job?</h2>
-          <button
-            onClick={() => window.open("/catalogue.pdf", "_blank")}
-            className="bg-blue-50 text-blue-700 font-bold px-3 py-1.5 rounded-xl text-sm active:scale-95 transition-transform"
-          >
-            📋 Catalogue
-          </button>
-        </div>
+        <WorkbenchHeader
+          eyebrow="Service Counter"
+          title="New Service Intake"
+          subtitle="Select job category to begin check-in"
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => window.open("/catalogue.pdf", "_blank")}
+              className="min-h-[44px] sm:min-h-[36px]"
+            >
+              📋 Catalogue
+            </Button>
+          }
+        />
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {Object.entries(JOB_TYPE).map(([key, val]) => (
             <button
               key={key}
+              type="button"
               onClick={() => {
                 setJobType(key);
                 setAmount(key === "WSH" ? null : val.amount);
                 setIsEcycle(key === "ECYC");
                 setStep(5);
               }}
-              className="bg-white rounded-xl p-4 flex flex-col items-center gap-1.5 shadow-sm border border-gray-100 active:scale-95 transition-transform"
+              className="bg-white rounded-lg p-4 min-h-[100px] flex flex-col items-center justify-center gap-1.5 border border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition-colors focus-ring"
             >
-              <span className="text-2xl">{val.emoji}</span>
-              <span className="font-bold text-gray-800 text-sm">{val.label}</span>
-              <span className="text-xs text-gray-500">
+              <span className="text-2xl" aria-hidden="true">{val.emoji}</span>
+              <span className="font-bold text-slate-900 text-sm text-center">{val.label}</span>
+              <span className="text-xs font-medium text-slate-500 tabular-nums">
                 {key === "WSH" ? "Wash" : val.amount === 0 ? "Free" : val.amount ? `₹${val.amount}` : "Variable"}
               </span>
             </button>
@@ -408,10 +418,16 @@ export default function CounterPage() {
 
         <div className="space-y-3">
           <div>
-            <label className="text-sm font-semibold text-gray-700 mb-1 block">Phone Number *</label>
+            <label htmlFor="counter-phone" className="text-xs font-semibold text-slate-700 mb-1 block">
+              Phone Number *
+            </label>
             <input
+              id="counter-phone"
               type="tel"
               inputMode="numeric"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               value={customerPhone}
               onChange={async (e) => {
                 const raw = e.target.value.replace(/\D/g, "").slice(0, 10);
@@ -431,17 +447,17 @@ export default function CounterPage() {
               }}
               placeholder="9876543210"
               maxLength={10}
-              className={`w-full border rounded-xl px-3 py-3 text-base focus:outline-none ${
+              className={`w-full min-h-[44px] border bg-white rounded-lg px-3.5 py-2.5 text-base tabular-nums focus:outline-none focus:ring-1 ${
                 customerPhone.length > 0 && customerPhone.length < 10
-                  ? "border-red-300 focus:border-red-500"
-                  : "border-gray-200 focus:border-gray-800"
+                  ? "border-red-400 focus:border-red-600 focus:ring-red-600"
+                  : "border-slate-300 focus:border-slate-900 focus:ring-slate-900"
               }`}
             />
             {customerPhone.length === 10 && isReturning && (
-              <div className="mt-1 text-xs text-green-600 font-medium">Returning customer — auto-filled</div>
+              <div className="mt-1 text-xs text-green-700 font-semibold">Returning customer — auto-filled</div>
             )}
             {customerPhone.length > 0 && customerPhone.length < 10 && (
-              <div className="mt-1 text-xs text-red-500 font-medium">
+              <div className="mt-1 text-xs text-red-600 font-medium tabular-nums">
                 Enter 10 digits ({customerPhone.length}/10)
               </div>
             )}
@@ -730,23 +746,27 @@ export default function CounterPage() {
 
         {/* Search bar for parts — shown after category selected */}
         {pricingTab === "PARTS" && partsCategory && (
-          <div className="mb-3">
+          <search aria-label="Search spare parts" className="mb-3">
             {partsCategory && partsCategory !== "ALL" && (
               <button
+                type="button"
                 onClick={() => { setPartsCategory(null); setPartsSearch(""); }}
-                className="text-gray-400 text-sm font-medium mb-2 tap-target"
+                className="min-h-[40px] text-slate-500 hover:text-slate-900 text-xs font-semibold mb-1.5"
               >
                 &larr; {BIKE_CATEGORIES[partsCategory as keyof typeof BIKE_CATEGORIES]?.label || partsCategory} — change
               </button>
             )}
             <input
-              type="text"
+              type="search"
               value={partsSearch}
               onChange={(e) => setPartsSearch(e.target.value)}
-              placeholder="🔍 Search parts..."
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:border-gray-800 focus:outline-none"
+              placeholder="Search parts..."
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="w-full min-h-[44px] border border-slate-300 bg-white rounded-lg px-3.5 py-2.5 text-sm focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
             />
-          </div>
+          </search>
         )}
 
         {/* Items list */}

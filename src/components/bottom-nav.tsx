@@ -7,13 +7,6 @@ import { cn } from "@/lib/utils";
 import { useBottomNav } from "@/lib/use-bottom-nav";
 import { moduleIcon } from "@/lib/module-icons";
 
-// Mobile bottom nav. Home is always present, followed by the tabs an admin pinned for THIS
-// user on their edit page, in the admin's order, intersected with what their role still
-// grants — see src/lib/use-bottom-nav.ts for the whole rule. There is no More button (owner,
-// 23 Sep 2026): /more is reached from the ☰ drawer in the header. Nothing pinned
-// means no bar at all (owner decision, 7 Sep 2026), which is why the same hook also tells the
-// dashboard layout to stop reserving the bar's height.
-
 export function BottomNav() {
   const pathname = usePathname();
   const { tabs: pinned, hasNav } = useBottomNav();
@@ -28,11 +21,6 @@ export function BottomNav() {
     })),
   ];
 
-  // No bar when nothing is pinned — and none while the grants are still loading either
-  // (`hasNav` is false in that window). This replaces the old 5-cell skeleton on purpose: a
-  // skeleton flashes a bar that then vanishes, for exactly the users who turn out to have
-  // none. Users who DO have tabs get one small layout shift when the store resolves, once
-  // per session, which is the cheaper of the two.
   if (!hasNav) return null;
 
   function isActive(href: string) {
@@ -41,8 +29,11 @@ export function BottomNav() {
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 safe-bottom">
-      <div className="flex items-center justify-around h-16 max-w-lg mx-auto px-2">
+    <nav
+      aria-label="Mobile bottom navigation"
+      className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 safe-bottom"
+    >
+      <div className="flex items-center justify-around h-16 max-w-xl mx-auto px-2">
         {tabs.map((tab) => {
           const active = isActive(tab.href);
           const Icon = tab.icon;
@@ -51,22 +42,21 @@ export function BottomNav() {
             <Link
               key={tab.key}
               href={tab.href}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center justify-center flex-1 h-full min-w-[44px] gap-0.5 transition-colors",
-                { "text-slate-900": active, "text-slate-400": !active }
+                "relative flex flex-col items-center justify-center flex-1 h-full min-w-[44px] gap-0.5 transition-colors focus-ring",
+                active ? "text-red-700" : "text-slate-500 hover:text-slate-900"
               )}
             >
-              <Icon className={cn("h-5 w-5", { "stroke-[2.5px]": active })} />
+              {active && (
+                <div className="absolute top-0 w-10 h-0.5 bg-red-700 rounded-full" aria-hidden="true" />
+              )}
+              <Icon className={cn("h-5 w-5", active && "stroke-[2.25px]")} aria-hidden="true" />
               <span
-                className={cn("text-[10px] font-medium truncate max-w-[64px]", {
-                  "font-semibold": active,
-                })}
+                className={cn("text-[11px] truncate max-w-[72px]", active ? "font-bold" : "font-medium")}
               >
                 {tab.label}
               </span>
-              {active && (
-                <div className="absolute top-0 w-8 h-0.5 bg-slate-900 rounded-full" />
-              )}
             </Link>
           );
         })}

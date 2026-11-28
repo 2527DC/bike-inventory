@@ -4,13 +4,14 @@ import { useState, useEffect, use } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Phone, CheckCircle2, Calendar, MapPin, Trash2, ShieldCheck, AlertTriangle, Info, Lock, Undo2, QrCode } from "lucide-react";
+import { Phone, CheckCircle2, Calendar, MapPin, Trash2, ShieldCheck, AlertTriangle, Info, Lock, Undo2, QrCode } from "lucide-react";
 import { getStatusColor, getStatusLabel } from "@/lib/status-colors";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { usePermissions } from "@/lib/use-permissions";
 import { useWarehouses } from "@/hooks/use-sites";
 import { apiTry } from "@/lib/api-client";
@@ -513,155 +514,448 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
   const linesWithoutBin = shipment.lineItems.filter((li) => !li.isDelivered && !binForLine(li.id)).length;
 
   return (
-    <div className="pb-4">
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/inbound" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back"><ArrowLeft className="h-5 w-5 text-slate-600" /></Link>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-bold text-slate-900 tabular-nums truncate">{shipment.shipmentNo}</h1>
-          <p className="text-xs text-slate-500 tabular-nums truncate">Bill: {shipment.billNo}</p>
-        </div>
-        <Badge className={`text-xs shrink-0 ${statusBadge.colorClass}`}>{statusBadge.label}</Badge>
-      </div>
+    <div className="space-y-4 pb-8">
+      <WorkbenchHeader
+        eyebrow={`Inbound · ${shipment.brand.name}`}
+        title={<span className="font-mono tabular-nums">{shipment.shipmentNo}</span>}
+        backHref="/inbound"
+        backLabel="Back to inwards"
+        badge={<Badge className={`text-xs shrink-0 ${statusBadge.colorClass}`}>{statusBadge.label}</Badge>}
+        subtitle={
+          <span className="tabular-nums">
+            Vendor Bill: <span className="font-mono font-medium text-slate-700">{shipment.billNo}</span>
+          </span>
+        }
+      />
 
       {/* Action Error */}
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700">
-          {actionError}
-          <button onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError("")} className="underline font-semibold shrink-0 cursor-pointer">
+            dismiss
+          </button>
         </div>
       )}
 
-      {/* Summary */}
-      <Card className="mb-3">
-        <CardContent className="p-3 space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-slate-500">Bill Date</span>
-            <span className="text-sm font-semibold text-slate-900 tabular-nums">{formatDate(shipment.billDate)}</span>
+      {/* Stitch Quick Overview Strip (S031_W_Inbound) */}
+      <div className="rounded-lg border border-slate-200 bg-white p-3.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Bill Date</p>
+          <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">{formatDate(shipment.billDate)}</p>
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Expected Delivery</p>
+          <p className="text-sm font-bold text-amber-700 inline-flex items-center gap-1 tabular-nums mt-0.5">
+            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+            {formatDate(shipment.expectedDeliveryDate)}
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Received Status</p>
+          <p className={`text-sm font-bold tabular-nums mt-0.5 ${shipment.deliveredAt ? "text-green-700" : "text-slate-700"}`}>
+            {shipment.deliveredAt ? formatDate(shipment.deliveredAt) : "Pending intake"}
+          </p>
+        </div>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Line Items</p>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <p className="text-sm font-bold text-slate-900 tabular-nums">
+              {deliveredCount}/{shipment.totalItems} received
+            </p>
+            {needsBinCount > 0 && (
+              <Badge variant="warning" className="text-[10px] tabular-nums">
+                {needsBinCount} no bin
+              </Badge>
+            )}
           </div>
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-slate-500">Expected Delivery</span>
-            <span className="text-sm font-semibold text-amber-600 flex items-center gap-1 tabular-nums">
-              <Calendar className="h-3 w-3" /> {formatDate(shipment.expectedDeliveryDate)}
-            </span>
+        </div>
+        {isAdmin && (
+          <div className="col-span-2 sm:col-span-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Bill Total</p>
+            <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">{formatINR(shipment.totalAmount)}</p>
           </div>
-          {shipment.deliveredAt && (
-            <div className="flex justify-between items-center">
-              <span className="text-xs text-slate-500">Delivered</span>
-              <span className="text-sm font-semibold text-green-600 tabular-nums">{formatDateTime(shipment.deliveredAt)}</span>
-            </div>
-          )}
-          {isAdmin && (
-            <div className="flex justify-between items-center">
-              <span className="text-xs text-slate-500">Total</span>
-              <span className="text-sm font-semibold text-slate-900 tabular-nums">{formatINR(shipment.totalAmount)}</span>
-            </div>
-          )}
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-slate-500">Items</span>
-            <span className="text-sm font-semibold text-slate-700 tabular-nums">{deliveredCount}/{shipment.totalItems} delivered</span>
-          </div>
-          {/* Only an OLD line can be here — received while the bin switch was off. Nothing on
-              this screen places it any more (plan 2109, R34); the R37 check finds them. */}
-          {needsBinCount > 0 && (
-            <div className="flex justify-between items-center">
-              <span className="text-xs text-slate-500">Received with no bin</span>
-              <Badge variant="warning" className="text-xs">{needsBinCount} item{needsBinCount > 1 ? "s" : ""}</Badge>
-            </div>
-          )}
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-slate-500">Created by</span>
-            <span className="text-xs text-slate-700 tabular-nums">{shipment.createdBy.name} on {formatDateTime(shipment.createdAt)}</span>
-          </div>
-          {shipment.approvedBy && (
-            <div className="flex justify-between items-center">
-              <span className="text-xs text-slate-500">Approved by</span>
-              <span className="text-xs text-green-700 font-medium tabular-nums">{shipment.approvedBy.name} on {formatDateTime(shipment.approvedAt)}</span>
-            </div>
-          )}
-          {/* Delivered and putaway are moments the row already carries (`deliveredAt`,
-              `putawayAt` — plan 0909-stock-screens-size-category-and-sidebar, Part F). A
-              name with no time answered "who" and threw "when" away. */}
-          {shipment.deliveredBy && (
-            <div className="flex justify-between items-center">
-              <span className="text-xs text-slate-500">Delivered by</span>
-              <span className="text-xs text-slate-700 tabular-nums">
-                {shipment.deliveredBy.name}{shipment.deliveredAt ? ` on ${formatDateTime(shipment.deliveredAt)}` : ""}
-              </span>
-            </div>
-          )}
-          {shipment.putawayBy && (
-            <div className="flex justify-between items-center">
-              <span className="text-xs text-slate-500">Putaway by</span>
-              <span className="text-xs text-slate-700 tabular-nums">
-                {shipment.putawayBy.name}{shipment.putawayAt ? ` on ${formatDateTime(shipment.putawayAt)}` : ""}
-              </span>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        )}
+      </div>
 
-      {/* ── Returned for correction (R25, Q17) ──────────────────────────────────────────
-          The note is the point. Before this, a shipment nobody approved just sat there and
-          the person who raised it had no way of learning that anything was wrong with it. */}
-      {isReturned && (
-        <div className="mb-3 rounded-xl border border-orange-200 bg-orange-50 p-3">
-          <div className="flex items-start gap-2">
-            <Undo2 className="h-4 w-4 text-orange-600 shrink-0 mt-0.5" />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-orange-900">Sent back for correction</p>
-              <p className="text-xs text-orange-800 mt-0.5 whitespace-pre-wrap">
-                {shipment.rejectionNote || "No reason was given."}
-              </p>
-              {canDeliver && (
-                <Button
-                  onClick={handleResubmit}
-                  disabled={approveLoading}
-                  className="mt-2 w-full min-h-[44px] bg-orange-600 hover:bg-orange-700"
-                >
-                  {approveLoading ? "Working..." : "Fixed — resubmit for approval"}
-                </Button>
+      {/* 2-Column Stitch Workbench Split: Left (Line Items & Putaway) + Right (Approval & Governance) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* LEFT COLUMN (8 cols) */}
+        <div className="lg:col-span-8 space-y-3.5 min-w-0">
+          {/* Returned for correction (R25, Q17) */}
+          {isReturned && (
+            <div className="rounded-lg border border-orange-300 border-l-4 border-l-orange-600 bg-orange-50/70 p-3.5">
+              <div className="flex items-start gap-2.5">
+                <Undo2 className="h-4 w-4 text-orange-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-orange-950">Sent back for correction</p>
+                  <p className="text-xs text-orange-900 mt-0.5 whitespace-pre-wrap">
+                    {shipment.rejectionNote || "No reason was given."}
+                  </p>
+                  {canDeliver && (
+                    <Button
+                      type="button"
+                      onClick={() => void handleResubmit()}
+                      disabled={approveLoading}
+                      className="mt-2.5 w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white"
+                    >
+                      {approveLoading ? "Working…" : "Fixed — resubmit for approval"}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* "Apply to all unmatched lines" (plan 2109, R1) */}
+          {canDeliver && isApproved && (shipment.status === "IN_TRANSIT" || shipment.status === "PARTIALLY_DELIVERED") && bins.length > 0 && (
+            <div className="bg-white border border-slate-200 border-l-4 border-l-blue-600 rounded-lg p-3.5">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <p className="text-xs font-bold text-slate-900">Apply bin to all unmatched lines</p>
+                {linesWithoutBin > 0 && (
+                  <Badge variant="warning" className="text-[10px] tabular-nums">
+                    {linesWithoutBin} unmatched
+                  </Badge>
+                )}
+              </div>
+              <label htmlFor="bulk-unmatched-bin" className="sr-only">
+                Bin for all unmatched lines
+              </label>
+              <select
+                id="bulk-unmatched-bin"
+                aria-label="Bin for all unmatched lines"
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  const binId = e.target.value;
+                  const undelivered = shipment.lineItems.filter((li) => !li.isDelivered);
+                  const unmatched = undelivered.filter((li) => !isRuleLocked(li.id));
+                  const newSelections = { ...binSelections };
+                  for (const li of unmatched) {
+                    newSelections[li.id] = binId;
+                  }
+                  setBinSelections(newSelections);
+                  setBulkMessage(`Applied to ${unmatched.length} · ${undelivered.length - unmatched.length} kept by rule`);
+                  log.debug("bulk bin applied", {
+                    shipmentId: id,
+                    binId,
+                    applied: unmatched.length,
+                    keptByRule: undelivered.length - unmatched.length,
+                  });
+                  e.target.value = "";
+                }}
+                className="w-full min-h-[44px] text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-800 focus-ring"
+              >
+                <option value="">Select a bin for every unmatched line…</option>
+                {bins.map((b) => (
+                  <option key={b.id} value={b.id}>{b.code} — {b.name}{b.location ? ` (${b.location})` : ""}</option>
+                ))}
+              </select>
+              {bulkMessage && <p className="text-xs font-medium text-blue-700 mt-1.5 tabular-nums">{bulkMessage}</p>}
+              {linesWithoutBin > 0 && (
+                <p className="text-xs font-medium text-amber-800 mt-1.5 tabular-nums">
+                  Choose a bin for {linesWithoutBin} line{linesWithoutBin > 1 ? "s" : ""} before receiving.
+                </p>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          )}
 
-      {/* Approval Gate */}
-      {!isApproved && !isReturned && shipment.status !== "DELIVERED" && (
-        <div className="mb-3">
-          {canApprove ? (
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => { setShowReject(true); setRejectNote(""); }}
-                disabled={approveLoading}
-                className="flex-1 min-h-[48px] rounded-lg font-medium text-red-600 border-red-200 hover:bg-red-50" size="lg">
-                <Undo2 className="h-4 w-4 mr-2" /> Reject
-              </Button>
-              <Button onClick={handleApprove} disabled={approveLoading}
-                className="flex-1 min-h-[48px] rounded-lg font-medium bg-indigo-600 hover:bg-indigo-700" size="lg">
-                <ShieldCheck className="h-4 w-4 mr-2" /> {approveLoading ? "Approving..." : "Approve Inward"}
-              </Button>
+          {/* Line Items */}
+          <section aria-labelledby="inbound-line-items-heading" className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 id="inbound-line-items-heading" className="text-sm font-bold text-slate-900">
+                Line Items
+              </h2>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {shipment.lineItems.length} line{shipment.lineItems.length === 1 ? "" : "s"}
+              </span>
             </div>
-          ) : (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
-              <ShieldCheck className="h-5 w-5 text-amber-500 mx-auto mb-1" />
-              <p className="text-xs font-medium text-amber-800">Awaiting Approval</p>
-              <p className="text-xs text-amber-600 mt-0.5">Anyone whose role can approve inbound must sign this off before delivery</p>
+            <div className="space-y-2.5">
+              {shipment.lineItems.map((li) => {
+                const lineAccent = li.isDelivered
+                  ? "border-l-green-600 bg-green-50/20"
+                  : binForLine(li.id)
+                  ? "border-l-blue-600 bg-white"
+                  : "border-l-amber-500 bg-white";
+                return (
+                  <Card key={li.id} className={`rounded-lg border-slate-200 border-l-4 shadow-none ${lineAccent}`}>
+                    <CardContent className="p-3.5">
+                      <div className="flex items-start justify-between mb-1">
+                        <div className="flex-1 min-w-0 mr-2">
+                          <p className="text-sm sm:text-base font-semibold text-slate-900">{li.productName}</p>
+                          {li.product && (
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              <span className="font-mono text-slate-600">{li.product.sku}</span> · {li.product.name}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                            {li.product?.brand?.name && (
+                              <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                {li.product.brand.name}
+                              </span>
+                            )}
+                            {li.product?.category?.name && (
+                              <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                {li.product.category.name}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {li.isDelivered && <CheckCircle2 className="h-4 w-4 text-green-600" aria-hidden="true" />}
+                          {li.isDelivered && !li.binId && <Badge variant="warning" className="text-[11px] px-1.5">No Bin</Badge>}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-500">
+                        <span className="text-sm font-bold text-slate-900 tabular-nums">Qty: {li.quantity}</span>
+                        {isAdmin && <span className="tabular-nums">Rate: {formatINR(li.rate)}</span>}
+                        {isAdmin && <span className="font-semibold text-slate-800 tabular-nums">{formatINR(li.amount)}</span>}
+                      </div>
+
+                      {/* Current bin assignment */}
+                      {li.bin && (
+                        <div className="inline-flex items-center gap-1.5 mt-2 rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+                          <MapPin className="h-3 w-3" aria-hidden="true" />
+                          <span>{li.bin.code}</span>
+                          <span className="font-sans font-normal text-slate-300">— {li.bin.name}</span>
+                        </div>
+                      )}
+
+                      {/* Bin selection & Receive actions */}
+                      {canDeliver && isApproved && (shipment.status === "IN_TRANSIT" || shipment.status === "PARTIALLY_DELIVERED") && !li.isDelivered && (
+                        <div>
+                          {isRuleLocked(li.id) ? (
+                            <div className="mt-2.5 flex items-center gap-2 min-h-[44px] rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-xs text-green-800">
+                              <Lock className="h-3.5 w-3.5 text-green-700 shrink-0" aria-hidden="true" />
+                              <span className="flex-1 min-w-0 truncate">
+                                <strong className="font-mono">{putawayItems[li.id].suggestedBin?.code}</strong> — {putawayItems[li.id].suggestedBin?.name}
+                              </span>
+                              <Badge variant="success" className="text-[11px] shrink-0">
+                                Rule: {putawayItems[li.id].matchedRule?.label || "Home bin"}
+                              </Badge>
+                            </div>
+                          ) : (
+                            <>
+                              {putawayItems[li.id]?.suggestedBin ? (
+                                <div className="flex items-center gap-1.5 mt-2.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                                  <Info className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                                  <span>No home bin rule matched — pre-filled with the product&apos;s current bin, {putawayItems[li.id].suggestedBin?.code}. Change it if needed.</span>
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-1.5 mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-200 text-xs text-amber-800">
+                                  <Info className="h-3.5 w-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                                  <span>No home bin rule matched — choose a bin</span>
+                                </div>
+                              )}
+                              {renderBinSelectors(li)}
+                            </>
+                          )}
+                          <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setGuidedLineId(li.id)}
+                              disabled={itemLoading === li.id}
+                              className="w-full min-h-[44px] rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 transition-colors disabled:opacity-50 cursor-pointer focus-ring"
+                            >
+                              {binForLine(li.id)
+                                ? `Guided receive ×${li.quantity} → ${bins.find((b) => b.id === binForLine(li.id))?.code ?? putawayItems[li.id]?.suggestedBin?.code ?? "Bin"}`
+                                : `Choose bin & receive ×${li.quantity}`}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleMarkItemDelivered(li)}
+                              disabled={itemLoading === li.id || !binForLine(li.id)}
+                              className="w-full min-h-[44px] rounded-lg bg-white text-slate-900 text-xs font-semibold border border-slate-300 hover:bg-slate-50 disabled:opacity-50 cursor-pointer focus-ring"
+                            >
+                              {itemLoading === li.id
+                                ? "Receiving…"
+                                : binForLine(li.id)
+                                  ? `Quick receive ×${li.quantity}`
+                                  : "Choose a bin first"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {li.isDelivered && (
+                        <div className="mt-2.5 w-full min-h-[40px] flex items-center justify-center rounded-lg bg-green-50 text-green-800 text-xs font-semibold border border-green-200 tabular-nums">
+                          Received ×{li.deliveredQty ?? li.quantity} ✓
+                        </div>
+                      )}
+
+                      {/* Report Issue button */}
+                      {canDeliver && shipment.status !== "DELIVERED" && (
+                        <button
+                          type="button"
+                          onClick={() => { setIssueModal({ lineItem: li }); setIssueQty(1); }}
+                          className="mt-2 min-h-[36px] inline-flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 font-semibold cursor-pointer"
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                          Report Issue
+                        </button>
+                      )}
+
+                      {/* Pre-booked customer */}
+                      {li.preBookedCustomerName && (
+                        <div className="mt-2 bg-purple-50 border border-purple-200/80 rounded-lg p-2.5 flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs text-purple-900 font-semibold">Pre-booked: {li.preBookedCustomerName}</p>
+                            {li.preBookedInvoiceNo && <p className="text-xs text-purple-700 font-mono">Invoice: {li.preBookedInvoiceNo}</p>}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {li.whatsAppSent && <span className="text-[11px] text-green-700 font-semibold">Sent</span>}
+                            {li.preBookedCustomerPhone && (
+                              <button
+                                type="button"
+                                aria-label={`WhatsApp ${li.preBookedCustomerName}`}
+                                onClick={() => void handleWhatsApp(li)}
+                                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-green-100 hover:bg-green-200 cursor-pointer"
+                              >
+                                <Phone className="h-4 w-4 text-green-700" aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
+          </section>
+        </div>
+
+        {/* RIGHT COLUMN (4 cols): Approval Workflow, Unit Labels, Sign-Off Actors & Guardrails */}
+        <div className="lg:col-span-4 space-y-3.5">
+          {/* Approval Gate */}
+          {!isApproved && !isReturned && shipment.status !== "DELIVERED" && (
+            <Card className="rounded-lg border-slate-200 shadow-none bg-white">
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                    <h2 className="text-sm font-bold text-slate-900">Awaiting Approval</h2>
+                  </div>
+                  <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" aria-hidden="true" />
+                </div>
+                <p className="text-xs text-slate-600">
+                  Anyone whose role can approve inbound must sign this off before physical putaway.
+                </p>
+                {canApprove && (
+                  <div className="flex flex-col gap-2 pt-1">
+                    <Button
+                      type="button"
+                      onClick={() => void handleApprove()}
+                      disabled={approveLoading}
+                      className="w-full min-h-[48px] rounded-lg font-semibold bg-slate-900 hover:bg-slate-800 text-white"
+                    >
+                      <ShieldCheck className="h-4 w-4 mr-2" aria-hidden="true" />
+                      {approveLoading ? "Approving…" : "Approve Inward"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => { setShowReject(true); setRejectNote(""); }}
+                      disabled={approveLoading}
+                      className="w-full min-h-[44px] rounded-lg font-semibold text-red-600 border-red-200 hover:bg-red-50"
+                    >
+                      <Undo2 className="h-4 w-4 mr-2" aria-hidden="true" />
+                      Send Back / Reject
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Print unit labels for completed shipment */}
+          {shipment.status === "DELIVERED" && (
+            <Link
+              href={`/units/labels?inboundShipmentId=${shipment.id}`}
+              className="flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-slate-900 hover:bg-slate-800 text-white p-3.5 min-h-[48px] transition-colors focus-ring"
+            >
+              <span className="text-xs font-semibold">Print unit labels for this shipment</span>
+              <QrCode className="h-4 w-4 text-slate-300 shrink-0" aria-hidden="true" />
+            </Link>
+          )}
+
+          {/* Governance Sign-off Actors Card */}
+          <Card className="rounded-lg border-slate-200 shadow-none bg-white">
+            <CardContent className="p-4 space-y-3">
+              <h2 className="text-xs font-bold uppercase tracking-[0.04em] text-slate-500">
+                Governance &amp; Sign-Off Trail
+              </h2>
+              <div className="space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2 rounded-lg bg-slate-50 p-2.5">
+                  <span className="text-slate-500 font-medium">Created by</span>
+                  <div className="text-right tabular-nums">
+                    <p className="font-semibold text-slate-900">{shipment.createdBy.name}</p>
+                    <p className="text-[11px] text-slate-500">{formatDateTime(shipment.createdAt)}</p>
+                  </div>
+                </div>
+                <div className="flex items-start justify-between gap-2 rounded-lg bg-slate-50 p-2.5">
+                  <span className="text-slate-500 font-medium">Approved by</span>
+                  {shipment.approvedBy ? (
+                    <div className="text-right tabular-nums">
+                      <p className="font-semibold text-green-700">{shipment.approvedBy.name}</p>
+                      <p className="text-[11px] text-slate-500">{formatDateTime(shipment.approvedAt)}</p>
+                    </div>
+                  ) : (
+                    <span className="text-amber-700 font-semibold">Pending</span>
+                  )}
+                </div>
+                <div className="flex items-start justify-between gap-2 rounded-lg bg-slate-50 p-2.5">
+                  <span className="text-slate-500 font-medium">Received by</span>
+                  {shipment.deliveredBy ? (
+                    <div className="text-right tabular-nums">
+                      <p className="font-semibold text-slate-900">{shipment.deliveredBy.name}</p>
+                      {shipment.deliveredAt && <p className="text-[11px] text-slate-500">{formatDateTime(shipment.deliveredAt)}</p>}
+                    </div>
+                  ) : (
+                    <span className="text-slate-400">—</span>
+                  )}
+                </div>
+                {shipment.putawayBy && (
+                  <div className="flex items-start justify-between gap-2 rounded-lg bg-slate-50 p-2.5">
+                    <span className="text-slate-500 font-medium">Putaway by</span>
+                    <div className="text-right tabular-nums">
+                      <p className="font-semibold text-slate-900">{shipment.putawayBy.name}</p>
+                      {shipment.putawayAt && <p className="text-[11px] text-slate-500">{formatDateTime(shipment.putawayAt)}</p>}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {shipment.notes && (
+                <p className="border-t border-slate-100 pt-2.5 text-xs text-slate-600 whitespace-pre-wrap">
+                  <strong className="font-semibold text-slate-800">Notes:</strong> {shipment.notes}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Delete — admin only */}
+          {isAdmin && (
+            <Card className="rounded-lg border-slate-200 shadow-none bg-white">
+              <CardContent className="p-4 space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <Trash2 className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  <h2 className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600">Danger Zone</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  disabled={actionLoading}
+                  className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-lg text-red-600 text-xs font-semibold border border-red-200 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {deliveredCount > 0 ? "Delete & Reverse Stock" : "Delete Shipment"}
+                </button>
+              </CardContent>
+            </Card>
           )}
         </div>
-      )}
-
-      {/* The labels are pasted on the physical items, so they are printed from the shipment
-          that brought them in (R46). The sheet itself is Part H's `/units/labels`. */}
-      {shipment.status === "DELIVERED" && (
-        <Link
-          href={`/units/labels?inboundShipmentId=${shipment.id}`}
-          className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 focus-ring"
-        >
-          <span className="text-xs font-medium text-slate-700">Print unit labels for this shipment</span>
-          <QrCode className="h-4 w-4 text-slate-400 shrink-0" />
-        </Link>
-      )}
+      </div>
 
       {/* Reject always takes a note — "sent back" with no reason is what this replaced. */}
       {showReject && (
@@ -696,21 +990,6 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      {/* The "Receive into" warehouse picker (bins dormant) is GONE — plan
-          2109-inbound-bins-navigation-fixes, Q27: bin tracking is always on, and the chosen
-          bin decides the warehouse on the server. */}
-
-      {/* Mark All Delivered / Partial / Undo are GONE (R3, D6).
-          They wrote a shipment STATUS directly through api/inbound/[id]/status without
-          touching a single line item, so a shipment could read DELIVERED while every line
-          was still unreceived and no stock had moved. Receiving is per line now, and the
-          shipment finishes itself when the last outstanding line is received — the state is
-          derived from the lines rather than asserted over them. */}
-
-      {/* The after-delivery "N items need bin assignment / Save Bin Assignment" panel is GONE
-          (plan 2109-inbound-bins-navigation-fixes, R34): a bin is required on every line before
-          it is received, so no line reaches DELIVERED without one. */}
-
       {/* Success message after delivery */}
       <ActionConfirmation
         open={!!successMsg}
@@ -725,213 +1004,6 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
         ]}
         details="All items received and stock updated"
       />
-
-      {/* "Apply to all unmatched lines" (plan 2109-inbound-bins-navigation-fixes, R1). It was
-          "Apply same bin to all items" and overwrote every undelivered line, rule-matched ones
-          included, so the rule's bin was lost. It now fills only lines no home-bin rule
-          matched; a rule-matched line is locked (R34) and is reported as kept. */}
-      {canDeliver && isApproved && (shipment.status === "IN_TRANSIT" || shipment.status === "PARTIALLY_DELIVERED") && bins.length > 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-3">
-          <p className="text-xs font-medium text-blue-800 mb-1.5">Apply to all unmatched lines</p>
-          <select
-            aria-label="Bin for all unmatched lines"
-            onChange={(e) => {
-              if (!e.target.value) return;
-              const binId = e.target.value;
-              const undelivered = shipment.lineItems.filter((li) => !li.isDelivered);
-              const unmatched = undelivered.filter((li) => !isRuleLocked(li.id));
-              const newSelections = { ...binSelections };
-              for (const li of unmatched) {
-                newSelections[li.id] = binId;
-              }
-              setBinSelections(newSelections);
-              setBulkMessage(`Applied to ${unmatched.length} · ${undelivered.length - unmatched.length} kept by rule`);
-              log.debug("bulk bin applied", {
-                shipmentId: id,
-                binId,
-                applied: unmatched.length,
-                keptByRule: undelivered.length - unmatched.length,
-              });
-              e.target.value = "";
-            }}
-            className="w-full min-h-[44px] text-xs border border-blue-200 rounded-lg px-2 py-1.5 bg-white text-slate-700"
-          >
-            <option value="">Select a bin for every unmatched line...</option>
-            {bins.map((b) => (
-              <option key={b.id} value={b.id}>{b.code} — {b.name}{b.location ? ` (${b.location})` : ""}</option>
-            ))}
-          </select>
-          {bulkMessage && <p className="text-xs text-blue-700 mt-1.5 tabular-nums">{bulkMessage}</p>}
-          {linesWithoutBin > 0 && (
-            <p className="text-xs text-amber-700 mt-1.5 tabular-nums">
-              Choose a bin for {linesWithoutBin} line{linesWithoutBin > 1 ? "s" : ""}
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* Line Items */}
-      <p className="text-sm font-semibold text-slate-700 mb-2">Line Items</p>
-      <div className="space-y-2 mb-4">
-        {shipment.lineItems.map((li) => (
-          <Card key={li.id} className={li.isDelivered ? "border-green-200 bg-green-50/30" : ""}>
-            <CardContent className="p-3">
-              <div className="flex items-start justify-between mb-1">
-                <div className="flex-1 min-w-0 mr-2">
-                  <p className="text-base font-medium text-slate-900">{li.productName}</p>
-                  {li.product && <p className="text-xs text-slate-500">{li.product.sku} | {li.product.name}</p>}
-                  <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                    {li.product?.brand?.name && (
-                      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                        Brand: {li.product.brand.name}
-                      </span>
-                    )}
-                    {li.product?.category?.name && (
-                      <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
-                        Category: {li.product.category.name}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {li.isDelivered && <CheckCircle2 className="h-4 w-4 text-green-500" />}
-                  {li.isDelivered && !li.binId && <Badge variant="warning" className="text-[11px] px-1.5">No Bin</Badge>}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 mt-1 text-xs text-slate-500">
-                <span className="text-base font-bold text-slate-800 tabular-nums">Qty: {li.quantity}</span>
-                {isAdmin && <span className="tabular-nums">Rate: {formatINR(li.rate)}</span>}
-                {isAdmin && <span className="font-medium text-slate-700 tabular-nums">{formatINR(li.amount)}</span>}
-              </div>
-
-              {/* Current bin assignment */}
-              {li.bin && (
-                <div className="flex items-center gap-1.5 mt-1.5 text-xs text-indigo-600">
-                  <MapPin className="h-3 w-3" /> {li.bin.code} — {li.bin.name} ({li.bin.location})
-                </div>
-              )}
-
-              {/* The bin, before receiving (plan 2109-inbound-bins-navigation-fixes, R1 + R34).
-                  A line a home-bin rule matched shows the rule's bin LOCKED — no select, and the
-                  bulk action skips it; the server refuses any other bin with a 409. Every other
-                  line gets a required select. Bin tracking is always on (Q27), so the "dormant"
-                  Receive button, its confirmation and the warehouse picker are gone. */}
-              {canDeliver && isApproved && (shipment.status === "IN_TRANSIT" || shipment.status === "PARTIALLY_DELIVERED") && !li.isDelivered && (
-                <div>
-                  {isRuleLocked(li.id) ? (
-                    <div className="mt-2 flex items-center gap-2 min-h-[44px] rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-800">
-                      <Lock className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden />
-                      <span className="flex-1 min-w-0 truncate">
-                        <strong>{putawayItems[li.id].suggestedBin?.code}</strong> — {putawayItems[li.id].suggestedBin?.name}
-                      </span>
-                      <Badge variant="success" className="text-[11px] shrink-0">
-                        Rule: {putawayItems[li.id].matchedRule?.label || "Home bin"}
-                      </Badge>
-                    </div>
-                  ) : (
-                    <>
-                      {putawayItems[li.id]?.suggestedBin ? (
-                        <div className="flex items-center gap-1.5 mt-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600">
-                          <Info className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <span>No home bin rule matched — pre-filled with the product&apos;s current bin, {putawayItems[li.id].suggestedBin?.code}. Change it if needed.</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1.5 mt-2 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-500">
-                          <Info className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                          <span>No home bin rule matched — choose a bin</span>
-                        </div>
-                      )}
-                      {renderBinSelectors(li)}
-                    </>
-                  )}
-                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setGuidedLineId(li.id)}
-                      disabled={itemLoading === li.id}
-                      className="w-full min-h-[44px] rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 transition-colors disabled:opacity-50 cursor-pointer"
-                    >
-                      {binForLine(li.id)
-                        ? `Guided receive ×${li.quantity} → ${bins.find((b) => b.id === binForLine(li.id))?.code ?? putawayItems[li.id]?.suggestedBin?.code ?? "Bin"}`
-                        : `Choose bin & receive ×${li.quantity}`}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleMarkItemDelivered(li)}
-                      disabled={itemLoading === li.id || !binForLine(li.id)}
-                      className="w-full min-h-[44px] rounded-lg bg-green-50 text-green-700 text-xs font-semibold border border-green-200 hover:bg-green-100 disabled:opacity-50 cursor-pointer"
-                    >
-                      {itemLoading === li.id
-                        ? "Receiving…"
-                        : binForLine(li.id)
-                          ? `Quick receive ×${li.quantity}`
-                          : "Choose a bin first"}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {li.isDelivered && (
-                <div className="mt-2 w-full min-h-[44px] flex items-center justify-center rounded-lg bg-green-50 text-green-700 text-sm font-semibold border border-green-200">
-                  Received ×{li.deliveredQty ?? li.quantity} ✓
-                </div>
-              )}
-
-              {/* The post-delivery bin picker for a received line with no bin is GONE (plan 2109,
-                  R34): no line can be received without a bin any more. An old line received while
-                  the switch was off still shows its "No Bin" badge above; R37 checks for them. */}
-
-              {/* Report Issue button */}
-              {canDeliver && shipment.status !== "DELIVERED" && (
-                <button
-                  onClick={() => { setIssueModal({ lineItem: li }); setIssueQty(1); }}
-                  className="mt-2 flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 font-medium"
-                >
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  Report Issue
-                </button>
-              )}
-
-              {/* Pre-booked customer */}
-              {li.preBookedCustomerName && (
-                <div className="mt-2 bg-purple-50 rounded-lg p-2 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-purple-700 font-medium">Pre-booked: {li.preBookedCustomerName}</p>
-                    {li.preBookedInvoiceNo && <p className="text-xs text-purple-500">Invoice: {li.preBookedInvoiceNo}</p>}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {li.whatsAppSent && <span className="text-[11px] text-green-600 font-medium">Sent</span>}
-                    {li.preBookedCustomerPhone && (
-                      <button onClick={() => handleWhatsApp(li)}
-                        className="p-2.5 rounded-full hover:bg-green-100">
-                        <Phone className="h-4 w-4 text-green-600" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Notes */}
-      {shipment.notes && (
-        <p className="text-xs text-slate-400 text-center mt-4">Notes: {shipment.notes}</p>
-      )}
-
-      {/* Delete — admin only */}
-      {isAdmin && (
-        <button
-          onClick={() => setShowDeleteConfirm(true)}
-          disabled={actionLoading}
-          className="mt-6 w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-red-600 text-xs font-medium border border-red-200 hover:bg-red-50 disabled:opacity-50"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          {deliveredCount > 0 ? "Delete & Reverse Stock" : "Delete Shipment"}
-        </button>
-      )}
 
       {/* Delete Confirmation */}
       {showDeleteConfirm && (

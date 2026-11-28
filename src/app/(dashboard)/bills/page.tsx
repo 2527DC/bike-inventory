@@ -6,6 +6,7 @@ import { FileText, AlertTriangle, Search, Cloud, Loader2, Download, Clock, Zap }
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { ExportButtons } from "@/components/export-buttons";
 import { DesktopTable } from "@/components/desktop-table";
 import { exportToExcel, exportToPDF, type ExportColumn } from "@/lib/export";
@@ -239,39 +240,49 @@ export default function BillsPage() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-lg font-bold text-slate-900">Vendor Bills</h1>
-        <div className="flex items-center gap-2">
-          {canFetchBills && (
-            <div className="flex items-center gap-1">
-              <input
-                type="text" placeholder="Bill no..." value={billSearch}
-                onChange={(e) => setBillSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleFetchBills()}
-                className="w-20 px-2 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-400"
-              />
-              {billSearch.trim() ? (
-                <button onClick={handleFetchBills} disabled={fetchStep === "fetching" || fetchStep === "importing"}
-                  className="flex items-center gap-1.5 bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-medium disabled:opacity-50">
-                  {fetchStep === "fetching" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
-                  Search
-                </button>
-              ) : (
-                <button onClick={() => setFetchStep("pickDate")} disabled={fetchStep === "fetching" || fetchStep === "importing"}
-                  className="flex items-center gap-1.5 bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-medium disabled:opacity-50">
-                  {fetchStep === "fetching" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
-                  {fetchStep === "fetching" ? "Fetching..." : "Fetch Bills"}
-                </button>
-              )}
-            </div>
-          )}
-          <ExportButtons
-            onExcel={() => exportToExcel(bills as unknown as Record<string, unknown>[], BILL_COLUMNS, "vendor-bills")}
-            onPDF={() => exportToPDF("Vendor Bills", bills as unknown as Record<string, unknown>[], BILL_COLUMNS, "vendor-bills")}
-          />
-        </div>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        eyebrow="Accounts Payable"
+        title="Vendor Bills"
+        subtitle="Monitor supplier invoices, payables aging brackets, and cash discount deadlines."
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            {canFetchBills && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  placeholder="Zoho Bill #..."
+                  aria-label="Search specific Zoho bill number"
+                  value={billSearch}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  onChange={(e) => setBillSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && handleFetchBills()}
+                  className="w-28 sm:w-32 min-h-[40px] px-2.5 text-xs font-mono border border-slate-300 bg-white rounded-lg focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+                />
+                {billSearch.trim() ? (
+                  <button type="button" onClick={handleFetchBills} disabled={fetchStep === "fetching" || fetchStep === "importing"}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 bg-red-700 hover:bg-red-800 text-white px-3.5 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors">
+                    {fetchStep === "fetching" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
+                    Search Zoho
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => setFetchStep("pickDate")} disabled={fetchStep === "fetching" || fetchStep === "importing"}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors">
+                    {fetchStep === "fetching" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
+                    {fetchStep === "fetching" ? "Fetching..." : "Fetch Bills"}
+                  </button>
+                )}
+              </div>
+            )}
+            <ExportButtons
+              onExcel={() => exportToExcel(bills as unknown as Record<string, unknown>[], BILL_COLUMNS, "vendor-bills")}
+              onPDF={() => exportToPDF("Vendor Bills", bills as unknown as Record<string, unknown>[], BILL_COLUMNS, "vendor-bills")}
+            />
+          </div>
+        }
+      />
 
       {/* Date Picker for Fetch */}
       {fetchStep === "pickDate" && (
@@ -396,32 +407,34 @@ export default function BillsPage() {
 
       {/* Aging Bucket Cards */}
       {aging && (
-        <div className="mb-3">
+        <div>
           <div className="flex items-center gap-2 mb-2">
             <Clock className="h-4 w-4 text-slate-500" />
-            <span className="text-xs font-semibold text-slate-700">Payables Aging</span>
-            <span className="text-xs text-slate-400">Total: {formatCurrency(aging.totalOutstanding)}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Payables Aging</span>
+            <span className="text-xs text-slate-500 tabular-nums">Total: {formatCurrency(aging.totalOutstanding)}</span>
             {agingFilter && (
-              <button onClick={() => setAgingFilter(null)} className="ml-auto text-[10px] text-blue-600 underline">Clear</button>
+              <button type="button" onClick={() => setAgingFilter(null)} className="ml-auto text-xs font-semibold text-red-700 underline">Clear filter</button>
             )}
           </div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {[
-              { key: "current", label: "Current", data: aging.buckets.current, color: "text-green-600", bg: "bg-green-50 border-green-200" },
-              { key: "0-30", label: "1-30d", data: aging.buckets.days30, color: "text-yellow-600", bg: "bg-yellow-50 border-yellow-200" },
-              { key: "30-60", label: "31-60d", data: aging.buckets.days60, color: "text-orange-600", bg: "bg-orange-50 border-orange-200" },
-              { key: "60+", label: "60d+", data: aging.buckets.days90plus, color: "text-red-600", bg: "bg-red-50 border-red-200" },
+              { key: "current", label: "Current", data: aging.buckets.current, color: "text-green-700", bg: "bg-green-50/50 border-green-200" },
+              { key: "0-30", label: "1–30 Days", data: aging.buckets.days30, color: "text-amber-800", bg: "bg-amber-50/50 border-amber-200" },
+              { key: "30-60", label: "31–60 Days", data: aging.buckets.days60, color: "text-orange-700", bg: "bg-orange-50/50 border-orange-200" },
+              { key: "60+", label: "60+ Days", data: aging.buckets.days90plus, color: "text-red-700", bg: "bg-red-50/50 border-red-200" },
             ].map((bucket) => (
               <button
                 key={bucket.key}
+                type="button"
+                aria-pressed={agingFilter === bucket.key}
                 onClick={() => setAgingFilter(agingFilter === bucket.key ? null : bucket.key)}
-                className={`p-2 rounded-lg border text-left transition-all min-h-[44px] ${
-                  agingFilter === bucket.key ? `${bucket.bg} ring-2 ring-offset-1 ring-slate-400` : "bg-white border-slate-200 hover:border-slate-300"
+                className={`p-3 rounded-lg border text-left transition-all min-h-[44px] focus-ring ${
+                  agingFilter === bucket.key ? `${bucket.bg} ring-2 ring-slate-900 border-slate-900` : "bg-white border-slate-200 hover:border-slate-300"
                 }`}
               >
-                <p className="text-[11px] font-medium text-slate-600">{bucket.label}</p>
-                <p className={`text-xl font-bold tabular-nums leading-none mt-0.5 ${bucket.color}`}>{bucket.data.count}</p>
-                <p className="text-[10px] text-slate-500 tabular-nums truncate mt-0.5">{formatCurrency(bucket.data.amount)}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">{bucket.label}</p>
+                <p className={`text-xl font-bold tabular-nums leading-none mt-1 ${bucket.color}`}>{bucket.data.count}</p>
+                <p className="text-xs text-slate-500 tabular-nums truncate mt-1">{formatCurrency(bucket.data.amount)}</p>
               </button>
             ))}
           </div>
@@ -430,17 +443,17 @@ export default function BillsPage() {
 
       {/* CD Deadline Warnings */}
       {aging && aging.cdWarnings.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 mb-3">
+        <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-3">
           <div className="flex items-center gap-1.5 mb-1.5">
-            <Zap className="h-3.5 w-3.5 text-amber-600" />
-            <span className="text-xs font-semibold text-amber-800">Cash Discount Deadlines</span>
+            <Zap className="h-3.5 w-3.5 text-amber-700" />
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-900">Cash Discount Deadlines</span>
           </div>
           <div className="space-y-1">
             {aging.cdWarnings.slice(0, 5).map((w) => (
               <Link key={w.billId} href={`/bills/${w.billId}`}
-                className="flex items-center justify-between text-xs hover:bg-amber-100 rounded px-1 py-0.5 transition-colors">
-                <span className="text-slate-700 truncate">{w.vendorName}</span>
-                <span className={`shrink-0 font-medium tabular-nums ${w.daysLeft <= 0 ? "text-red-600" : w.daysLeft <= 3 ? "text-orange-600" : "text-amber-600"}`}>
+                className="flex items-center justify-between text-xs hover:bg-amber-100/80 rounded px-1.5 py-1 transition-colors">
+                <span className="font-medium text-slate-800 truncate">{w.vendorName}</span>
+                <span className={`shrink-0 font-semibold tabular-nums ${w.daysLeft <= 0 ? "text-red-700" : w.daysLeft <= 3 ? "text-orange-700" : "text-amber-800"}`}>
                   {w.daysLeft <= 0 ? `Expired ${Math.abs(w.daysLeft)}d ago` : `${w.daysLeft}d left`} · {w.cdPercentage}% · {formatCurrency(w.balance)}
                 </span>
               </Link>
@@ -449,41 +462,45 @@ export default function BillsPage() {
         </div>
       )}
 
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <Input
-          placeholder="Search bill no or vendor..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
-      </div>
+      <search aria-label="Search and filter vendor bills" className="space-y-2.5">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder="Search bill number or vendor..."
+            value={search}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 min-h-[44px]"
+          />
+        </div>
 
-      <FilterSheet
-        className="mb-3"
-        dateValue={dateFilter}
-        onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
-        groups={[
-          {
-            label: "Status",
-            value: filter,
-            defaultValue: "ALL",
-            options: STATUS_FILTERS.map((s) => ({ key: s, label: s === "ALL" ? "All" : s.replace(/_/g, " ") })),
-            onChange: (key) => setFilter(key),
-          },
-          {
-            label: "Location",
-            value: billedToFilter,
-            defaultValue: "ALL",
-            options: [
-              { key: "ALL", label: "All Locations" },
-              { key: "HUB", label: "Hub" },
-              { key: "CENTRE", label: "Centre" },
-            ],
-            onChange: (key) => setBilledToFilter(key as "ALL" | "HUB" | "CENTRE"),
-          },
-        ]}
-      />
+        <FilterSheet
+          dateValue={dateFilter}
+          onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
+          groups={[
+            {
+              label: "Status",
+              value: filter,
+              defaultValue: "ALL",
+              options: STATUS_FILTERS.map((s) => ({ key: s, label: s === "ALL" ? "All" : s.replace(/_/g, " ") })),
+              onChange: (key) => setFilter(key),
+            },
+            {
+              label: "Location",
+              value: billedToFilter,
+              defaultValue: "ALL",
+              options: [
+                { key: "ALL", label: "All Locations" },
+                { key: "HUB", label: "Hub" },
+                { key: "CENTRE", label: "Centre" },
+              ],
+              onChange: (key) => setBilledToFilter(key as "ALL" | "HUB" | "CENTRE"),
+            },
+          ]}
+        />
+      </search>
 
       {loading ? (
         <SkeletonList count={6} type="card" />

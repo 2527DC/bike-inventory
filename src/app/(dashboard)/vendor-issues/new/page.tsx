@@ -2,9 +2,10 @@
 
 import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Camera, X, Image as ImageIcon, Search, Loader2 } from "lucide-react";
-import Link from "next/link";
+import { Camera, X, Image as ImageIcon, Search, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { apiTry } from "@/lib/api-client";
 import { usePermissions } from "@/lib/use-permissions";
@@ -323,39 +324,42 @@ function NewVendorIssueForm() {
   }
 
   return (
-    <div>
-      <div className="flex items-center gap-3 mb-4">
-        <Link href="/vendor-issues" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <h1 className="text-lg font-bold text-slate-900 truncate">New Ops Issue</h1>
-      </div>
+    <div className="space-y-4 max-w-2xl">
+      <WorkbenchHeader
+        backHref="/vendor-issues"
+        backLabel="Ops Issues"
+        eyebrow="Supplier & Client Desk"
+        title="New Ops Issue"
+        subtitle="Log a brand warranty/shortage issue or client service escalation with photos and E-Way bill tracking."
+      />
 
       {error && (
-        <div className="bg-red-50 text-red-700 text-sm p-3 rounded-lg mb-4">
+        <div className="bg-red-50 border border-red-200 text-red-700 text-sm p-3 rounded-lg">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Issue Source Toggle */}
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Issue Type</label>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => { setIssueSource("VENDOR"); setClientName(""); setClientPhone(""); }}
-              className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
-                issueSource === "VENDOR" ? "bg-orange-600 text-white" : "bg-slate-100 text-slate-600"
-              }`}>
-              Brand Issue
-            </button>
-            <button type="button" onClick={() => { setIssueSource("CLIENT"); setVendorId(""); setVendorSearch(""); setBillId(""); }}
-              className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
-                issueSource === "CLIENT" ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-600"
-              }`}>
-              Client Issue
-            </button>
-          </div>
-        </div>
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Issue Source Toggle */}
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Issue Source</label>
+              <div className="flex gap-2">
+                <button type="button" aria-pressed={issueSource === "VENDOR"} onClick={() => { setIssueSource("VENDOR"); setClientName(""); setClientPhone(""); }}
+                  className={`flex-1 min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
+                    issueSource === "VENDOR" ? "bg-red-700 text-white border-red-700" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  }`}>
+                  Brand Issue
+                </button>
+                <button type="button" aria-pressed={issueSource === "CLIENT"} onClick={() => { setIssueSource("CLIENT"); setVendorId(""); setVendorSearch(""); setBillId(""); }}
+                  className={`flex-1 min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
+                    issueSource === "CLIENT" ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  }`}>
+                  Client Issue
+                </button>
+              </div>
+            </div>
 
         {/* Client fields (only for CLIENT source) */}
         {issueSource === "CLIENT" && (
@@ -415,6 +419,9 @@ function NewVendorIssueForm() {
               type="text"
               placeholder="Search brand..."
               value={vendorSearch}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               onChange={(e) => {
                 setVendorSearch(e.target.value);
                 setShowVendorDropdown(true);
@@ -532,6 +539,9 @@ function NewVendorIssueForm() {
           <input
             type="text"
             inputMode="numeric"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             placeholder="Brand's ticket / reference no. (e.g. eMotorad)"
             value={ticketNo}
             onChange={(e) => setTicketNo(e.target.value)}
@@ -705,10 +715,13 @@ function NewVendorIssueForm() {
                   </label>
                   <input
                     type="text"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={returnEWayBillNo}
                     onChange={(e) => setReturnEWayBillNo(e.target.value)}
                     placeholder="e.g. 181009988776"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono tabular-nums"
+                    className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono tabular-nums"
                   />
                 </div>
                 <div className="flex items-end pb-1">
@@ -762,13 +775,16 @@ function NewVendorIssueForm() {
 
         <Button
           type="submit"
+          variant="crimson"
           size="lg"
           disabled={(issueSource === "VENDOR" ? !vendorId : !clientName.trim()) || !issueType || !description.trim() || submitting}
-          className="w-full min-h-[48px] bg-green-600 hover:bg-green-700"
+          className="w-full min-h-[48px]"
         >
           {submitting ? "Creating..." : "Create Issue"}
         </Button>
-      </form>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

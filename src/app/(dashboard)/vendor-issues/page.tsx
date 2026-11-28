@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { usePermissions } from "@/lib/use-permissions";
 import { Search, AlertCircle, Plus, Trash2, Share2, Building2, Users, CalendarCheck, MessagesSquare, X, Loader2, Copy, ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { type DateRangeKey } from "@/components/date-filter";
@@ -99,6 +101,14 @@ function fmtGroupCode(code: string | null | undefined): string {
 }
 
 export default function VendorIssuesPage() {
+  return (
+    <Suspense fallback={<SkeletonList count={6} type="card" />}>
+      <VendorIssuesScreen />
+    </Suspense>
+  );
+}
+
+function VendorIssuesScreen() {
   const { canDelete } = usePermissions();
   // Both uses are the delete button and the delete column.
   const isAdmin = canDelete("vendor_issues");
@@ -553,51 +563,74 @@ export default function VendorIssuesPage() {
   );
 
   return (
-    <div className="pb-24">
-      <div className="flex flex-wrap items-center justify-between gap-y-2 mb-3">
-        <h1 className="text-lg font-bold text-slate-900">Ops Issues</h1>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <button
-            onClick={handleDailyReport}
-            disabled={reportLoading}
-            className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-slate-900 text-white text-xs font-medium active:scale-95 transition-transform shadow disabled:opacity-50"
-            title="Share today's progress report on WhatsApp"
-          >
-            <CalendarCheck className="w-4 h-4" /> {reportLoading ? "..." : "Daily Report"}
-          </button>
-          <button
-            onClick={openGroupsEditor}
-            className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-slate-200 text-slate-600 text-xs font-medium active:scale-95 transition-transform shadow-sm"
-            title="Map brands to WhatsApp groups"
-          >
-            <MessagesSquare className="w-4 h-4" /> Groups
-          </button>
-          <button
-            onClick={() => copyIssues(sourceTab !== "CLIENT", sourceTab !== "VENDOR")}
-            className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-green-600 text-white text-xs font-semibold active:scale-95 transition-transform shadow"
-            title="Copy the message to paste into the WhatsApp group"
-          >
-            <Copy className="w-4 h-4" /> Copy
-          </button>
-          <button
-            onClick={() => shareIssuesWhatsApp(sourceTab !== "CLIENT", sourceTab !== "VENDOR")}
-            className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center active:scale-95 transition-transform shadow-sm"
-            title="Open WhatsApp share (you pick the chat)"
-          >
-            <Share2 className="w-4 h-4 text-green-600" />
-          </button>
-        </div>
-      </div>
+    <div className="pb-24 space-y-4">
+      <WorkbenchHeader
+        eyebrow="Supplier & Client Desk"
+        title="Ops Issues"
+        subtitle="Track brand warranty/shortage tickets, client service escalations, and WhatsApp group dispatches."
+        actions={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Link href="/vendor-issues/new">
+              <Button variant="crimson" size="sm" className="min-h-[40px]">
+                <Plus className="h-3.5 w-3.5 mr-1" /> New Issue
+              </Button>
+            </Link>
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={handleDailyReport}
+              disabled={reportLoading}
+              className="min-h-[40px] gap-1.5"
+              title="Share today's progress report on WhatsApp"
+            >
+              <CalendarCheck className="w-3.5 h-3.5" />
+              <span>{reportLoading ? "..." : "Daily Report"}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openGroupsEditor}
+              className="min-h-[40px] gap-1.5"
+              title="Map brands to WhatsApp groups"
+            >
+              <MessagesSquare className="w-3.5 h-3.5" />
+              <span>Groups</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => copyIssues(sourceTab !== "CLIENT", sourceTab !== "VENDOR")}
+              className="min-h-[40px] gap-1.5 text-green-700 border-green-300 hover:bg-green-50"
+              title="Copy the message to paste into the WhatsApp group"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Copy</span>
+            </Button>
+            <button
+              type="button"
+              aria-label="Share issues on WhatsApp"
+              onClick={() => shareIssuesWhatsApp(sourceTab !== "CLIENT", sourceTab !== "VENDOR")}
+              className="min-h-[40px] min-w-[40px] rounded-lg bg-white border border-slate-300 hover:bg-slate-50 flex items-center justify-center transition-colors focus-ring"
+              title="Open WhatsApp share (you pick the chat)"
+            >
+              <Share2 className="w-4 h-4 text-green-700" />
+            </button>
+          </div>
+        }
+      />
 
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700 flex items-center justify-between">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-xs text-red-700 flex items-center justify-between">
           <span>{actionError}</span>
-          <button onClick={() => setActionError(null)} className="text-red-400 hover:text-red-600 ml-2 text-sm leading-none">&times;</button>
+          <button type="button" onClick={() => setActionError(null)} className="text-red-400 hover:text-red-600 ml-2 text-sm leading-none">&times;</button>
         </div>
       )}
 
       {/* Source Tabs — top-level, always visible */}
-      <div className="flex gap-2 mb-3">
+      <div className="flex gap-2" role="group" aria-label="Filter issues by source">
         {([
           { key: "ALL" as const, label: "All", icon: AlertCircle, count: issues.length },
           { key: "VENDOR" as const, label: "Brand", icon: Building2, count: brandIssues.length },
@@ -608,10 +641,12 @@ export default function VendorIssuesPage() {
           return (
             <button
               key={tab.key}
+              type="button"
+              aria-pressed={active}
               onClick={() => setSourceTab(tab.key)}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              className={`flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors tabular-nums focus-ring ${
                 active
-                  ? tab.key === "VENDOR" ? "bg-orange-600 text-white" : tab.key === "CLIENT" ? "bg-teal-600 text-white" : "bg-slate-900 text-white"
+                  ? tab.key === "VENDOR" ? "bg-red-700 text-white" : tab.key === "CLIENT" ? "bg-slate-900 text-white" : "bg-slate-900 text-white"
                   : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -624,88 +659,98 @@ export default function VendorIssuesPage() {
 
       {/* Summary — tap a card to filter by status */}
       {!loading && issues.length > 0 && (
-        <div className="grid grid-cols-3 gap-2 mb-3">
+        <div className="grid grid-cols-3 gap-2.5">
           {([
-            { key: "OPEN", label: "Open", count: openCount, activeCls: "border-amber-400 bg-amber-50 ring-1 ring-amber-300", hoverCls: "hover:border-amber-300", numCls: "text-amber-600" },
-            { key: "IN_PROGRESS", label: "In Progress", count: inProgressCount, activeCls: "border-blue-400 bg-blue-50 ring-1 ring-blue-300", hoverCls: "hover:border-blue-300", numCls: "text-blue-600" },
-            { key: "RESOLVED", label: "Resolved", count: resolvedCount, activeCls: "border-green-400 bg-green-50 ring-1 ring-green-300", hoverCls: "hover:border-green-300", numCls: "text-green-600" },
+            { key: "OPEN", label: "Open", count: openCount, activeCls: "border-slate-900 bg-amber-50/70 ring-2 ring-slate-900", hoverCls: "hover:border-slate-300", numCls: "text-amber-700" },
+            { key: "IN_PROGRESS", label: "In Progress", count: inProgressCount, activeCls: "border-slate-900 bg-blue-50/70 ring-2 ring-slate-900", hoverCls: "hover:border-slate-300", numCls: "text-blue-700" },
+            { key: "RESOLVED", label: "Resolved", count: resolvedCount, activeCls: "border-slate-900 bg-green-50/70 ring-2 ring-slate-900", hoverCls: "hover:border-slate-300", numCls: "text-green-700" },
           ]).map((s) => (
             <button
               key={s.key}
               type="button"
+              aria-pressed={statusFilter === s.key}
               onClick={() => setStatusFilter(statusFilter === s.key ? "ALL" : s.key)}
-              className={`rounded-xl border p-2.5 text-center transition-colors min-h-[44px] ${statusFilter === s.key ? s.activeCls : `border-slate-200 bg-white ${s.hoverCls}`}`}
+              className={`rounded-lg border p-3 text-left transition-colors min-h-[44px] focus-ring ${statusFilter === s.key ? s.activeCls : `border-slate-200 bg-white ${s.hoverCls}`}`}
             >
-              <p className={`text-xl font-bold tabular-nums leading-none ${s.numCls}`}>{s.count}</p>
-              <p className="text-[11px] font-medium text-slate-600 mt-1">{s.label}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">{s.label}</p>
+              <p className={`text-xl font-bold tabular-nums leading-none mt-1 ${s.numCls}`}>{s.count}</p>
             </button>
           ))}
         </div>
       )}
 
-      {/* Search */}
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <Input placeholder="Search issue no, vendor, or client..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
-      </div>
-
-      {/* Filters + Sort */}
-      <div className="flex items-center gap-2 mb-3">
-      <FilterSheet
-        className="flex-1 min-w-0"
-        dateValue={dateFilter}
-        onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
-        groups={[
-          {
-            label: "Status",
-            value: statusFilter,
-            defaultValue: "ALL",
-            options: STATUS_FILTERS.map((s) => ({ key: s, label: s === "ALL" ? "All" : s.replace(/_/g, " ") })),
-            onChange: (key) => setStatusFilter(key),
-          },
-          {
-            label: "Priority",
-            value: priorityFilter,
-            defaultValue: "ALL",
-            options: PRIORITY_FILTERS.map((p) => ({ key: p, label: p === "ALL" ? "All" : p })),
-            onChange: (key) => setPriorityFilter(key),
-          },
-          {
-            label: "Service",
-            value: serviceFilter,
-            defaultValue: "ALL",
-            options: [
-              { key: "ALL", label: "All" },
-              { key: "IN_STORE", label: "In-Store" },
-              { key: "CUSTOMER", label: "Customer" },
-            ],
-            onChange: (key) => setServiceFilter(key),
-          },
-          ...(brandNames.length > 0 && (sourceTab === "ALL" || sourceTab === "VENDOR")
-            ? [{
-                label: "Brand",
-                value: brandFilter,
-                defaultValue: "ALL",
-                options: [{ key: "ALL", label: "All" }, ...brandNames.map((b) => ({ key: b, label: `${b} (${openByBrand[b] || 0})` }))],
-                onChange: (key: string) => setBrandFilter(key),
-              }]
-            : []),
-        ]}
-      />
-        <div className="shrink-0 relative">
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="appearance-none h-10 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:border-slate-400 cursor-pointer focus:outline-none"
-            aria-label="Sort issues"
-          >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.key} value={o.key}>Sort: {o.label}</option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+      {/* Search + Filters + Sort */}
+      <search aria-label="Search, filter, and sort issues" className="space-y-2.5">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder="Search issue no, vendor, or client..."
+            value={search}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 min-h-[44px]"
+          />
         </div>
-      </div>
+
+        <div className="flex items-center gap-2">
+          <FilterSheet
+            className="flex-1 min-w-0"
+            dateValue={dateFilter}
+            onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
+            groups={[
+              {
+                label: "Status",
+                value: statusFilter,
+                defaultValue: "ALL",
+                options: STATUS_FILTERS.map((s) => ({ key: s, label: s === "ALL" ? "All" : s.replace(/_/g, " ") })),
+                onChange: (key) => setStatusFilter(key),
+              },
+              {
+                label: "Priority",
+                value: priorityFilter,
+                defaultValue: "ALL",
+                options: PRIORITY_FILTERS.map((p) => ({ key: p, label: p === "ALL" ? "All" : p })),
+                onChange: (key) => setPriorityFilter(key),
+              },
+              {
+                label: "Service",
+                value: serviceFilter,
+                defaultValue: "ALL",
+                options: [
+                  { key: "ALL", label: "All" },
+                  { key: "IN_STORE", label: "In-Store" },
+                  { key: "CUSTOMER", label: "Customer" },
+                ],
+                onChange: (key) => setServiceFilter(key),
+              },
+              ...(brandNames.length > 0 && (sourceTab === "ALL" || sourceTab === "VENDOR")
+                ? [{
+                    label: "Brand",
+                    value: brandFilter,
+                    defaultValue: "ALL",
+                    options: [{ key: "ALL", label: "All" }, ...brandNames.map((b) => ({ key: b, label: `${b} (${openByBrand[b] || 0})` }))],
+                    onChange: (key: string) => setBrandFilter(key),
+                  }]
+                : []),
+            ]}
+          />
+          <div className="shrink-0 relative">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="appearance-none min-h-[40px] pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 hover:border-slate-400 cursor-pointer focus:outline-none focus:border-slate-900"
+              aria-label="Sort issues"
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.key} value={o.key}>Sort: {o.label}</option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          </div>
+        </div>
+      </search>
 
       {/* Nudge: a brand is selected but has no WhatsApp group mapped yet */}
       {brandFilter !== "ALL" && brandMeta[brandFilter] && !(brandMeta[brandFilter].waGroupName || brandMeta[brandFilter].waGroupCode) && (

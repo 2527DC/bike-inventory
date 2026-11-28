@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Package, Loader2, ChevronDown, Barcode } from "lucide-react";
+import { Package, Loader2, ChevronDown, Barcode, Boxes, IndianRupee } from "lucide-react";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import { LocationCard, formatINR, type LocationCardData } from "../_components/location-card";
@@ -90,68 +91,120 @@ export default function StockByLocationPage() {
   }
 
   return (
-    <div>
-      <div className="flex items-center gap-3 mb-3">
-        <Link href="/stock" className="p-1" aria-label="Back to stock">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="flex-1">
-          <h1 className="text-lg font-bold text-slate-900">Stock by Location</h1>
-          <p className="text-xs text-slate-500">
-            {n(totalStock)} units | {formatINR(totalValue)}
-            {totalWithoutCodes > 0 && (
-              <span className="text-amber-700"> | {n(totalWithoutCodes)} without codes</span>
-            )}
-          </p>
-        </div>
+    <div className="space-y-4 pb-6">
+      <WorkbenchHeader
+        eyebrow="Stock & Inventory"
+        title="Stock by location"
+        backHref="/stock"
+        backLabel="Stock & inventory"
+        subtitle="Warehouse floor and godown stock breakdown across all sites."
+      />
+
+      {/* Unified Segmented Inventory Views */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav
+          aria-label="Inventory views"
+          className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-xs max-w-full overflow-x-auto"
+        >
+          <Link
+            href="/stock"
+            className="min-h-[40px] lg:min-h-0 inline-flex items-center px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-medium whitespace-nowrap transition-colors focus-ring"
+          >
+            Products
+          </Link>
+          <span
+            aria-current="page"
+            className="min-h-[40px] lg:min-h-0 inline-flex items-center px-2.5 py-1.5 rounded-md bg-white text-slate-900 font-semibold shadow-2xs ring-1 ring-slate-200/80 whitespace-nowrap"
+          >
+            By location
+          </span>
+          <Link
+            href="/stock/by-store"
+            className="min-h-[40px] lg:min-h-0 inline-flex items-center px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-medium whitespace-nowrap transition-colors focus-ring"
+          >
+            By store
+          </Link>
+          <Link
+            href="/stock/condition"
+            className="min-h-[40px] lg:min-h-0 inline-flex items-center px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-medium whitespace-nowrap transition-colors focus-ring"
+          >
+            Condition
+          </Link>
+        </nav>
       </div>
 
+      {!loading && !error && locations.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <KpiTile
+            label="Total Units"
+            value={n(totalStock)}
+            hint={`${locations.length} active locations`}
+            icon={<Boxes className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Stock Value"
+            value={formatINR(totalValue)}
+            hint="Book valuation"
+            icon={<IndianRupee className="h-4 w-4" />}
+            tone="info"
+          />
+          <KpiTile
+            label="Without Unit Codes"
+            value={n(totalWithoutCodes)}
+            hint={totalWithoutCodes > 0 ? "Assign via bin audit" : "All stocked units coded"}
+            icon={<Barcode className="h-4 w-4" />}
+            tone={totalWithoutCodes > 0 ? "warning" : "success"}
+            className="col-span-2 sm:col-span-1"
+          />
+        </div>
+      )}
+
       {loading ? (
-        <div className="flex items-center justify-center py-16 gap-2">
-          <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-          <span className="text-sm text-slate-400">Loading...</span>
+        <div className="flex items-center justify-center py-16 gap-2 rounded-lg border border-slate-200 bg-white">
+          <Loader2 className="h-5 w-5 animate-spin text-slate-400" aria-hidden="true" />
+          <span className="text-sm text-slate-500">Loading locations…</span>
         </div>
       ) : error ? (
-        <div className="text-center py-12">
-          <p className="text-sm text-red-600">{error}</p>
+        <div className="rounded-lg border border-red-200 bg-red-50/60 p-6 text-center" role="alert">
+          <p className="text-sm font-medium text-red-700">{error}</p>
         </div>
       ) : locations.length === 0 ? (
-        <div className="text-center py-12">
-          <Package className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-400">No stock data</p>
+        <div className="rounded-lg border border-slate-200 bg-white py-12 text-center">
+          <Package className="h-10 w-10 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-500">No stock data</p>
         </div>
       ) : (
         <div className="space-y-5">
           {sites.map((group) => (
-            <div key={group.site}>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">
+            <section key={group.site} aria-label={SITE_NAMES[group.site] || group.site}>
+              <h2 className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.06em] mb-2">
                 {SITE_NAMES[group.site] || group.site}
-              </p>
+              </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {group.locs.map((loc) => (
                   <div key={loc.key}>
                     <LocationCard loc={loc} href={`/stock/by-location/${loc.key}`} />
                     {(loc.withoutCodes ?? 0) > 0 && (
-                      <p className="mt-1 px-1 text-[11px] text-amber-700">
+                      <p className="mt-1 px-1 text-[11px] font-medium text-amber-700 tabular-nums">
                         {n(loc.withoutCodes)} without codes — listed below
                       </p>
                     )}
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           ))}
 
           {/* Stock without unit codes, per product per bin (plan 1410-stock-quick-add, Q2). A
               product with no codes keeps the typed-in bin count, so its items are on the shelf
               but cannot be scanned. A stock audit of the bin gives every one a code. */}
           {uncodedLocations.length > 0 && (
-            <section aria-labelledby="uncoded-heading" className="space-y-2">
+            <section aria-labelledby="uncoded-heading" className="space-y-2.5">
               <div>
-                <h2 id="uncoded-heading" className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Barcode className="h-4 w-4 text-amber-600" aria-hidden /> Stock without unit codes
+                <h2 id="uncoded-heading" className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <Barcode className="h-4 w-4 text-amber-600" aria-hidden="true" /> Stock without unit codes
                 </h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Counted into a bin without unit codes — typed in before codes existed, or added on
                   Stock for a product that has none yet. A stock audit of the bin gives every item a code.
                 </p>
@@ -162,39 +215,43 @@ export default function StockByLocationPage() {
                 const listId = `uncoded-${loc.key}`;
                 const top = loc.withoutCodesTop ?? [];
                 return (
-                  <div key={loc.key} className="rounded-xl border border-slate-200 bg-white">
+                  <div key={loc.key} className="rounded-lg border border-slate-200 border-l-4 border-l-amber-500 bg-white overflow-hidden">
                     <button
                       type="button"
                       onClick={() => toggleUncoded(loc.key)}
                       aria-expanded={open}
                       aria-controls={listId}
-                      className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 text-left focus-ring rounded-xl"
+                      className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-slate-50/70 transition-colors focus-ring"
                     >
                       <span className="min-w-0">
-                        <span className="block text-sm font-medium text-slate-900 truncate">{loc.label}</span>
-                        <span className="block text-[11px] text-slate-500">
+                        <span className="block text-sm font-semibold text-slate-900 truncate">{loc.label}</span>
+                        <span className="block text-[11px] text-slate-500 tabular-nums">
                           {n(loc.withoutCodes)} without codes in {n(loc.withoutCodesLines)} product
                           {loc.withoutCodesLines === 1 ? "" : "s"} by bin
                         </span>
                       </span>
-                      <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+                      <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
                     </button>
 
                     {open && (
-                      <div id={listId} className="border-t border-slate-100">
+                      <div id={listId} className="border-t border-slate-200">
                         <ul className="divide-y divide-slate-100">
                           {top.map((line) => (
                             <li key={`${line.binId}:${line.productId}`}>
                               <Link
                                 href={`/stock/${line.productId}`}
-                                className="flex items-start justify-between gap-3 px-3 py-2.5 min-h-[44px] hover:bg-slate-50 focus-ring"
+                                className="flex items-start justify-between gap-3 px-3.5 py-2.5 min-h-[44px] hover:bg-slate-50 transition-colors focus-ring"
                               >
                                 <span className="min-w-0">
-                                  <span className="block text-sm text-slate-900 line-clamp-2 break-words" title={line.productName}>
+                                  <span className="block text-sm font-medium text-slate-900 line-clamp-2 break-words" title={line.productName}>
                                     {line.productName}
                                   </span>
-                                  <span className="block text-[11px] text-slate-400 tabular-nums">
-                                    {line.sku} · bin {line.binCode}
+                                  <span className="mt-0.5 inline-flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 tabular-nums">
+                                    <span className="font-mono text-slate-600">{line.sku}</span>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                                      {line.binCode}
+                                    </span>
                                   </span>
                                 </span>
                                 <span className="shrink-0 text-right tabular-nums">
@@ -212,7 +269,7 @@ export default function StockByLocationPage() {
                           ))}
                         </ul>
                         {loc.withoutCodesLines > top.length && (
-                          <p className="px-3 py-2 text-[11px] text-slate-500 border-t border-slate-100">
+                          <p className="px-3.5 py-2 text-[11px] text-slate-500 bg-slate-50 border-t border-slate-200 tabular-nums">
                             Showing the {n(top.length)} largest of {n(loc.withoutCodesLines)}.
                           </p>
                         )}
@@ -224,7 +281,7 @@ export default function StockByLocationPage() {
             </section>
           )}
 
-          <p className="text-[11px] text-slate-400 text-center pt-1">
+          <p className="text-[11px] text-slate-500 text-center pt-1">
             Move stock between locations using Transfers. Counts set each location&apos;s true quantity.
             A floor that reads 0 has not been counted yet.
           </p>

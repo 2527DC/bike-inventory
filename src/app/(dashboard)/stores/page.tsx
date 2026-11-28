@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { usePermissions } from "@/lib/use-permissions";
 import { apiFetch, apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -116,15 +117,16 @@ function StoreManagementScreen() {
   const selectTab = (next: TabKey) => router.replace(`/stores?tab=${next}`, { scroll: false });
 
   return (
-    <div>
-      <div className="mb-3">
-        <h1 className="text-lg font-bold text-slate-900">Store management</h1>
-        <p className="text-xs text-slate-500">Stores, their warehouses, and the bins inside them</p>
-      </div>
+    <div className="space-y-4 pb-8">
+      <WorkbenchHeader
+        eyebrow="Admin & Locations"
+        title="Store management"
+        subtitle="Stores, their warehouses, and the bins inside them"
+      />
 
       {allowed.length > 1 && (
-        <div className="-mx-1 overflow-x-auto px-1 mb-3">
-          <div role="tablist" aria-label="Store management" className="flex min-w-max gap-1 rounded-xl bg-slate-100 p-1">
+        <div className="-mx-1 overflow-x-auto px-1">
+          <div role="tablist" aria-label="Store management" className="inline-flex min-w-max gap-1 rounded-lg border border-slate-200/80 bg-slate-100 p-1">
             {allowed.map((t) => {
               const Icon = t.icon;
               const selected = tab === t.key;
@@ -135,11 +137,13 @@ function StoreManagementScreen() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => selectTab(t.key)}
-                  className={`flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-semibold transition-all focus-ring ${
-                    selected ? "bg-white text-blue-700 shadow-xs" : "text-slate-600 hover:text-slate-900"
+                  className={`relative flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-md px-4 text-xs font-semibold transition-colors focus-ring cursor-pointer ${
+                    selected
+                      ? "bg-white text-slate-900 shadow-2xs ring-1 ring-slate-300/80 after:absolute after:inset-x-3 after:bottom-1 after:border-b-2 after:border-slate-900"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t.label}</span>
                 </button>
               );
@@ -258,12 +262,12 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
     }
   }
 
-  const inputCls = "min-h-[40px]";
+  const inputCls = "min-h-[44px] sm:min-h-[40px]";
   const warehouseCount = stores.reduce((n, s) => n + s.warehouses.length, 0);
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
+    <div role="tabpanel" aria-label={view === "stores" ? "Stores" : "Warehouses"} className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-bold text-slate-900">{view === "stores" ? "Stores" : "Warehouses"}</h2>
           <p className="text-xs text-slate-500 tabular-nums">
@@ -273,11 +277,12 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
         </div>
         {view === "stores" && canCreate("stores") && (
           <Button
+            type="button"
             size="sm"
-            className="bg-blue-600 hover:bg-blue-700"
+            className="min-h-[44px] sm:min-h-[38px] bg-slate-900 hover:bg-slate-800 text-white"
             onClick={() => { setSaveError(null); setDraft({ kind: "store", id: null, code: "", name: "", address: "", phone: "" }); }}
           >
-            <Plus className="h-3.5 w-3.5 mr-1" />New store
+            <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />New store
           </Button>
         )}
       </div>
@@ -285,12 +290,12 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
 
       {draft && (
-        <Card className="mb-3 border-blue-200">
-          <CardContent className="p-3 space-y-2">
-            <p className="text-xs font-semibold text-slate-700">
+        <Card className="border-slate-300 rounded-lg shadow-none bg-white">
+          <CardContent className="p-3.5 space-y-2.5">
+            <p className="text-xs font-semibold uppercase tracking-[0.04em] text-slate-700">
               {draft.id ? "Edit" : "New"} {draft.kind}
               {draft.kind === "warehouse" && (
-                <span className="font-normal text-slate-500">
+                <span className="font-normal normal-case text-slate-500">
                   {" "}under {stores.find((s) => s.id === draft.storeId)?.name}
                 </span>
               )}
@@ -298,6 +303,9 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Input
                 placeholder="Code (e.g. BCH_STORE)"
+                aria-label="Code"
+                autoCorrect="off"
+                spellCheck={false}
                 value={draft.code}
                 onChange={(e) => setDraft({ ...draft, code: e.target.value.toUpperCase() })}
                 className={`${inputCls} font-mono uppercase`}
@@ -305,6 +313,7 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
               />
               <Input
                 placeholder="Name (e.g. BCH Store)"
+                aria-label="Name"
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 className={inputCls}
@@ -321,10 +330,10 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
                       role="radio"
                       aria-checked={draft.warehouseKind === k}
                       onClick={() => setDraft({ ...draft, warehouseKind: k })}
-                      className={`${inputCls} rounded-lg text-sm font-semibold border transition-colors focus-ring ${
+                      className={`${inputCls} rounded-lg text-sm font-semibold border transition-colors focus-ring cursor-pointer ${
                         draft.warehouseKind === k
-                          ? "bg-blue-600 text-white border-blue-600"
-                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                       }`}
                     >
                       {KIND_LABEL[k]}
@@ -336,12 +345,15 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
                 <>
                   <Input
                     placeholder="Address (optional)"
+                    aria-label="Address"
                     value={draft.address}
                     onChange={(e) => setDraft({ ...draft, address: e.target.value })}
                     className={inputCls}
                   />
                   <Input
                     placeholder="Phone (optional)"
+                    aria-label="Phone"
+                    type="tel"
                     value={draft.phone}
                     onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
                     className={inputCls}
@@ -360,6 +372,9 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
                   <Input
                     id="wh-invoice-prefix"
                     placeholder="e.g. INV/"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={draft.invoicePrefix}
                     onChange={(e) => setDraft({ ...draft, invoicePrefix: e.target.value })}
                     className={`${inputCls} font-mono`}
@@ -370,12 +385,12 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
                     Invoices whose number starts with this reduce this floor&rsquo;s stock
                   </p>
                 </div>
-                <label className="flex items-center gap-2 min-h-[40px] text-sm text-slate-700 cursor-pointer">
+                <label className="flex items-center gap-2 min-h-[44px] text-sm text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draft.isPrimary}
                     onChange={(e) => setDraft({ ...draft, isPrimary: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 accent-blue-600 focus-ring"
+                    className="h-4 w-4 rounded border-slate-300 accent-slate-900 focus-ring"
                   />
                   Primary floor for this store
                 </label>
@@ -397,11 +412,24 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
               <p className="text-[11px] text-amber-700">{blockedReason(draft)}</p>
             )}
             <div className="flex gap-2">
-              <Button size="sm" onClick={() => void save()} disabled={busy || blockedReason(draft) !== null}>
-                <Check className="h-3.5 w-3.5 mr-1" />{busy ? "Saving…" : "Save"}
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-[44px] sm:min-h-[36px] bg-slate-900 hover:bg-slate-800 text-white"
+                onClick={() => void save()}
+                disabled={busy || blockedReason(draft) !== null}
+              >
+                <Check className="h-3.5 w-3.5 mr-1" aria-hidden="true" />{busy ? "Saving…" : "Save"}
               </Button>
-              <Button size="sm" variant="outline" onClick={() => { setDraft(null); setSaveError(null); }} disabled={busy}>
-                <X className="h-3.5 w-3.5 mr-1" />Cancel
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="min-h-[44px] sm:min-h-[36px]"
+                onClick={() => { setDraft(null); setSaveError(null); }}
+                disabled={busy}
+              >
+                <X className="h-3.5 w-3.5 mr-1" aria-hidden="true" />Cancel
               </Button>
             </div>
           </CardContent>
@@ -581,7 +609,7 @@ function IconBtn({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className={`min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 focus-ring ${
+      className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 focus-ring cursor-pointer ${
         danger ? "text-red-600" : "text-slate-600"
       }`}
     >

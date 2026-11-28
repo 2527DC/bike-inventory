@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useEffect, use } from "react";
-import Link from "next/link";
-import { ArrowLeft, CheckCircle, Banknote, CreditCard, Smartphone, Building2, Search, X, FileText, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { CheckCircle, Banknote, CreditCard, Smartphone, Building2, Search, X, FileText, ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { usePermissions } from "@/lib/use-permissions";
 
 interface SettlementMatch {
@@ -270,44 +270,33 @@ export default function SettlementDetailPage({ params }: { params: Promise<{ id:
   });
 
   return (
-    <div>
+    <div className="space-y-4">
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700 flex items-center justify-between">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-xs text-red-700 flex items-center justify-between">
           <span>{actionError}</span>
-          <button onClick={() => setActionError(null)} className="text-red-400 hover:text-red-600 ml-2 text-sm leading-none">&times;</button>
+          <button type="button" onClick={() => setActionError(null)} className="text-red-400 hover:text-red-600 ml-2 text-sm leading-none">&times;</button>
         </div>
       )}
 
-      <div className="flex items-center gap-2 mb-3">
-        <Link href="/accounts/settlement">
-          <ArrowLeft className="h-5 w-5 text-slate-500" />
-        </Link>
-        <div className="flex-1">
-          <h1 className="text-lg font-bold text-slate-900">
-            {new Date(settlement.date).toLocaleDateString("en-IN", { weekday: "long", day: "2-digit", month: "short", year: "numeric" })}
-          </h1>
-        </div>
-        <Badge className={`${st.bg} ${st.text} text-xs`}>{st.label}</Badge>
-      </div>
+      <WorkbenchHeader
+        backHref="/accounts/settlement"
+        backLabel="Daily Settlements"
+        eyebrow="Settlement Worksheet"
+        title={new Date(settlement.date).toLocaleDateString("en-IN", { weekday: "long", day: "2-digit", month: "short", year: "numeric" })}
+        badge={<Badge className={`${st.bg} ${st.text} border-transparent`}>{st.label}</Badge>}
+      />
 
-      {/* Summary */}
-      <Card className="mb-3 bg-slate-50">
-        <CardContent className="p-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className="text-[10px] text-slate-500 uppercase">Total Sales</p>
-              <p className="text-lg font-bold text-slate-900">{formatCurrency(settlement.grandTotal)}</p>
-            </div>
-            <div>
-              <p className="text-[10px] text-slate-500 uppercase">Matched</p>
-              <p className="text-lg font-bold text-green-700">{formatCurrency(settlement.matchedAmount)}</p>
-            </div>
-          </div>
-          {settlement.unmatchedAmount > 0 && (
-            <p className="text-xs text-amber-600 mt-1">Unmatched: {formatCurrency(settlement.unmatchedAmount)}</p>
-          )}
-        </CardContent>
-      </Card>
+      {/* Summary KPIs */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <KpiTile label="Total POS Sales" value={formatCurrency(settlement.grandTotal)} tone="neutral" />
+        <KpiTile label="Matched" value={formatCurrency(settlement.matchedAmount)} tone="success" />
+        <KpiTile
+          label="Unmatched"
+          value={formatCurrency(settlement.unmatchedAmount)}
+          tone={settlement.unmatchedAmount > 0 ? "warning" : "neutral"}
+          className="col-span-2 sm:col-span-1"
+        />
+      </div>
 
       {/* Payment Mode Breakdown */}
       <div className="mb-4">
@@ -403,36 +392,40 @@ export default function SettlementDetailPage({ params }: { params: Promise<{ id:
 
                   {/* Bank transaction selector */}
                   {isMatching && (
-                    <div className="ml-4 mt-1 mb-2">
-                      <div className="relative mb-1.5">
-                        <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                    <div className="ml-4 mt-1.5 mb-2">
+                      <search aria-label="Search bank transactions" className="relative mb-1.5">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                         <Input
                           placeholder="Search bank transactions..."
                           value={searchTxn}
+                          autoCorrect="off"
+                          autoCapitalize="none"
+                          spellCheck={false}
                           onChange={(e) => setSearchTxn(e.target.value)}
-                          className="pl-7 text-xs h-8"
+                          className="pl-8 text-xs min-h-[40px]"
                         />
-                      </div>
+                      </search>
                       <div className="space-y-1 max-h-48 overflow-y-auto">
                         {filteredTxns.length === 0 ? (
-                          <p className="text-[10px] text-slate-400 py-2 text-center">No bank transactions found. Upload a bank statement first.</p>
+                          <p className="text-xs text-slate-400 py-2 text-center">No bank transactions found. Upload a bank statement first.</p>
                         ) : (
                           filteredTxns.map((txn) => (
                             <button
                               key={txn.id}
+                              type="button"
                               onClick={() => matchTransaction(txn.id, txn.amount)}
                               disabled={matchingTxnId === txn.id}
-                              className="w-full text-left px-2 py-1.5 rounded-lg border bg-white hover:bg-blue-50 transition-colors"
+                              className="w-full min-h-[44px] text-left px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors"
                             >
-                              <div className="flex items-center justify-between">
-                                <div className="min-w-0 flex-1 mr-2">
-                                  <p className="text-xs text-slate-700 truncate">{txn.description}</p>
-                                  <p className="text-[10px] text-slate-400">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-medium text-slate-800 truncate">{txn.description}</p>
+                                  <p className="text-[11px] text-slate-400 tabular-nums">
                                     {new Date(txn.date).toLocaleDateString("en-IN")}
-                                    {txn.reference && ` | ${txn.reference}`}
+                                    {txn.reference && <span className="font-mono"> · {txn.reference}</span>}
                                   </p>
                                 </div>
-                                <p className="text-xs font-bold text-green-700 shrink-0">{formatCurrency(txn.amount)}</p>
+                                <p className="text-xs font-bold text-green-700 tabular-nums shrink-0">{formatCurrency(txn.amount)}</p>
                               </div>
                             </button>
                           ))

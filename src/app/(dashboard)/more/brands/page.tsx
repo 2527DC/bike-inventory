@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
-import { ArrowLeft, Power, Tag, Plus, Pencil, Check, X, GitMerge, Clock, Search } from "lucide-react";
+import { Power, Tag, Plus, Pencil, Check, X, GitMerge, Clock, Search, Package } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { ZohoTaxonomySheet } from "@/components/zoho-taxonomy-sheet";
 import { usePermissions } from "@/lib/use-permissions";
 import { apiFetch, apiTry, ApiError } from "@/lib/api-client";
@@ -278,91 +278,151 @@ export default function BrandsPage() {
   });
   // Merging INTO a retired brand would hide the moved products; only live brands are targets.
   const mergeTargets = brands.filter((b) => b.isActive);
+  const totalProducts = brands.reduce((sum, b) => sum + b._count.products, 0);
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/more" aria-label="Back" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="flex-1">
-          <h1 className="text-lg font-bold text-slate-900">Brands</h1>
-          <p className="text-xs text-slate-500 tabular-nums">
-            {query ? `${visible.length} found · ` : ""}
-            {activeCount} active{inactiveCount > 0 ? ` · ${inactiveCount} inactive` : ""} · lead time is days to deliver
-          </p>
+    <div className="space-y-3.5 pb-8">
+      <WorkbenchHeader
+        eyebrow="Catalog Taxonomy"
+        title="Brands"
+        backHref="/more"
+        backLabel="More"
+        subtitle={
+          <span className="tabular-nums">
+            {query ? `${visible.length} matching · ` : ""}
+            Manufacturer directory and lead-time configuration (days to deliver)
+          </span>
+        }
+        actions={
+          <>
+            {/* The sheet renders nothing at all without brands.fetch, so it is safe beside New. */}
+            <ZohoTaxonomySheet kind="brand" onDone={() => void load()} />
+            {canCreate("brands") && !creating && (
+              <Button
+                size="sm"
+                className="min-h-[44px] sm:min-h-[38px] bg-slate-900 hover:bg-slate-800 text-white"
+                onClick={() => setCreating(true)}
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                New brand
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      {!loading && brands.length > 0 && (
+        <div className="grid grid-cols-3 gap-2.5">
+          <KpiTile
+            label="Active Brands"
+            value={activeCount.toLocaleString("en-IN")}
+            tone="success"
+            icon={<Tag className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Inactive"
+            value={inactiveCount.toLocaleString("en-IN")}
+            tone={inactiveCount > 0 ? "warning" : "neutral"}
+            icon={<Power className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Products Filed"
+            value={totalProducts.toLocaleString("en-IN")}
+            icon={<Package className="h-4 w-4" />}
+          />
         </div>
-        {/* The sheet renders nothing at all without brands.fetch, so it is safe beside New. */}
-        <ZohoTaxonomySheet kind="brand" onDone={() => void load()} />
-        {canCreate("brands") && !creating && (
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1" />New
-          </Button>
-        )}
-      </div>
+      )}
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
 
       {creating && (
-        <Card className="mb-3 border-blue-200">
-          <CardContent className="p-3 flex gap-2">
+        <Card className="border-slate-300 rounded-lg shadow-none bg-white">
+          <CardContent className="p-3.5 flex flex-col sm:flex-row gap-2">
             <Input
               placeholder="Brand name"
+              aria-label="New brand name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void create()}
+              onKeyDown={(e) => !e.nativeEvent.isComposing && e.key === "Enter" && void create()}
               autoFocus
-              className="min-h-[40px]"
+              className="min-h-[44px] flex-1 border-slate-300"
             />
-            <Button size="sm" onClick={() => void create()} disabled={!newName.trim() || busy === "new"}>
-              <Check className="h-3.5 w-3.5" />
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => { setCreating(false); setNewName(""); }}>
-              <X className="h-3.5 w-3.5" />
-            </Button>
+            <div className="flex gap-2 justify-end">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="min-h-[44px]"
+                onClick={() => { setCreating(false); setNewName(""); }}
+              >
+                <X className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white"
+                onClick={() => void create()}
+                disabled={!newName.trim() || busy === "new"}
+              >
+                <Check className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                Create
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Search by name */}
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-        <Input
-          type="text"
-          placeholder="Search brands by name..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9 pr-9 min-h-[40px]"
-          aria-label="Search brands by name"
-        />
-        {search && (
-          <button
-            type="button"
-            onClick={() => setSearch("")}
-            aria-label="Clear search"
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      {/* Search & Status Filter */}
+      <search aria-label="Search and filter brands" className="space-y-2.5">
+        <div className="relative">
+          <label htmlFor="brand-search-input" className="sr-only">
+            Search brands by name
+          </label>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+          <Input
+            id="brand-search-input"
+            name="search"
+            type="search"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Search brands by name…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 pr-9 min-h-[44px] lg:min-h-[40px] bg-white border-slate-200 rounded-lg"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 focus-ring rounded"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
-      {/* Active / Inactive / All — the same pill row /vendors uses for its sort. */}
-      <div className="flex gap-1.5 mb-3 pb-1" role="group" aria-label="Show brands">
-        {STATUS_CHIPS.map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            onClick={() => setStatusFilter(s.key)}
-            aria-pressed={statusFilter === s.key}
-            className={`shrink-0 px-2.5 py-1 min-h-[32px] rounded-full text-[11px] font-medium transition-colors focus-ring ${
-              statusFilter === s.key ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
+        {/* Active / Inactive / All */}
+        <div className="flex gap-1.5 pb-0.5" role="group" aria-label="Show brands">
+          {STATUS_CHIPS.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => setStatusFilter(s.key)}
+              aria-pressed={statusFilter === s.key}
+              className={`shrink-0 px-3 min-h-[40px] rounded-full text-xs font-semibold transition-colors focus-ring cursor-pointer ${
+                statusFilter === s.key
+                  ? "bg-slate-900 text-white"
+                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </search>
 
       {loading ? (
         <SkeletonList count={5} type="card" />
@@ -405,8 +465,13 @@ export default function BrandsPage() {
             const isMerging = mergeSource === b.id;
 
             return (
-              <Card key={b.id} className={b.isActive ? "" : "opacity-60"}>
-                <CardContent className="p-3">
+              <Card
+                key={b.id}
+                className={`border-slate-200 border-l-4 rounded-lg shadow-none bg-white ${
+                  b.isActive ? "border-l-slate-900" : "border-l-red-500 opacity-70"
+                }`}
+              >
+                <CardContent className="p-3.5">
                   {isEditing ? (
                     <div className="flex flex-col sm:flex-row gap-2">
                       <Input
@@ -554,7 +619,7 @@ function IconBtn({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className={`min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 focus-ring ${
+      className={`min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 focus-ring cursor-pointer ${
         tone === "amber" ? "text-amber-600" : tone === "green" ? "text-green-600" : "text-slate-600"
       }`}
     >

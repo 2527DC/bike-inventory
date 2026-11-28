@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { ScannerPanel } from "@/components/scanner/scanner-panel";
 
 /**
@@ -10,13 +9,14 @@ import { ScannerPanel } from "@/components/scanner/scanner-panel";
  */
 export default function ScannerPage() {
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/more" aria-label="Back" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <h1 className="text-lg font-bold text-slate-900">Search & Scanner</h1>
-      </div>
+    <div className="space-y-4 pb-6">
+      <WorkbenchHeader
+        eyebrow="Warehouse Operations · Barcode & QR"
+        title="Search & Scanner"
+        subtitle="Scan unit serials, frame labels, or search inventory by SKU and bin"
+        backHref="/more"
+        backLabel="More"
+      />
       <ScannerPanel />
     </div>
   );

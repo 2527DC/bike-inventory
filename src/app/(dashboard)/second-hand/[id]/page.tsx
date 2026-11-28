@@ -593,27 +593,27 @@ export default function SecondHandDetailPage({
       {/* ===================================================================== */}
       {/* 1. COMPACT MOBILE-FIRST TOP HEADER CARD                               */}
       {/* ===================================================================== */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 mb-3.5 sm:mb-5 shadow-xs space-y-3">
+      <div className="bg-white border border-slate-200 rounded-lg p-3.5 sm:p-4 mb-3.5 sm:mb-5 space-y-3">
         {/* Top Row: Back Button + SKU + Compact Status Badges */}
         <div className="flex items-start gap-2.5">
           <Link
             href="/second-hand"
             aria-label="Back to Second-Hand list"
-            className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 shrink-0 transition-colors cursor-pointer mt-0.5"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 shrink-0 transition-colors focus-ring mt-0.5"
           >
-            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </Link>
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-900 text-white tabular-nums">
+              <span className="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-900 text-white tabular-nums">
                 {cycle.sku}
               </span>
 
               <span
                 className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                   cycle.status === "IN_STOCK"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    ? "bg-green-50 text-green-700 border-green-200"
                     : cycle.status === "RESERVED"
                       ? "bg-amber-50 text-amber-800 border-amber-200"
                       : "bg-slate-100 text-slate-700 border-slate-300"
@@ -629,31 +629,31 @@ export default function SecondHandDetailPage({
               <span
                 className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${pubBadge.className}`}
               >
-                <Globe className="h-3 w-3 shrink-0" />
+                <Globe className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{pubBadge.shortLabel}</span>
               </span>
 
               {cycle.isVerified ? (
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 inline-flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3 shrink-0" />
+                  <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Verified</span>
                 </span>
               ) : (
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 inline-flex items-center gap-1">
-                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                  <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>Unverified</span>
                 </span>
               )}
             </div>
 
-            <h1 className="text-base sm:text-xl font-bold text-slate-900 mt-1.5 leading-snug line-clamp-2">
+            <h1 className="text-base sm:text-xl font-bold text-slate-900 mt-1.5 leading-snug break-words">
               {cycle.name}
             </h1>
           </div>
         </div>
 
         {/* Action Row: Side-by-Side 2-Col Grid on Mobile, Flex Row on Desktop */}
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1 border-t border-slate-100 sm:border-t-0 sm:pt-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-2 border-t border-slate-100 sm:border-t-0 sm:pt-0">
           <a
             href={`${
               typeof window !== "undefined" && window.location.hostname === "localhost"
@@ -662,9 +662,9 @@ export default function SecondHandDetailPage({
             }/garage/bike/${encodeURIComponent(cycle.sku)}?sir=1`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+            className="inline-flex min-h-[44px] sm:min-h-[36px] items-center justify-center gap-1.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-900 transition-colors focus-ring"
           >
-            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">
               {isLiveOnWebsite ? "View on Website" : "Website Preview"}
             </span>
@@ -672,15 +672,16 @@ export default function SecondHandDetailPage({
 
           {isOwnerApprover && (
             <Button
+              type="button"
               size="sm"
               onClick={() => handlePublicationAction("PUBLISH")}
               disabled={publishingAction !== null}
-              className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs h-9 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] bg-green-700 hover:bg-green-800 text-white font-semibold rounded-lg text-xs"
             >
               {publishingAction === "PUBLISH" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5 shrink-0" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5 shrink-0" aria-hidden="true" />
               ) : (
-                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5 shrink-0" />
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5 shrink-0" aria-hidden="true" />
               )}
               <span className="truncate">
                 {isLiveOnWebsite && !hasInvalidatedSnapshot
@@ -697,7 +698,7 @@ export default function SecondHandDetailPage({
       {/* Eliminates endless 3,000px vertical scrolling on phones               */}
       {/* ===================================================================== */}
       <div
-        className="lg:hidden bg-white border border-slate-200 rounded-2xl p-1.5 mb-3.5 shadow-2xs grid grid-cols-4 gap-1"
+        className="lg:hidden bg-slate-100 border border-slate-200 rounded-lg p-1 mb-3.5 grid grid-cols-4 gap-1"
         role="tablist"
         aria-label="Cycle sections"
       >
@@ -717,10 +718,10 @@ export default function SecondHandDetailPage({
               role="tab"
               aria-selected={active}
               onClick={() => setMobileTab(tab.id)}
-              className={`py-2 px-1.5 rounded-xl text-[11px] font-bold transition text-center truncate cursor-pointer ${
+              className={`min-h-[44px] px-1.5 rounded-md text-[11px] font-bold transition-colors text-center truncate focus-ring ${
                 active
-                  ? "bg-slate-900 text-white shadow-2xs"
-                  : "text-slate-600 hover:bg-slate-100"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
               }`}
             >
               {tab.label}
@@ -890,25 +891,30 @@ export default function SecondHandDetailPage({
                 </div>
 
                 {/* Add Photo URL Box */}
-                <div className="sm:col-span-5 bg-slate-50 rounded-xl p-3 border border-slate-200">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <div className="sm:col-span-5 bg-slate-50 rounded-lg p-3 border border-slate-200">
+                  <label htmlFor="sh-add-photo-url" className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Add Photo URL
                   </label>
                   <div className="flex gap-1.5">
                     <Input
+                      id="sh-add-photo-url"
                       placeholder="https://... or /images/..."
                       value={newPhotoInput}
                       onChange={(e) => setNewPhotoInput(e.target.value)}
-                      className="text-xs h-9 bg-white"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className="text-xs min-h-[44px] sm:min-h-[36px] bg-white"
                     />
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
+                      aria-label="Add photo URL"
                       onClick={handleAddPhoto}
-                      className="h-9 px-3 shrink-0 cursor-pointer"
+                      className="min-h-[44px] sm:min-h-[36px] px-3 shrink-0"
                     >
-                      <Plus className="h-4 w-4" />
+                      <Plus className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
                 </div>
@@ -1441,24 +1447,32 @@ export default function SecondHandDetailPage({
               {/* ServiceJob & PKB Link Row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="sh-job-token" className="block text-xs font-semibold text-slate-700 mb-1">
                     Job Card # (Optional)
                   </label>
                   <Input
+                    id="sh-job-token"
                     value={serviceJobTokenInput}
                     onChange={(e) => setServiceJobTokenInput(e.target.value)}
                     placeholder="e.g. BCH-0412"
-                    className="text-xs font-mono"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    className="text-xs font-mono tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="sh-pkb-slug" className="block text-xs font-semibold text-slate-700 mb-1">
                     Catalog Spec Slug (Optional)
                   </label>
                   <Input
+                    id="sh-pkb-slug"
                     value={pkbModelSlugInput}
                     onChange={(e) => setPkbModelSlugInput(e.target.value)}
                     placeholder="e.g. trek-marlin-5-29t"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     className="text-xs font-mono"
                   />
                 </div>
@@ -1735,15 +1749,23 @@ export default function SecondHandDetailPage({
                   />
                   <Input
                     placeholder="Buyer Phone (optional)"
+                    type="tel"
+                    inputMode="tel"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={soldToPhone}
                     onChange={(e) => setSoldToPhone(e.target.value)}
-                    className="bg-white text-xs"
+                    className="bg-white text-xs tabular-nums"
                   />
                   <Input
                     placeholder="Zoho Invoice # (optional)"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={soldInvoiceNo}
                     onChange={(e) => setSoldInvoiceNo(e.target.value)}
-                    className="bg-white text-xs"
+                    className="bg-white text-xs font-mono tabular-nums"
                   />
                   <div className="flex gap-2">
                     <Button
@@ -1856,7 +1878,7 @@ export default function SecondHandDetailPage({
       {/* STICKY MOBILE BOTTOM ACTION BAR (< 1024px)                            */}
       {/* Gives 1-tap Save Draft & Approve/Publish from any tab on mobile       */}
       {/* ===================================================================== */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-3 py-2.5 shadow-lg">
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-3 pt-2.5 pb-safe">
         <div className="max-w-lg mx-auto grid grid-cols-2 gap-2">
           <Button
             type="button"
@@ -1864,12 +1886,12 @@ export default function SecondHandDetailPage({
             size="sm"
             onClick={() => handlePublicationAction("SAVE_DRAFT")}
             disabled={publishingAction !== null}
-            className="w-full h-10 text-xs font-bold rounded-xl cursor-pointer"
+            className="w-full min-h-[44px] text-xs font-bold rounded-lg"
           >
             {publishingAction === "SAVE_DRAFT" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" />
             ) : (
-              <Save className="h-3.5 w-3.5 mr-1.5" />
+              <Save className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
             )}
             Save Draft
           </Button>
@@ -1880,12 +1902,12 @@ export default function SecondHandDetailPage({
               size="sm"
               onClick={() => handlePublicationAction("PUBLISH")}
               disabled={publishingAction !== null}
-              className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              className="w-full min-h-[44px] bg-green-700 hover:bg-green-800 text-white text-xs font-bold rounded-lg"
             >
               {publishingAction === "PUBLISH" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" />
               ) : (
-                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
               )}
               {isLiveOnWebsite ? "Update Website" : "Approve & Publish"}
             </Button>
@@ -1895,7 +1917,7 @@ export default function SecondHandDetailPage({
               size="sm"
               onClick={() => handlePublicationAction("SUBMIT_FOR_APPROVAL")}
               disabled={publishingAction !== null}
-              className="w-full h-10 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+              className="w-full min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg"
             >
               Send for Approval
             </Button>

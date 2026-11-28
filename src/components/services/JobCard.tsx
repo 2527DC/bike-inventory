@@ -62,19 +62,32 @@ export default function JobCard({
   };
 
   return (
-    <div className={`job-card rounded-2xl p-4 mb-3 shadow-sm border-l-4 ${statusConfig?.bgLight || "bg-white"}`}
-      style={{ borderLeftColor: statusConfig?.hex || "#9ca3af" }}>
+    <div
+      className="job-card rounded-lg border border-slate-200 border-l-4 bg-white p-4 mb-3"
+      style={{ borderLeftColor: statusConfig?.hex || "#94a3b8" }}
+    >
       {/* Top row: token + status */}
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <span className="text-2xl">{typeConfig?.emoji || "🔧"}</span>
-          <div>
-            <span className="font-bold text-lg">{job.tokenNumber}</span>
-            {job.priority > 0 && <span className="ml-1 text-red-500">🔴</span>}
+      <div className="flex items-center justify-between gap-2 mb-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-lg shrink-0" aria-hidden="true">{typeConfig?.emoji || "🔧"}</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="font-mono font-bold text-base sm:text-lg text-slate-900 tabular-nums">
+              {job.tokenNumber}
+            </span>
+            {job.priority > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-[10px] font-bold uppercase tracking-wide">
+                Priority
+              </span>
+            )}
           </div>
         </div>
-        <span className={`status-pill px-3 py-1 rounded-full text-sm font-semibold text-white ${statusConfig?.color || "bg-gray-400"}`}>
-          {statusConfig?.emoji} {statusConfig?.label}
+        <span
+          className={`status-pill inline-flex min-h-[24px] items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold text-white shrink-0 ${
+            statusConfig?.color || "bg-slate-500"
+          }`}
+        >
+          <span aria-hidden="true">{statusConfig?.emoji}</span>
+          <span>{statusConfig?.label}</span>
         </span>
       </div>
 
@@ -84,37 +97,49 @@ export default function JobCard({
       )}
 
       {/* Bike + Customer */}
-      <div className="mb-2">
-        <div className="text-lg font-semibold">🚲 {job.bikeType}</div>
-        <div className="flex items-center justify-between">
-          <div className="text-gray-600">👤 {job.customer.name}</div>
+      <div className="mb-2.5 space-y-1">
+        <div className="text-sm sm:text-base font-bold text-slate-900 break-words">
+          {job.bikeType}
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-xs sm:text-sm font-medium text-slate-600 truncate">
+            {job.customer.name}
+          </div>
           {job.customer.phone && job.customer.phone !== "0000000000" && (
             <a
               href={`tel:+91${job.customer.phone}`}
-              className="flex items-center gap-1.5 bg-green-50 border border-green-200 text-green-700 font-bold px-3 py-1.5 rounded-full text-xs active:scale-95 transition-transform"
+              className="inline-flex min-h-[40px] sm:min-h-[32px] items-center gap-1.5 bg-green-50 border border-green-200 text-green-800 hover:bg-green-100 font-semibold px-3 rounded-lg text-xs transition-colors focus-ring shrink-0"
             >
-              📞 Call
+              <span aria-hidden="true">📞</span> Call
             </a>
           )}
         </div>
         {job.complaint && (
-          <div className="text-gray-500 text-sm mt-1">💬 {job.complaint}</div>
+          <div className="text-slate-600 text-xs sm:text-sm bg-slate-50 border border-slate-100 rounded-md px-2.5 py-1.5 mt-1">
+            {job.complaint}
+          </div>
         )}
         {job.partsNeeded ? (
-          <div className="mt-2 bg-orange-50 border border-orange-200 rounded-xl p-2.5">
-            <div className="text-xs font-bold text-orange-700 mb-1">🔧 Parts & Services</div>
+          <div className="mt-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-slate-600 mb-1">
+              Parts &amp; Services
+            </div>
             {job.partsNeeded.split(", ").map((item, i) => (
-              <div key={i} className="text-sm text-orange-800 py-0.5">• {item}</div>
+              <div key={i} className="text-xs sm:text-sm text-slate-800 py-0.5 tabular-nums">
+                • {item}
+              </div>
             ))}
           </div>
         ) : job.amount != null && job.amount > 0 && job.status !== "DELIVERED" && (
-          <div className="mt-2 bg-red-50 border border-red-200 rounded-xl p-2 flex items-center justify-between">
-            <span className="text-xs font-bold text-red-600">⚠️ No breakdown added</span>
-            <span className="text-xs text-red-500">Use "Add Parts" to update</span>
+          <div className="mt-2 bg-red-50 border border-red-200 rounded-lg p-2.5 flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-bold text-red-700">No breakdown added</span>
+            <span className="text-[11px] text-red-600">Use &ldquo;Add Parts&rdquo; to update</span>
           </div>
         )}
         {job.holdReason && job.status === "PARTS_NEEDED" && (
-          <div className="text-red-600 text-sm mt-1 font-medium">📌 Hold: {job.holdReason}</div>
+          <div className="text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5 text-xs font-semibold mt-1">
+            Hold: {job.holdReason}
+          </div>
         )}
       </div>
 
@@ -135,10 +160,10 @@ export default function JobCard({
         // READY + overdue = client hasn't picked up
         if (job.status === "READY" && isOverdue) {
           return (
-            <div className="bg-purple-600 text-white rounded-xl px-3 py-2 mb-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-black">📞 Not picked up — {absDays} day{absDays > 1 ? "s" : ""} past due</span>
-                <span className="text-sm font-bold">Due: {dateStr}</span>
+            <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-lg px-3 py-2 mb-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
+                <span>Not picked up — {absDays} day{absDays > 1 ? "s" : ""} past due</span>
+                <span>Due: {dateStr}</span>
               </div>
             </div>
           );
@@ -147,10 +172,10 @@ export default function JobCard({
         // READY + due today = ready for pickup today
         if (job.status === "READY" && isDueToday) {
           return (
-            <div className="bg-green-600 text-white rounded-xl px-3 py-2 mb-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-black">✅ Ready — pickup due today</span>
-                <span className="text-sm font-bold">{dateStr}</span>
+            <div className="bg-green-50 border border-green-200 text-green-800 rounded-lg px-3 py-2 mb-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
+                <span>Ready — pickup due today</span>
+                <span>{dateStr}</span>
               </div>
             </div>
           );
@@ -159,54 +184,58 @@ export default function JobCard({
         // Pending/Hold + overdue = work not done, past deadline
         if (isOverdue) {
           return (
-            <div className="bg-red-600 text-white rounded-xl px-3 py-2 mb-2 animate-pulse">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-black">🚨 OVERDUE by {absDays} day{absDays > 1 ? "s" : ""}</span>
-                <span className="text-sm font-bold">Due: {dateStr}</span>
+            <div className="bg-red-600 text-white rounded-lg px-3 py-2 mb-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
+                <span>OVERDUE by {absDays} day{absDays > 1 ? "s" : ""}</span>
+                <span>Due: {dateStr}</span>
               </div>
             </div>
           );
         }
         if (isDueToday) {
           return (
-            <div className="bg-orange-500 text-white rounded-xl px-3 py-2 mb-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-black">⚠️ DUE TODAY</span>
-                <span className="text-sm font-bold">{dateStr}</span>
+            <div className="bg-amber-500 text-white rounded-lg px-3 py-2 mb-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
+                <span>DUE TODAY</span>
+                <span>{dateStr}</span>
               </div>
             </div>
           );
         }
         return (
-          <div className="bg-blue-50 rounded-xl px-3 py-2 mb-2 flex items-center justify-between">
-            <span className="text-sm font-bold text-blue-700">📅 Due: {dateStr}</span>
-            <span className="text-xs text-blue-500">{diffDays} day{diffDays > 1 ? "s" : ""} left</span>
+          <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 mb-2.5 flex items-center justify-between gap-2 tabular-nums">
+            <span className="text-xs font-bold text-blue-800">Due: {dateStr}</span>
+            <span className="text-xs font-medium text-blue-700">{diffDays} day{diffDays > 1 ? "s" : ""} left</span>
           </div>
         );
       })()}
 
       {/* Amount — prominent display */}
       {job.amount != null && (
-        <div className="bg-green-50 rounded-xl px-3 py-2 mb-2 flex items-center justify-between">
-          <span className="text-sm font-bold text-green-700">💰 Payable</span>
-          <span className="text-lg font-black text-green-800">₹{job.amount.toLocaleString("en-IN")}</span>
+        <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 mb-2.5 flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-[0.04em] text-slate-500">Payable</span>
+          <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">
+            ₹{job.amount.toLocaleString("en-IN")}
+          </span>
         </div>
       )}
 
       {/* Bottom row: mechanic + time */}
-      <div className="flex items-center justify-between text-sm text-gray-500">
+      <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
         <div className="flex items-center gap-2">
           {job.mechanic ? (
-            <span className="bg-gray-100 px-2 py-1 rounded-full">
+            <span className="bg-slate-100 border border-slate-200 text-slate-800 font-semibold px-2.5 py-1 rounded-full">
               {job.mechanic.emoji} {job.mechanic.name}
             </span>
           ) : (
-            <span className="bg-red-50 text-red-500 px-2 py-1 rounded-full">❓ Unassigned</span>
+            <span className="bg-red-50 border border-red-200 text-red-700 font-semibold px-2.5 py-1 rounded-full">
+              Unassigned
+            </span>
           )}
         </div>
-        <div className="text-right">
-          <div className="text-gray-400 text-xs">{timeSince(job.receivedAt)}</div>
-          <div className="text-gray-400 text-[10px]">
+        <div className="text-right tabular-nums">
+          <div className="text-slate-600 font-medium text-xs">{timeSince(job.receivedAt)}</div>
+          <div className="text-slate-400 text-[10px]">
             {new Date(job.receivedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "Asia/Kolkata" })}{" "}
             {new Date(job.receivedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}
           </div>
@@ -215,19 +244,23 @@ export default function JobCard({
 
       {/* Bill number — shown when billing has entered it */}
       {job.zohoInvoiceId && job.status === "READY" && (
-        <div className="bg-green-50 border border-green-200 rounded-xl p-3 mt-2 flex items-center justify-between">
+        <div className="bg-green-50 border border-green-200 rounded-lg p-3 mt-2.5 flex items-center justify-between">
           <div>
-            <div className="text-xs font-bold text-green-600">🧾 Zoho Bill</div>
-            <div className="text-green-800 font-mono font-bold text-base">{job.zohoInvoiceId}</div>
+            <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-green-700">Zoho Bill</div>
+            <div className="text-green-900 font-mono font-bold text-sm sm:text-base tabular-nums">{job.zohoInvoiceId}</div>
           </div>
-          <span className="text-green-600 text-xs font-bold bg-green-100 px-2 py-1 rounded-full">BILLED</span>
+          <span className="text-green-800 text-[11px] font-bold bg-green-100 border border-green-200 px-2 py-0.5 rounded-full">
+            BILLED
+          </span>
         </div>
       )}
 
       {/* After-service photos */}
       {job.afterPhotos && job.afterPhotos.length > 0 && (
-        <div className="mt-2">
-          <div className="text-xs font-bold text-purple-700 mb-1">📸 After Service Photos</div>
+        <div className="mt-2.5">
+          <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-slate-600 mb-1.5">
+            After Service Photos
+          </div>
           <BlobPhotos jobId={job.id} count={job.afterPhotos.length} large={largePhotos} onRefresh={onRefresh} photoType="after" />
         </div>
       )}
@@ -239,7 +272,7 @@ export default function JobCard({
 
       {/* Action buttons — for non-DELIVERED transitions */}
       {showActions && nextStatuses.length > 0 && onStatusChange && (
-        <div className="flex gap-2 mt-3">
+        <div className="flex gap-2 mt-3 flex-wrap">
           {nextStatuses
             .filter((s) => s !== "DELIVERED") // DELIVERED handled by review flow below
             .filter((s) => s !== "RECEIVED" || (showUndo && job.status === "READY")) // Undo only for managers
@@ -248,8 +281,9 @@ export default function JobCard({
               return (
                 <button
                   key={next}
+                  type="button"
                   onClick={() => onStatusChange(job.id, next)}
-                  className={`tap-target flex-1 ${nextConfig?.color} text-white font-bold py-3 rounded-xl text-lg active:scale-95 transition-transform`}
+                  className={`flex-1 min-h-[44px] ${nextConfig?.color || "bg-slate-900"} text-white font-bold px-4 py-2.5 rounded-lg text-sm transition-colors focus-ring`}
                 >
                   {nextConfig?.emoji} {nextConfig?.label}
                 </button>
@@ -261,8 +295,9 @@ export default function JobCard({
       {/* Add Parts button for active jobs — including READY for walk-in spares */}
       {showActions && onAddParts && job.status !== "DELIVERED" && (
         <button
+          type="button"
           onClick={() => onAddParts(job.id, job.amount)}
-          className="w-full mt-2 bg-orange-50 text-orange-700 font-bold py-2.5 rounded-xl text-sm active:scale-95 transition-transform border border-orange-200"
+          className="w-full min-h-[44px] mt-2 bg-white hover:bg-slate-50 text-slate-900 font-semibold py-2.5 rounded-lg text-xs sm:text-sm border border-slate-300 transition-colors focus-ring"
         >
           🔩 Add Parts / Update Bill
         </button>
@@ -275,9 +310,9 @@ export default function JobCard({
 
       {/* Show saved notes read-only for mechanics */}
       {job.notes && hideDeliverFlow && (
-        <div className="mt-2 bg-yellow-50 border border-yellow-200 rounded-xl p-2.5">
-          <div className="text-xs font-bold text-yellow-700 mb-0.5">📝 Notes</div>
-          <div className="text-sm text-yellow-800">{job.notes}</div>
+        <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+          <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-amber-800 mb-0.5">Notes</div>
+          <div className="text-xs sm:text-sm text-amber-900">{job.notes}</div>
         </div>
       )}
 
@@ -289,13 +324,14 @@ export default function JobCard({
         if (daysSince < 3 || job.customer.phone === "0000000000") return null;
         return (
           <button
+            type="button"
             onClick={() => {
               const url = getPickupReminderUrl(job.customer.phone, job.customer.name, job.tokenNumber, daysSince, readyBikeCount || 40);
               if (url) window.open(url, "_blank");
             }}
-            className="w-full mt-2 bg-red-500 text-white font-bold py-2.5 rounded-xl text-sm active:scale-95 transition-transform animate-pulse"
+            className="w-full min-h-[44px] mt-2 bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 rounded-lg text-xs sm:text-sm transition-colors focus-ring tabular-nums"
           >
-            📢 Send Pickup Reminder ({daysSince} days waiting)
+            Send Pickup Reminder ({daysSince} days waiting)
           </button>
         );
       })()}
@@ -307,8 +343,8 @@ export default function JobCard({
 
       {/* Mechanic sees a message instead */}
       {job.status === "READY" && hideDeliverFlow && (
-        <div className="mt-3 bg-green-50 border border-green-200 rounded-xl p-3 text-center">
-          <p className="text-sm font-medium text-green-700">✅ Marked Ready — staff will handle delivery</p>
+        <div className="mt-3 bg-green-50 border border-green-200 rounded-lg p-3 text-center">
+          <p className="text-xs sm:text-sm font-semibold text-green-800">Marked Ready — staff will handle delivery</p>
         </div>
       )}
 
@@ -316,15 +352,16 @@ export default function JobCard({
       {job.status === "DELIVERED" && !hideDeliverFlow && (
         <div className="mt-3">
           <button
+            type="button"
             onClick={() => {
               const reviewUrl = `${window.location.origin}/review/${job.tokenNumber}`;
               const msg = `Hi ${job.customer.name}! 🚲 Your bike service (${job.tokenNumber}) is complete. Please leave a review: ${reviewUrl}`;
               const waUrl = `https://wa.me/91${job.customer.phone}?text=${encodeURIComponent(msg)}`;
               window.open(waUrl, "_blank");
             }}
-            className="w-full bg-green-100 text-green-700 font-bold py-2.5 rounded-xl text-sm active:scale-95 transition-transform"
+            className="w-full min-h-[44px] bg-green-50 border border-green-200 hover:bg-green-100 text-green-800 font-semibold py-2.5 rounded-lg text-xs sm:text-sm transition-colors focus-ring"
           >
-            📱 Send Review Link via WhatsApp
+            Send Review Link via WhatsApp
           </button>
         </div>
       )}
@@ -461,19 +498,21 @@ function BlobPhotos({ jobId, count, large = false, onRefresh, photoType = "inwar
     return (
       <div className="mb-3">
         {viewingUrl && <PhotoViewer url={viewingUrl} onClose={() => setViewingUrl(null)} />}
-        <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2" style={{ scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+        <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 scrollbar-hide">
           {urls.map((url, i) => (
-            <div key={i} className="relative flex-shrink-0 snap-center">
+            <div key={i} className="relative shrink-0 snap-center">
               <img
                 src={url}
                 alt={`Bike ${i + 1}`}
-                className="w-[80vw] rounded-xl object-cover border border-gray-200 cursor-zoom-in"
+                className="w-[74vw] sm:w-64 max-h-56 rounded-lg object-cover border border-slate-200 cursor-zoom-in"
                 onClick={() => setViewingUrl(url)}
               />
               <button
+                type="button"
+                aria-label={`Delete photo ${i + 1}`}
                 onClick={(e) => { e.stopPropagation(); handleDelete(i); }}
                 disabled={deleting === i}
-                className="absolute top-2 right-2 bg-red-500 text-white w-7 h-7 rounded-full text-xs font-bold shadow-lg active:scale-90 transition-transform disabled:opacity-50"
+                className="absolute top-2 right-2 bg-red-600 text-white w-8 h-8 rounded-full text-xs font-bold disabled:opacity-50"
               >
                 {deleting === i ? "..." : "✕"}
               </button>
@@ -483,7 +522,7 @@ function BlobPhotos({ jobId, count, large = false, onRefresh, photoType = "inwar
         {urls.length > 1 && (
           <div className="flex justify-center gap-1.5 mt-1.5">
             {urls.map((_, i) => (
-              <div key={i} className="w-2 h-2 rounded-full bg-gray-300" />
+              <div key={i} className="w-2 h-2 rounded-full bg-slate-300" />
             ))}
           </div>
         )}
@@ -1004,15 +1043,20 @@ function ZohoInvoiceCheck({
           onChange={(e) => setInvoiceNum(e.target.value)}
           placeholder="e.g. INV/25/017869"
           autoFocus
-          className="flex-1 border-2 border-gray-200 rounded-xl px-4 py-3 text-base font-medium focus:border-gray-800 focus:outline-none"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          className="flex-1 min-h-[44px] border border-slate-300 bg-white rounded-lg px-3.5 py-2.5 text-sm font-mono font-medium text-slate-900 tabular-nums focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
           onKeyDown={(e) => e.key === "Enter" && searchByNumber()}
         />
         <button
+          type="button"
+          aria-label="Verify Zoho invoice"
           onClick={searchByNumber}
           disabled={loading || !invoiceNum.trim()}
-          className="bg-gray-800 text-white font-bold px-5 py-3 rounded-xl text-base active:scale-95 transition-transform disabled:bg-gray-300"
+          className="min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 rounded-lg text-sm disabled:opacity-40 focus-ring"
         >
-          {loading ? "..." : "🔍"}
+          {loading ? "..." : "Verify"}
         </button>
       </div>
 

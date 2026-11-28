@@ -1,16 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
-  Sparkles, Loader2, Check, X, AlertTriangle, ArrowLeft, ExternalLink,
-  BarChart3, RefreshCw, Zap, Clock, Coins, Layers, ArrowUpRight,
+  Sparkles, Loader2, Check, X, AlertTriangle, ExternalLink,
+  BarChart3, RefreshCw, Zap, Clock, Coins, Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { usePermissions } from "@/lib/use-permissions";
 import type { AiProviderKey } from "@/lib/ai/models";
@@ -297,37 +297,47 @@ export default function AiSettingsPage() {
     const unsavedKey = draft.apiKey.trim() !== "";
 
     return (
-      <Card key={p.key}>
+      <Card
+        key={p.key}
+        className={`border-l-4 ${
+          p.isActive && p.isConnected
+            ? "border-l-green-600"
+            : p.isActive
+              ? "border-l-amber-500"
+              : "border-l-slate-300"
+        }`}
+      >
         <CardContent className="p-4">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-              <Sparkles className="h-4.5 w-4.5 text-slate-600" />
+            <div className="h-9 w-9 rounded-md bg-slate-100 flex items-center justify-center shrink-0" aria-hidden="true">
+              <Sparkles className="h-4 w-4 text-slate-700" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-slate-900">{p.label}</p>
-              <p className="text-[11px] text-slate-500 truncate">
+              <p className="text-sm font-bold text-slate-900">{p.label}</p>
+              <p className="text-[11px] text-slate-500 tabular-nums">
                 {p.hasApiKey ? "Key saved" : "No key saved"}
                 {p.lastTestedAt && (
                   <> · last tested {new Date(p.lastTestedAt).toLocaleString()}</>
                 )}
               </p>
             </div>
-            <span
-              className={`text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
+            <Badge
+              variant={
                 p.isActive && p.isConnected
-                  ? "bg-green-100 text-green-800"
+                  ? "success"
                   : p.isActive
-                    ? "bg-amber-100 text-amber-800"
-                    : "bg-slate-100 text-slate-500"
-              }`}
+                    ? "warning"
+                    : "default"
+              }
+              className="shrink-0"
             >
               {p.isActive && p.isConnected ? "Live" : p.isActive ? "Live · untested" : "Not live"}
-            </span>
+            </Badge>
           </div>
 
-          <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
-            <div className="flex items-center gap-2">
-              <label htmlFor={`${p.key}-model`} className="text-[11px] text-slate-500 w-32 shrink-0">
+          <div className="mt-3.5 pt-3.5 border-t border-slate-100 space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+              <label htmlFor={`${p.key}-model`} className="text-xs font-medium text-slate-600 sm:w-32 shrink-0">
                 Model
               </label>
               <select
@@ -335,7 +345,7 @@ export default function AiSettingsPage() {
                 value={draft.model}
                 onChange={(e) => setDraft(p.key, { model: e.target.value })}
                 disabled={!canEdit || anyBusy}
-                className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs focus-ring disabled:opacity-50"
+                className="min-h-[44px] sm:min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-900 focus-ring disabled:opacity-50"
               >
                 {p.models.map((m) => (
                   <option key={m.id} value={m.id}>{m.label}</option>
@@ -343,82 +353,100 @@ export default function AiSettingsPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <label htmlFor={`${p.key}-key`} className="text-[11px] text-slate-500 w-32 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+              <label htmlFor={`${p.key}-key`} className="text-xs font-medium text-slate-600 sm:w-32 shrink-0">
                 API key
               </label>
               <Input
                 id={`${p.key}-key`}
                 type="password"
                 autoComplete="new-password"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={draft.apiKey}
                 onChange={(e) => setDraft(p.key, { apiKey: e.target.value })}
                 placeholder={p.hasApiKey ? "A key is saved — paste a new one to replace it" : p.keyHint}
                 disabled={!canEdit || anyBusy}
-                className="h-8 text-xs"
+                className="min-h-[44px] sm:min-h-[38px] text-xs sm:text-sm font-mono"
               />
             </div>
-            <div className="flex items-center gap-2">
-              <span className="w-32 shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:inline-block sm:w-32 shrink-0" aria-hidden="true" />
               <a
                 href={p.keyUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-[10px] text-slate-500 hover:text-slate-900 focus-ring rounded"
+                className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 focus-ring rounded"
               >
-                Get a key <ExternalLink className="h-3 w-3" />
+                Get a key <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
             </div>
 
             {!p.supports.pdf && (
-              <p className="text-[10px] text-amber-700 leading-relaxed bg-amber-50 rounded-lg p-2">
+              <p className="text-xs text-amber-800 leading-relaxed bg-amber-50 border border-amber-200 rounded-lg p-2.5">
                 Cannot read PDF documents — the catalogue import needs another provider
               </p>
             )}
 
             {p.lastTestError && !result && (
-              <p className="text-[10px] text-red-700 leading-relaxed bg-red-50 rounded-lg p-2">
+              <p className="text-xs text-red-700 leading-relaxed bg-red-50 border border-red-200 rounded-lg p-2.5">
                 <strong>Last test failed:</strong> {p.lastTestError}
               </p>
             )}
 
             {result && (
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                 {result.ok ? (
-                  <Check className="h-3.5 w-3.5 text-green-600 shrink-0 mt-0.5" />
+                  <Check className="h-4 w-4 text-green-600 shrink-0 mt-0.5" aria-hidden="true" />
                 ) : (
-                  <X className="h-3.5 w-3.5 text-red-600 shrink-0 mt-0.5" />
+                  <X className="h-4 w-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
                 )}
                 <div className="min-w-0">
-                  <p className="text-[11px] text-slate-700">
+                  <p className="text-xs font-medium text-slate-800 tabular-nums">
                     {result.ok ? `Answered in ${result.latencyMs} ms` : result.error || "Test failed"}
                   </p>
-                  <p className="text-[10px] text-slate-500">{result.model}</p>
+                  <p className="text-[11px] font-mono text-slate-500">{result.model}</p>
                 </div>
               </div>
             )}
 
             <div className="flex flex-wrap gap-2 pt-1">
-              <Button onClick={() => void save(p)} disabled={!canEdit || anyBusy}>
-                {mine === "save" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              <Button
+                type="button"
+                onClick={() => void save(p)}
+                disabled={!canEdit || anyBusy}
+                className="min-h-[44px] sm:min-h-[36px] bg-slate-900 hover:bg-slate-800 text-white"
+              >
+                {mine === "save" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                 {mine === "save" ? "Saving..." : "Save"}
               </Button>
               {p.hasApiKey && (
-                <Button variant="outline" onClick={() => void removeKey(p)} disabled={!canEdit || anyBusy}>
-                  {mine === "remove" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void removeKey(p)}
+                  disabled={!canEdit || anyBusy}
+                  className="min-h-[44px] sm:min-h-[36px]"
+                >
+                  {mine === "remove" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                   Remove key
                 </Button>
               )}
               <Button
+                type="button"
                 variant="outline"
                 onClick={() => void runTest(p)}
                 disabled={!canEdit || anyBusy || unsavedKey}
                 title={unsavedKey ? "Save the key first" : undefined}
+                className="min-h-[44px] sm:min-h-[36px]"
               >
-                {mine === "test" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                {mine === "test" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                 Test
               </Button>
               <Button
+                type="button"
+                variant={p.isActive ? "outline" : "default"}
                 onClick={() => void activate(p)}
                 disabled={!canApprove || anyBusy || p.isActive || !p.hasApiKey || unsavedKey}
                 title={
@@ -432,18 +460,19 @@ export default function AiSettingsPage() {
                           ? "Needs the approve permission"
                           : undefined
                 }
+                className="min-h-[44px] sm:min-h-[36px]"
               >
-                {mine === "activate" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                {mine === "activate" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                 {p.isActive ? "Live" : "Make live"}
               </Button>
             </div>
 
             {unsavedKey && (
-              <p className="text-[10px] text-slate-500">Save the key before testing it.</p>
+              <p className="text-[11px] text-slate-500">Save the key before testing it.</p>
             )}
 
             {!canEdit && (
-              <p className="text-[10px] text-slate-400">
+              <p className="text-[11px] text-slate-400">
                 You can view these settings but not change them.
               </p>
             )}
@@ -456,7 +485,7 @@ export default function AiSettingsPage() {
   function renderAnalytics() {
     if (analyticsLoading && !analyticsData) {
       return (
-        <Card className="border border-slate-200">
+        <Card>
           <CardContent className="p-6">
             <SkeletonList count={4} />
           </CardContent>
@@ -466,9 +495,9 @@ export default function AiSettingsPage() {
 
     if (analyticsError && !analyticsData) {
       return (
-        <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between">
+        <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-4 flex items-center justify-between gap-2">
           <span>{analyticsError}</span>
-          <Button size="sm" variant="outline" onClick={() => void loadAnalytics(analyticsRange)}>
+          <Button type="button" size="sm" variant="outline" onClick={() => void loadAnalytics(analyticsRange)}>
             Retry
           </Button>
         </div>
@@ -486,8 +515,8 @@ export default function AiSettingsPage() {
     return (
       <div className="space-y-4">
         {/* Filter bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <search className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg overflow-x-auto scrollbar-hide">
             {(
               [
                 { id: "today", label: "Today" },
@@ -501,9 +530,9 @@ export default function AiSettingsPage() {
                 key={r.id}
                 type="button"
                 onClick={() => setAnalyticsRange(r.id)}
-                className={`px-3 py-1 text-xs rounded-lg font-medium transition-all ${
+                className={`min-h-[40px] sm:min-h-[32px] px-3 text-xs rounded-md font-semibold transition-colors whitespace-nowrap focus-ring ${
                   analyticsRange === r.id
-                    ? "bg-white text-slate-900 shadow-sm"
+                    ? "bg-slate-900 text-white"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -513,96 +542,63 @@ export default function AiSettingsPage() {
           </div>
 
           <Button
+            type="button"
             size="sm"
             variant="outline"
             onClick={() => void loadAnalytics(analyticsRange)}
             disabled={analyticsLoading}
-            className="h-8 text-xs gap-1.5 border-slate-200 hover:bg-slate-50"
+            className="min-h-[40px] sm:min-h-[34px] text-xs gap-1.5 border-slate-200 hover:bg-slate-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${analyticsLoading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${analyticsLoading ? "animate-spin" : ""}`} aria-hidden="true" />
             Refresh
           </Button>
-        </div>
+        </search>
 
         {/* 4 KPI Metric Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Card className="border border-slate-200 shadow-sm bg-white">
-            <CardContent className="p-4 space-y-1">
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-[11px] font-medium uppercase tracking-wider">Total Spend</span>
-                <Coins className="h-4 w-4 text-emerald-600" />
-              </div>
-              <div className="text-xl font-bold text-slate-900">
-                ₹{totalSpendInr.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
-                <span>${totalSpendUsd.toFixed(4)} USD</span>
-                <span className="text-[10px] text-slate-400">@ ₹85 / $1</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-slate-200 shadow-sm bg-white">
-            <CardContent className="p-4 space-y-1">
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-[11px] font-medium uppercase tracking-wider">Total Tokens</span>
-                <Zap className="h-4 w-4 text-amber-500" />
-              </div>
-              <div className="text-xl font-bold text-slate-900">
-                {summary?.totalTokens.toLocaleString() || 0}
-              </div>
-              <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                <span>In: {summary?.promptTokens.toLocaleString() || 0}</span>
-                <span>·</span>
-                <span>Out: {summary?.completionTokens.toLocaleString() || 0}</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-slate-200 shadow-sm bg-white">
-            <CardContent className="p-4 space-y-1">
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-[11px] font-medium uppercase tracking-wider">API Requests</span>
-                <Layers className="h-4 w-4 text-indigo-500" />
-              </div>
-              <div className="text-xl font-bold text-slate-900">
-                {summary?.totalCalls.toLocaleString() || 0}
-              </div>
-              <div className="flex items-center gap-1.5 text-[11px]">
-                <Badge variant={summary && summary.failedCalls > 0 ? "warning" : "success"} className="text-[10px] px-1.5 py-0">
-                  {summary?.successRate ?? 100}% Success
-                </Badge>
-                {summary && summary.failedCalls > 0 && (
-                  <span className="text-red-600 text-[10px]">{summary.failedCalls} failed</span>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-slate-200 shadow-sm bg-white">
-            <CardContent className="p-4 space-y-1">
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-[11px] font-medium uppercase tracking-wider">Avg Latency</span>
-                <Clock className="h-4 w-4 text-blue-500" />
-              </div>
-              <div className="text-xl font-bold text-slate-900">
-                {summary && summary.avgLatencyMs > 0 ? `${(summary.avgLatencyMs / 1000).toFixed(2)}s` : "0s"}
-              </div>
-              <div className="text-[11px] text-slate-500">
-                {summary?.avgLatencyMs || 0} ms response time
-              </div>
-            </CardContent>
-          </Card>
+          <KpiTile
+            label="Total Spend"
+            value={`₹${totalSpendInr.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            hint={`$${totalSpendUsd.toFixed(4)} USD (@ ₹85/$1)`}
+            tone="success"
+            icon={<Coins className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Total Tokens"
+            value={summary?.totalTokens.toLocaleString() || 0}
+            hint={`In: ${summary?.promptTokens.toLocaleString() || 0} · Out: ${summary?.completionTokens.toLocaleString() || 0}`}
+            tone="warning"
+            icon={<Zap className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="API Requests"
+            value={summary?.totalCalls.toLocaleString() || 0}
+            tone="info"
+            icon={<Layers className="h-4 w-4" />}
+            badge={
+              <Badge variant={summary && summary.failedCalls > 0 ? "warning" : "success"} className="text-[10px] px-1.5 py-0 tabular-nums">
+                {summary?.successRate ?? 100}% Success
+              </Badge>
+            }
+            hint={summary && summary.failedCalls > 0 ? `${summary.failedCalls} failed` : "All healthy"}
+          />
+          <KpiTile
+            label="Avg Latency"
+            value={summary && summary.avgLatencyMs > 0 ? `${(summary.avgLatencyMs / 1000).toFixed(2)}s` : "0s"}
+            hint={`${summary?.avgLatencyMs || 0} ms response time`}
+            tone="neutral"
+            icon={<Clock className="h-4 w-4" />}
+          />
         </div>
 
         {/* Breakdown by Feature & Provider in 2 columns */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Feature Spend Breakdown */}
-          <Card className="border border-slate-200 shadow-sm bg-white">
+          <Card>
             <CardContent className="p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Spend by Feature</h2>
-                <span className="text-[11px] text-slate-400">{byPurpose.length} features active</span>
+                <h2 className="text-xs font-bold text-slate-900 uppercase tracking-[0.04em]">Spend by Feature</h2>
+                <span className="text-[11px] text-slate-500 tabular-nums">{byPurpose.length} features active</span>
               </div>
 
               {byPurpose.length === 0 ? (
@@ -615,7 +611,7 @@ export default function AiSettingsPage() {
                       <div key={item.purpose} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-medium text-slate-800">{item.label}</span>
-                          <span className="font-semibold text-slate-900">
+                          <span className="font-semibold text-slate-900 tabular-nums">
                             ₹{item.costInr.toFixed(2)}{" "}
                             <span className="text-[10px] font-normal text-slate-400">(${item.costUsd.toFixed(4)})</span>
                           </span>
@@ -623,7 +619,7 @@ export default function AiSettingsPage() {
                         <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                           <div className="bg-slate-900 h-2 rounded-full transition-all" style={{ width: `${pct}%` }} />
                         </div>
-                        <div className="flex items-center justify-between text-[10px] text-slate-400">
+                        <div className="flex items-center justify-between text-[10px] text-slate-500 tabular-nums">
                           <span>{item.calls} requests · {item.tokens.toLocaleString()} tokens</span>
                           <span>{pct}% of spend</span>
                         </div>
@@ -636,11 +632,11 @@ export default function AiSettingsPage() {
           </Card>
 
           {/* Provider & Model Distribution */}
-          <Card className="border border-slate-200 shadow-sm bg-white">
+          <Card>
             <CardContent className="p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Provider & Model Spend</h2>
-                <span className="text-[11px] text-slate-400">{byProvider.length} models used</span>
+                <h2 className="text-xs font-bold text-slate-900 uppercase tracking-[0.04em]">Provider &amp; Model Spend</h2>
+                <span className="text-[11px] text-slate-500 tabular-nums">{byProvider.length} models used</span>
               </div>
 
               {byProvider.length === 0 ? (
@@ -650,20 +646,20 @@ export default function AiSettingsPage() {
                   {byProvider.map((item) => (
                     <div
                       key={`${item.providerKey}:${item.model}`}
-                      className="p-2.5 rounded-lg border border-slate-100 bg-slate-50 flex items-center justify-between"
+                      className="p-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-2"
                     >
-                      <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <Badge variant="default" className="text-[10px] uppercase font-semibold">
                             {item.providerKey}
                           </Badge>
-                          <span className="text-xs font-medium text-slate-800">{item.model}</span>
+                          <span className="text-xs font-mono font-medium text-slate-800">{item.model}</span>
                         </div>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-[10px] text-slate-500 tabular-nums">
                           {item.calls} calls · {item.tokens.toLocaleString()} tokens
                         </p>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right tabular-nums shrink-0">
                         <div className="text-xs font-bold text-slate-900">₹{item.costInr.toFixed(2)}</div>
                         <div className="text-[10px] text-slate-400">${item.costUsd.toFixed(4)}</div>
                       </div>
@@ -676,14 +672,16 @@ export default function AiSettingsPage() {
         </div>
 
         {/* Recent Call Logs Table */}
-        <Card className="border border-slate-200 shadow-sm bg-white">
+        <Card>
           <CardContent className="p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Recent AI Calls</h2>
+                <h2 id="recent-ai-calls-heading" className="text-xs font-bold text-slate-900 uppercase tracking-[0.04em]">
+                  Recent AI Calls
+                </h2>
                 <p className="text-[11px] text-slate-500">Audit trail of the last 50 requests</p>
               </div>
-              <Badge variant="default" className="text-[10px]">
+              <Badge variant="default" className="text-[10px] tabular-nums">
                 {recentLogs.length} logged
               </Badge>
             </div>
@@ -691,17 +689,22 @@ export default function AiSettingsPage() {
             {recentLogs.length === 0 ? (
               <p className="text-xs text-slate-400 py-8 text-center">No recent calls recorded yet.</p>
             ) : (
-              <div className="overflow-x-auto -mx-4 px-4">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-labelledby="recent-ai-calls-heading"
+                className="overflow-x-auto rounded-lg border border-slate-200"
+              >
                 <table className="w-full text-left text-xs text-slate-700 min-w-[650px]">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-[10px] uppercase text-slate-400">
-                      <th className="pb-2 font-medium">Timestamp</th>
-                      <th className="pb-2 font-medium">Feature</th>
-                      <th className="pb-2 font-medium">Model</th>
-                      <th className="pb-2 font-medium text-right">Tokens (In / Out)</th>
-                      <th className="pb-2 font-medium text-right">Cost</th>
-                      <th className="pb-2 font-medium text-right">Latency</th>
-                      <th className="pb-2 font-medium text-center">Status</th>
+                  <thead className="bg-slate-50 border-b border-slate-300 text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
+                    <tr>
+                      <th className="py-2.5 px-3">Timestamp</th>
+                      <th className="py-2.5 px-3">Feature</th>
+                      <th className="py-2.5 px-3">Model</th>
+                      <th className="py-2.5 px-3 text-right">Tokens (In / Out)</th>
+                      <th className="py-2.5 px-3 text-right">Cost</th>
+                      <th className="py-2.5 px-3 text-right">Latency</th>
+                      <th className="py-2.5 px-3 text-center">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -715,28 +718,28 @@ export default function AiSettingsPage() {
                       });
                       return (
                         <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="py-2.5 font-mono text-[10px] text-slate-500 whitespace-nowrap">{dateStr}</td>
-                          <td className="py-2.5">
+                          <td className="py-2.5 px-3 font-mono text-[10px] text-slate-500 tabular-nums whitespace-nowrap">{dateStr}</td>
+                          <td className="py-2.5 px-3">
                             <span className="font-medium text-slate-800">{item.label}</span>
                           </td>
-                          <td className="py-2.5 text-slate-600">
+                          <td className="py-2.5 px-3 text-slate-600">
                             <span className="font-mono text-[10px] bg-slate-100 px-1.5 py-0.5 rounded">
                               {item.model}
                             </span>
                           </td>
-                          <td className="py-2.5 text-right font-mono text-[11px] whitespace-nowrap">
+                          <td className="py-2.5 px-3 text-right font-mono text-[11px] tabular-nums whitespace-nowrap">
                             <span className="text-slate-500">{item.inputTokens.toLocaleString()}</span>
                             <span className="text-slate-300"> / </span>
                             <span className="text-slate-900 font-semibold">{item.outputTokens.toLocaleString()}</span>
                           </td>
-                          <td className="py-2.5 text-right whitespace-nowrap">
+                          <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
                             <div className="font-semibold text-slate-900">₹{item.costInr.toFixed(3)}</div>
                             <div className="text-[10px] text-slate-400 font-mono">${item.costUsd.toFixed(5)}</div>
                           </td>
-                          <td className="py-2.5 text-right font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                          <td className="py-2.5 px-3 text-right font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
                             {(item.latencyMs / 1000).toFixed(2)}s
                           </td>
-                          <td className="py-2.5 text-center">
+                          <td className="py-2.5 px-3 text-center">
                             {item.ok ? (
                               <Badge variant="success" className="text-[10px] px-1.5 py-0">
                                 OK
@@ -762,62 +765,66 @@ export default function AiSettingsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Link href="/settings" className="p-1 focus-ring rounded">
-          <ArrowLeft className="h-4 w-4 text-slate-500" />
-        </Link>
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">AI</h1>
-          <p className="text-[11px] text-slate-500">
-            Provider configuration, API keys, and spend analytics across all modules
-          </p>
-        </div>
-      </div>
+      <WorkbenchHeader
+        backHref="/settings"
+        backLabel="Settings"
+        eyebrow="System Administration"
+        title="AI Providers & Spend"
+        subtitle="Provider configuration, API keys, and token spend analytics across all modules"
+      />
 
       {/* Navigation Tabs */}
-      <div className="flex border-b border-slate-200">
+      <div
+        role="tablist"
+        aria-label="AI settings sections"
+        className="flex gap-1 bg-slate-100 border border-slate-200 rounded-lg p-1 overflow-x-auto"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "config"}
           onClick={() => setActiveTab("config")}
-          className={`pb-2 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+          className={`flex-1 min-h-[44px] sm:min-h-[36px] px-3 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "config"
-              ? "border-slate-900 text-slate-900 font-semibold"
-              : "border-transparent text-slate-500 hover:text-slate-700"
+              ? "bg-slate-900 text-white"
+              : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          Providers & Keys
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          Providers &amp; Keys
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === "analytics"}
           onClick={() => setActiveTab("analytics")}
-          className={`pb-2 px-3 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+          className={`flex-1 min-h-[44px] sm:min-h-[36px] px-3 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "analytics"
-              ? "border-slate-900 text-slate-900 font-semibold"
-              : "border-transparent text-slate-500 hover:text-slate-700"
+              ? "bg-slate-900 text-white"
+              : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          <BarChart3 className="h-3.5 w-3.5" />
-          Usage & Spend Analytics
+          <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+          Usage &amp; Spend Analytics
         </button>
       </div>
 
       {activeTab === "config" ? (
         <div className="space-y-3">
           {live ? (
-            <div className="text-[11px] text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-3">
-              <strong>Live:</strong> {live.label} · {live.model || live.defaultModel}
+            <div className="text-xs text-slate-700 bg-white border border-slate-200 border-l-4 border-l-slate-900 rounded-lg p-3">
+              <strong>Live:</strong> {live.label} · <span className="font-mono">{live.model || live.defaultModel}</span>
               {!live.isConnected && " · untested since the last save"}
             </div>
           ) : (
-            <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
               No provider is live — save a key, test it, then make it live.
             </div>
           )}
 
           {notice && (
             <div
-              className={`text-[11px] rounded-xl p-3 border ${
+              className={`text-xs rounded-lg p-3 border ${
                 notice.ok
                   ? "text-green-800 bg-green-50 border-green-200"
                   : "text-red-800 bg-red-50 border-red-200"

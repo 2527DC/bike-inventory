@@ -12,24 +12,33 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  DoorOpen, Phone, RefreshCw, PartyPopper, Baby, Scale, Wrench, ChevronRight, AlertCircle,
+  DoorOpen,
+  Phone,
+  RefreshCw,
+  PartyPopper,
+  Baby,
+  Scale,
+  Wrench,
+  ChevronRight,
+  AlertCircle,
 } from 'lucide-react';
 import { getDifficultyColor } from '@/lib/utils';
 import { apiFetch } from '@/lib/api-client';
 import { createLogger } from '@/lib/logger';
 import { SkeletonList } from '@/components/ui/skeleton';
+import { WorkbenchHeader } from '@/components/ui/workbench';
 import type { SerializedLmsScenario } from '@/lib/staff-lms/serialize';
 
 const log = createLogger('staff-lms:playbooks');
 
 const SCENARIO_ICONS: Record<string, typeof DoorOpen> = {
-  'walk-in': DoorOpen, 'phone': Phone, 'repeat': RefreshCw,
-  'festival': PartyPopper, 'parent': Baby, 'comparison': Scale, 'service-upsell': Wrench,
-};
-
-const SCENARIO_COLORS: Record<string, string> = {
-  'walk-in': 'bg-blue-500', 'phone': 'bg-green-500', 'repeat': 'bg-purple-500',
-  'festival': 'bg-orange-500', 'parent': 'bg-pink-500', 'comparison': 'bg-red-500', 'service-upsell': 'bg-teal-500',
+  'walk-in': DoorOpen,
+  'phone': Phone,
+  'repeat': RefreshCw,
+  'festival': PartyPopper,
+  'parent': Baby,
+  'comparison': Scale,
+  'service-upsell': Wrench,
 };
 
 export default function PlaybooksPage() {
@@ -50,39 +59,64 @@ export default function PlaybooksPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500">Master every customer scenario with step-by-step checklists.</p>
+      <WorkbenchHeader
+        backHref="/staff-lms"
+        backLabel="Staff LMS"
+        eyebrow="Win-a-Client"
+        title="Sales Playbooks"
+        subtitle="Master every customer scenario with step-by-step floor checklists"
+      />
 
       {loading ? (
         <SkeletonList count={4} type="card" />
       ) : error ? (
         // The server version could not fail visibly — a throw became a 500 page.
-        <div className="text-center py-10">
-          <AlertCircle className="h-8 w-8 text-red-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-600">{error}</p>
+        <div className="rounded-lg border border-red-200 bg-red-50 text-center py-10 px-4">
+          <AlertCircle className="h-7 w-7 text-red-500 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm text-red-800">{error}</p>
         </div>
       ) : scenarios.length === 0 ? (
-        <div className="text-center py-10">
-          <p className="text-sm text-slate-400">No playbooks yet.</p>
+        <div className="rounded-lg border border-slate-200 bg-white text-center py-10">
+          <p className="text-sm text-slate-500">No playbooks yet.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {scenarios.map((scenario) => {
             const Icon = SCENARIO_ICONS[scenario.type] || DoorOpen;
-            const color = SCENARIO_COLORS[scenario.type] || 'bg-gray-500';
             const checklist = scenario.checklist || [];
             return (
-              <Link key={scenario.id} href={`/staff-lms/playbooks/${scenario.id}`} className="block bg-white rounded-2xl p-4 shadow-sm card-hover">
-                <div className="flex items-start gap-3">
-                  <div className={`${color} p-3 rounded-xl text-white flex-shrink-0`}><Icon size={20} /></div>
+              <Link
+                key={scenario.id}
+                href={`/staff-lms/playbooks/${scenario.id}`}
+                className="group block bg-white rounded-lg border border-slate-200 border-l-4 border-l-slate-900 p-4 hover:border-slate-400 transition-colors focus-ring"
+              >
+                <div className="flex items-start gap-3.5">
+                  <div
+                    className="h-10 w-10 rounded-md bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center shrink-0 transition-colors"
+                    aria-hidden="true"
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 text-sm">{scenario.title}</h3>
-                    <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{scenario.description}</p>
-                    <div className="flex items-center gap-2 mt-2">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${getDifficultyColor(scenario.difficulty)}`}>{scenario.difficulty}</span>
-                      <span className="text-[10px] text-gray-400">{checklist.length} steps</span>
+                    <h2 className="font-bold text-slate-900 text-sm">{scenario.title}</h2>
+                    <p className="text-xs text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">
+                      {scenario.description}
+                    </p>
+                    <div className="flex items-center gap-2 mt-2.5">
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded font-semibold uppercase tracking-wide ${getDifficultyColor(scenario.difficulty)}`}
+                      >
+                        {scenario.difficulty}
+                      </span>
+                      <span className="text-[11px] text-slate-500 tabular-nums">
+                        {checklist.length} steps
+                      </span>
                     </div>
                   </div>
-                  <ChevronRight size={18} className="text-gray-300 mt-1" />
+                  <ChevronRight
+                    className="h-4 w-4 text-slate-400 group-hover:text-slate-900 mt-1 shrink-0"
+                    aria-hidden="true"
+                  />
                 </div>
               </Link>
             );

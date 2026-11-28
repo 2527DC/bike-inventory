@@ -69,23 +69,32 @@ export default function MorePage() {
   const rowClass = "flex items-center gap-3 px-4 py-2.5 min-h-[44px] hover:bg-slate-50 transition-colors";
 
   return (
-    <div>
+    <div className="space-y-4 pb-6">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+          Workspace &amp; Operator Settings
+        </p>
+        <h1 className="text-xl font-bold tracking-tight text-slate-900">More</h1>
+      </div>
+
       {/* User Card — opens /profile: push on this device, my devices, my notification mutes
           (plan 2809; the mutes moved there from here) */}
-      <Link href="/profile" className="block mb-3 focus-ring rounded-xl">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-12 w-12 rounded-full bg-slate-200 flex items-center justify-center">
-              <User className="h-6 w-6 text-slate-500" />
+      <Link href="/profile" className="block focus-ring rounded-lg">
+        <Card className="hover:border-slate-300 transition-colors">
+          <CardContent className="p-4 flex items-center gap-3.5">
+            <div className="h-12 w-12 rounded-full bg-red-700 text-white flex items-center justify-center shrink-0">
+              <User className="h-6 w-6" />
             </div>
-            <div className="flex-1">
-              <p className="text-base font-semibold text-slate-900">
-                {user?.name || "User"}
-              </p>
-              <Badge variant="info">{role?.name || "No role"}</Badge>
-              <p className="text-[11px] text-slate-500 mt-1">Profile, push notifications and devices</p>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-base font-bold text-slate-900 truncate">
+                  {user?.name || "User"}
+                </p>
+                <Badge variant="info">{role?.name || "No role"}</Badge>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">Profile, push notifications and devices</p>
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
+            <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
           </CardContent>
         </Card>
       </Link>

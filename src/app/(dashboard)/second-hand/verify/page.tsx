@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from "react";
 import { usePermissions } from "@/lib/use-permissions";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CheckCircle2,
   Loader2,
   Globe,
@@ -16,6 +15,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 
 interface GaragePubSummary {
   publicationStatus:
@@ -154,52 +154,55 @@ export default function SecondHandVerifyPage() {
   const pendingIntakeQueue = allCycles.filter((c) => !c.isVerified);
 
   return (
-    <div className="max-w-5xl mx-auto pb-20 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/second-hand"
-            className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer"
+    <div className="space-y-5 pb-20">
+      <WorkbenchHeader
+        backHref="/second-hand"
+        backLabel="Second-Hand"
+        eyebrow="Owner Governance"
+        title="Owner Verification & Digital Garage Queue"
+        subtitle="Approve resale pricing for website publication and verify physical showroom intake"
+        actions={
+          <a
+            href={`${
+              typeof window !== "undefined" && window.location.hostname === "localhost"
+                ? "http://localhost:5175"
+                : "https://bharathcyclehub.store"
+            }/garage/browse?sir=1`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-900 transition-colors focus-ring"
           >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-              Owner Verification &amp; Digital Garage Approval Queue
-            </h1>
-            <p className="text-xs text-slate-500">
-              {pendingPublishQueue.length} awaiting website publication approval
-              {" · "}
-              {pendingIntakeQueue.length} awaiting physical intake verification
-            </p>
-          </div>
-        </div>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Live Digital Garage</span>
+          </a>
+        }
+      />
 
-        <a
-          href={`${
-            typeof window !== "undefined" && window.location.hostname === "localhost"
-              ? "http://localhost:5175"
-              : "https://bharathcyclehub.store"
-          }/garage/browse?sir=1`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors self-start sm:self-auto cursor-pointer"
-        >
-          <ExternalLink className="h-3.5 w-3.5" />
-          View Live Digital Garage
-        </a>
+      <div className="grid grid-cols-2 gap-2.5">
+        <KpiTile
+          label="Awaiting Website Approval"
+          value={pendingPublishQueue.length}
+          tone={pendingPublishQueue.length > 0 ? "warning" : "success"}
+          hint="Owner sign-off required"
+        />
+        <KpiTile
+          label="Awaiting Physical Verify"
+          value={pendingIntakeQueue.length}
+          tone={pendingIntakeQueue.length > 0 ? "info" : "success"}
+          hint="Showroom floor intake"
+        />
       </div>
 
       {banner && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-emerald-900 font-medium">
+        <div className="bg-green-50 border border-green-200 border-l-4 border-l-green-600 rounded-lg p-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-green-900 font-medium">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-green-700 shrink-0" aria-hidden="true" />
             <span>{banner}</span>
           </div>
           <button
+            type="button"
             onClick={() => setBanner("")}
-            className="text-xs underline cursor-pointer"
+            className="min-h-[36px] px-2 text-xs font-semibold underline focus-ring"
           >
             Dismiss
           </button>
@@ -207,14 +210,15 @@ export default function SecondHandVerifyPage() {
       )}
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-red-800 font-medium">
+        <div className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 rounded-lg p-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-red-800 font-medium">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+            <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
           <button
+            type="button"
             onClick={() => setError("")}
-            className="text-xs underline cursor-pointer"
+            className="min-h-[36px] px-2 text-xs font-semibold underline focus-ring"
           >
             Dismiss
           </button>
@@ -223,27 +227,27 @@ export default function SecondHandVerifyPage() {
 
       {loading ? (
         <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-hidden="true" />
         </div>
       ) : (
         <>
           {/* SECTION 1: DIGITAL GARAGE WEBSITE APPROVAL QUEUE */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <Globe className="h-4 w-4 text-amber-600" />
-                1. Awaiting Owner Approval for Digital Garage Website (
-                {pendingPublishQueue.length})
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.04em] text-slate-700 flex items-center gap-2 tabular-nums">
+                <Globe className="h-4 w-4 text-amber-600 shrink-0" aria-hidden="true" />
+                <span>
+                  1. Awaiting Owner Approval for Digital Garage Website ({pendingPublishQueue.length})
+                </span>
               </h2>
             </div>
 
             {pendingPublishQueue.length === 0 ? (
-              <Card className="border-slate-200">
+              <Card>
                 <CardContent className="p-8 text-center">
-                  <CheckCircle2 className="h-9 w-9 text-emerald-500 mx-auto mb-2" />
+                  <CheckCircle2 className="h-9 w-9 text-green-600 mx-auto mb-2" aria-hidden="true" />
                   <p className="text-sm font-semibold text-slate-700">
-                    All in-stock bicycles are approved and published live on
-                    Digital Garage!
+                    All in-stock bicycles are approved and published live on Digital Garage!
                   </p>
                 </CardContent>
               </Card>
@@ -258,57 +262,48 @@ export default function SecondHandVerifyPage() {
                     c.condition !== "SCRAP";
 
                   return (
-                    <Card
-                      key={c.id}
-                      className="border-slate-200 border-l-4 border-l-amber-500 shadow-xs"
-                    >
+                    <Card key={c.id} className="border-l-4 border-l-amber-500">
                       <CardContent className="p-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           <div className="flex gap-3.5 min-w-0">
-                            <div className="w-24 h-20 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 relative">
+                            <div className="w-24 h-20 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0 relative">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={c.photoUrl}
                                 alt={c.name}
                                 className="w-full h-full object-cover"
                               />
-                              <span className="absolute bottom-1 left-1 bg-slate-900/85 text-white font-mono text-[10px] font-bold px-1.5 py-0.5 rounded">
+                              <span className="absolute bottom-1 left-1 bg-slate-900/90 text-white font-mono text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums">
                                 {c.sku}
                               </span>
                             </div>
 
                             <div className="min-w-0 space-y-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-base font-bold text-slate-900 truncate">
+                                <span className="text-sm sm:text-base font-bold text-slate-900 break-words">
                                   {c.name}
                                 </span>
-                                <Badge variant="warning" className="text-[10px]">
+                                <Badge variant="warning">
                                   {pub?.publicationStatus || "PENDING_APPROVAL"}
                                 </Badge>
                                 {c.isVerified ? (
-                                  <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
-                                    Physically Verified
-                                  </span>
+                                  <Badge variant="info">Physically Verified</Badge>
                                 ) : (
-                                  <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                                    Needs Physical Verify
-                                  </span>
+                                  <Badge variant="warning">Needs Physical Verify</Badge>
                                 )}
                               </div>
 
                               <p className="text-xs text-slate-500">
-                                Condition: <strong>{c.condition}</strong>
+                                Condition: <strong className="text-slate-700">{c.condition}</strong>
                                 {c.size ? ` · Size: ${c.size}"` : ""}
                                 {" · "}Traded in by: {c.customerName}
                               </p>
 
-                              <div className="flex items-center gap-3 text-xs pt-0.5">
+                              <div className="flex items-center gap-3 flex-wrap text-xs pt-0.5">
                                 <span className="text-slate-700">
                                   Selling Price:{" "}
                                   <strong className="text-slate-900 tabular-nums">
-                                    {c.sellingPrice
-                                      ? formatINR(c.sellingPrice)
-                                      : "Not Set"}
+                                    {c.sellingPrice ? formatINR(c.sellingPrice) : "Not Set"}
                                   </strong>
                                 </span>
                                 {showMoney && c.costPrice != null && (
@@ -319,9 +314,8 @@ export default function SecondHandVerifyPage() {
                                 {showMoney &&
                                   c.sellingPrice != null &&
                                   c.costPrice != null && (
-                                    <span className="text-emerald-700 font-bold tabular-nums">
-                                      Margin: +
-                                      {formatINR(c.sellingPrice - c.costPrice)}
+                                    <span className="text-green-700 font-bold tabular-nums">
+                                      Margin: +{formatINR(c.sellingPrice - c.costPrice)}
                                     </span>
                                   )}
                               </div>
@@ -336,27 +330,29 @@ export default function SecondHandVerifyPage() {
 
                           <div className="flex flex-wrap sm:flex-col items-stretch sm:items-end gap-2 shrink-0">
                             <Button
+                              type="button"
                               size="sm"
                               onClick={() => handleApproveAndPublish(c)}
                               disabled={!canPublishDirectly || actingId === c.id}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
+                              className="min-h-[44px] sm:min-h-[36px] bg-green-700 hover:bg-green-800 text-white font-semibold"
                             >
                               {actingId === c.id ? (
-                                <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                                <Loader2 className="h-4 w-4 animate-spin mr-1.5" aria-hidden="true" />
                               ) : (
-                                <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                                <CheckCircle2 className="h-4 w-4 mr-1.5" aria-hidden="true" />
                               )}
-                              Owner Approve &amp; Publish Live
+                              Owner Approve &amp; Publish
                             </Button>
 
                             <Link href={`/second-hand/${c.id}`}>
                               <Button
+                                type="button"
                                 size="sm"
                                 variant="outline"
-                                className="w-full text-xs cursor-pointer"
+                                className="w-full min-h-[44px] sm:min-h-[36px] text-xs"
                               >
-                                <SlidersHorizontal className="h-3.5 w-3.5 mr-1.5" />
-                                Open Workstation &amp; Edit Specs
+                                <SlidersHorizontal className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
+                                Open Workstation
                               </Button>
                             </Link>
                           </div>
@@ -371,29 +367,25 @@ export default function SecondHandVerifyPage() {
 
           {/* SECTION 2: PHYSICAL INTAKE VERIFICATION QUEUE */}
           <div className="space-y-3 pt-2">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-blue-600" />
-              2. Physical Showroom Intake Verification (
-              {pendingIntakeQueue.length})
+            <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.04em] text-slate-700 flex items-center gap-2 tabular-nums">
+              <ShieldCheck className="h-4 w-4 text-blue-600 shrink-0" aria-hidden="true" />
+              <span>2. Physical Showroom Intake Verification ({pendingIntakeQueue.length})</span>
             </h2>
 
             {pendingIntakeQueue.length === 0 ? (
-              <Card className="border-slate-200 bg-slate-50/60">
+              <Card className="bg-slate-50/60">
                 <CardContent className="p-5 flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-600">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                  <span>
-                    All trade-in bicycles have been physically verified at the
-                    showroom!
-                  </span>
+                  <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" aria-hidden="true" />
+                  <span>All trade-in bicycles have been physically verified at the showroom!</span>
                 </CardContent>
               </Card>
             ) : (
               <div className="space-y-3">
                 {pendingIntakeQueue.map((c) => (
-                  <Card key={c.id} className="border-slate-200">
-                    <CardContent className="p-4 flex items-center justify-between gap-4">
+                  <Card key={c.id} className="border-l-4 border-l-blue-600">
+                    <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex gap-3 items-center min-w-0">
-                        <div className="w-16 h-16 rounded-lg overflow-hidden bg-slate-100 shrink-0">
+                        <div className="w-16 h-16 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={c.photoUrl}
@@ -402,25 +394,25 @@ export default function SecondHandVerifyPage() {
                           />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-slate-900 truncate">
+                          <p className="text-sm font-bold text-slate-900 break-words tabular-nums">
                             {c.sku} — {c.name}
                           </p>
                           <p className="text-xs text-slate-500">
-                            Traded in by: {c.customerName} · Condition:{" "}
-                            {c.condition}
+                            Traded in by: {c.customerName} · Condition: {c.condition}
                           </p>
                         </div>
                       </div>
                       <Button
+                        type="button"
                         size="sm"
                         onClick={() => handlePhysicalVerify(c)}
                         disabled={actingId === c.id}
-                        className="bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+                        className="min-h-[44px] sm:min-h-[36px] shrink-0"
                       >
                         {actingId === c.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                          <Loader2 className="h-4 w-4 animate-spin mr-1.5" aria-hidden="true" />
                         ) : (
-                          <ShieldCheck className="h-4 w-4 mr-1.5" />
+                          <ShieldCheck className="h-4 w-4 mr-1.5" aria-hidden="true" />
                         )}
                         Verify Intake
                       </Button>

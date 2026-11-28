@@ -7,15 +7,16 @@ import { usePermissions } from "@/lib/use-permissions";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, Play, CheckCircle2, Save, Search, Trash2, Table,
+  Play, CheckCircle2, Save, Search, Trash2, Table,
   ShieldCheck, XCircle, RefreshCw, Plus, Minus, Zap, AlertTriangle,
-  Info,
+  Info, X,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { fuzzyMatch, formatDateTime } from "@/lib/utils";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -96,18 +97,20 @@ function SplitStepper({ label, value, onChange, compact }: {
   onChange: (n: number) => void;
   compact?: boolean;
 }) {
-  const h = compact ? "h-9" : "h-10";
+  const h = compact ? "min-h-[40px]" : "min-h-[44px]";
   return (
     <div className="flex items-center gap-2">
-      <span className={`shrink-0 text-xs font-medium text-slate-600 ${compact ? "w-[74px]" : "w-[88px]"}`}>{label}</span>
+      <span className={`shrink-0 text-xs font-semibold text-slate-700 ${compact ? "w-[74px]" : "w-[88px]"}`}>{label}</span>
       <div className="flex items-center flex-1">
         <button
+          type="button"
           onClick={() => { if (value > 0) onChange(value - 1); }}
           aria-label={`${label}: one less`}
-          className={`${h} w-11 flex items-center justify-center bg-slate-100 rounded-l-lg border border-slate-200 active:bg-slate-200`}>
-          <Minus className="h-4 w-4 text-slate-600" />
+          className={`${h} w-11 flex items-center justify-center bg-slate-100 hover:bg-slate-200 rounded-l-lg border border-slate-300 active:bg-slate-200 cursor-pointer`}>
+          <Minus className="h-4 w-4 text-slate-700" aria-hidden="true" />
         </button>
         <button
+          type="button"
           onClick={() => {
             const input = prompt(`${label} count:`, String(value));
             if (input !== null) {
@@ -116,14 +119,15 @@ function SplitStepper({ label, value, onChange, compact }: {
             }
           }}
           aria-label={`${label}: type a count`}
-          className={`${h} flex-1 min-w-[48px] flex items-center justify-center bg-white border-y border-slate-200 ${compact ? "text-sm" : "text-lg"} font-bold text-slate-900 tabular-nums`}>
+          className={`${h} flex-1 min-w-[48px] flex items-center justify-center bg-white border-y border-slate-300 ${compact ? "text-sm" : "text-lg"} font-bold text-slate-900 tabular-nums cursor-pointer`}>
           {value}
         </button>
         <button
+          type="button"
           onClick={() => onChange(value + 1)}
           aria-label={`${label}: one more`}
-          className={`${h} w-11 flex items-center justify-center bg-blue-50 rounded-r-lg border border-blue-200 active:bg-blue-100`}>
-          <Plus className="h-4 w-4 text-blue-600" />
+          className={`${h} w-11 flex items-center justify-center bg-slate-900 hover:bg-slate-800 rounded-r-lg border border-slate-900 active:bg-slate-700 cursor-pointer`}>
+          <Plus className="h-4 w-4 text-white" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -581,75 +585,110 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
   const showApproveActions = summary.status === "COMPLETED" && canApprove;
 
   return (
-    <div>
+    <div className="space-y-3.5 pb-8">
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700">
-          {actionError}
-          <button onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError("")} className="underline font-semibold shrink-0 cursor-pointer">
+            dismiss
+          </button>
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex items-center gap-2 mb-3">
-        <Link href="/stock-audit" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-bold text-slate-900 leading-snug">{summary.title}</h1>
-          <div className="text-xs text-slate-500 tabular-nums space-y-0.5 mt-0.5">
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              {summary.countNo && <span className="font-mono text-slate-400">{summary.countNo} ·</span>}
-              <span className="font-medium text-slate-700">{summary.assignedTo.name}</span>
+      {/* Stitch Workbench Header (S125_W_StockAudit) */}
+      <WorkbenchHeader
+        eyebrow={`Stock Audit${summary.countNo ? ` · ${summary.countNo}` : ""}`}
+        title={summary.title}
+        backHref="/stock-audit"
+        backLabel="Back to audits"
+        badge={
+          <Badge variant={STATUS_STYLE[summary.status] as "warning" | "info" | "success" | "danger"}>
+            {summary.status === "IN_PROGRESS" ? "In Progress" : summary.status.charAt(0) + summary.status.slice(1).toLowerCase()}
+          </Badge>
+        }
+        subtitle={
+          <div className="space-y-1 mt-0.5 tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+              <span>
+                Counted by: <strong className="font-semibold text-slate-800">{summary.assignedTo.name}</strong>
+              </span>
               {summary.completedAt ? (
-                <span className="text-emerald-700 font-medium">
-                  · Done: {formatDateTime(summary.completedAt)}
-                </span>
+                <span className="text-green-700 font-semibold">· Done: {formatDateTime(summary.completedAt)}</span>
               ) : summary.approvedAt ? (
-                <span className="text-emerald-700 font-medium">
-                  · Done: {formatDateTime(summary.approvedAt)}
-                </span>
+                <span className="text-green-700 font-semibold">· Done: {formatDateTime(summary.approvedAt)}</span>
               ) : (
+                <span>· Due: {new Date(summary.dueDate).toLocaleDateString("en-IN")}</span>
+              )}
+              {summary.scopeLabel && <span>· {summary.scopeLabel}</span>}
+              {summary.bin && (
                 <span>
-                  · Due: {new Date(summary.dueDate).toLocaleDateString("en-IN")}
+                  · Bin <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">{summary.bin.code}</span>{" "}
+                  ({summary.bin.name})
+                  {summary.bin.floor ? ` Fl ${summary.bin.floor}` : ""}
+                  {summary.bin.zone ? ` Zone ${summary.bin.zone}` : ""}
                 </span>
               )}
             </div>
-            {(summary.scopeLabel || summary.bin) && (
-              <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-1.5">
-                {summary.scopeLabel && <span>{summary.scopeLabel}</span>}
-                {summary.bin && (
-                  <span>
-                    · Bin {summary.bin.code} ({summary.bin.name})
-                    {summary.bin.floor ? ` Fl ${summary.bin.floor}` : ""}
-                    {summary.bin.zone ? ` Zone ${summary.bin.zone}` : ""}
-                  </span>
-                )}
-              </div>
+            {summary.bin?.directions && (
+              <p className="text-[11px] text-blue-800 bg-blue-50 border border-blue-200 rounded px-2 py-0.5 inline-block">
+                Landmark &amp; Directions: {summary.bin.directions}
+              </p>
             )}
           </div>
-          {summary.bin?.directions && (
-            <p className="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5 mt-1 inline-block">
-              📍 Landmark & Directions: {summary.bin.directions}
-            </p>
-          )}
-        </div>
-        <Badge variant={STATUS_STYLE[summary.status] as "warning" | "info" | "success" | "danger"}>
-          {summary.status === "IN_PROGRESS" ? "In Progress" : summary.status.charAt(0) + summary.status.slice(1).toLowerCase()}
-        </Badge>
-        {/* This had NO permission gate: anyone who could open an audit could delete it. */}
-        {canDeleteAudit && (
-          <button onClick={() => setShowDeleteConfirm(true)} disabled={deleting} aria-label="Delete stock count"
-            className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg disabled:opacity-50 focus-ring">
-            <Trash2 className="h-4 w-4" />
-          </button>
-        )}
+        }
+        actions={
+          canDeleteAudit ? (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              disabled={deleting}
+              aria-label="Delete stock count"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 focus-ring cursor-pointer"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : undefined
+        }
+      />
+
+      {/* S125_W_StockAudit 5-Card KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <KpiTile
+          label="Items Counted"
+          value={`${summary.countedItems}/${summary.totalItems}`}
+          hint={`${progress}% complete`}
+          tone={progress === 100 ? "success" : "info"}
+        />
+        <KpiTile
+          label="Items w/ Variance"
+          value={summary.itemsWithVariance.toLocaleString("en-IN")}
+          hint={summary.itemsWithVariance === 0 ? "Matches system" : "Require review"}
+          tone={summary.itemsWithVariance > 0 ? "danger" : "success"}
+        />
+        <KpiTile
+          label="Net Variance"
+          value={`${summary.totalVariance > 0 ? "+" : ""}${summary.totalVariance}`}
+          hint={summary.totalVariance === 0 ? "Zero delta" : summary.totalVariance > 0 ? "Net surplus" : "Net shortage"}
+          tone={summary.totalVariance === 0 ? "neutral" : "danger"}
+        />
+        <KpiTile
+          label="Total Units"
+          value={(summary.totalCountedUnits ?? tabCounts.totalUnits).toLocaleString("en-IN")}
+          hint={`${summary.positiveItems ?? tabCounts.counted} SKUs > 0`}
+        />
+        <KpiTile
+          label="Zero Stock"
+          value={(summary.zeroItems ?? tabCounts.zero).toLocaleString("en-IN")}
+          hint="Confirmed empty"
+          className="col-span-2 sm:col-span-1"
+        />
       </div>
 
       {/* What counting does — nothing, until the approver decides. */}
       {summary.status === "IN_PROGRESS" && (
-        <Card className="mb-3 border-slate-200 bg-slate-50">
-          <CardContent className="p-2.5 flex items-center gap-2">
-            <Info className="h-4 w-4 shrink-0 text-slate-500" />
+        <Card className="border-slate-200 rounded-lg shadow-none bg-white">
+          <CardContent className="p-3 flex items-center gap-2.5">
+            <Info className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
             <p className="text-xs text-slate-600">
               Audit count — stock does not change until the approver applies the counts.
               {nonAssemblableBin
@@ -662,86 +701,32 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
 
       {/* Movement Warning Banner */}
       {staleCount > 0 && summary.status === "IN_PROGRESS" && (
-        <Card className="mb-3 border-amber-200 bg-amber-50">
-          <CardContent className="p-2.5 flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-            <p className="text-xs text-amber-800 flex-1 tabular-nums">
+        <Card className="border-amber-300 border-l-4 border-l-amber-500 rounded-lg shadow-none bg-amber-50/70">
+          <CardContent className="p-3 flex items-center gap-2.5">
+            <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0" aria-hidden="true" />
+            <p className="text-xs font-medium text-amber-900 flex-1 tabular-nums">
               {staleCount} item{staleCount > 1 ? "s" : ""} had stock movements since count started
             </p>
-            <button onClick={handleRefreshSystemQty} disabled={refreshing}
-              className="shrink-0 flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg disabled:opacity-50">
-              <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} /> Refresh
+            <button
+              type="button"
+              onClick={() => void handleRefreshSystemQty()}
+              disabled={refreshing}
+              className="shrink-0 min-h-[38px] inline-flex items-center gap-1 text-xs font-semibold text-amber-900 bg-white border border-amber-300 hover:bg-amber-100 px-3 rounded-lg disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" /> Refresh
             </button>
           </CardContent>
         </Card>
       )}
 
-      {/* Progress */}
-      <Card className="mb-3">
-        <CardContent className="p-3">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs text-slate-500">Progress</span>
-            <span className="text-xs font-medium text-slate-700 tabular-nums">
-              {summary.countedItems} of {summary.totalItems} counted{remaining > 0 ? ` — ${remaining} left` : " — all done!"}
-            </span>
-          </div>
-          <div className="w-full bg-slate-200 rounded-full h-2 mb-2">
-            <div
-              className={`h-2 rounded-full transition-all ${progress === 100 ? "bg-green-500" : "bg-blue-500"}`}
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-
-          {/* Breakdown: products with stock > 0, total physical units counted, products with 0 stock */}
-          <div className="grid grid-cols-3 gap-2 py-2 px-2.5 bg-slate-50 border border-slate-100 rounded-lg mb-2.5 text-center">
-            <div>
-              <p className="text-[10px] text-slate-500 uppercase tracking-wide font-medium">Stock &gt; 0</p>
-              <p className="text-sm font-bold text-blue-700 tabular-nums">
-                {summary.positiveItems ?? tabCounts.counted} <span className="text-[11px] font-normal text-slate-500">items</span>
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] text-slate-500 uppercase tracking-wide font-medium">Total Counted</p>
-              <p className="text-sm font-bold text-slate-900 tabular-nums">
-                {summary.totalCountedUnits ?? tabCounts.totalUnits} <span className="text-[11px] font-normal text-slate-500">units</span>
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] text-slate-500 uppercase tracking-wide font-medium">Zero Stock</p>
-              <p className="text-sm font-bold text-slate-600 tabular-nums">
-                {summary.zeroItems ?? tabCounts.zero} <span className="text-[11px] font-normal text-slate-500">items</span>
-              </p>
-            </div>
-          </div>
-
-          <div className="text-xs">
-            {summary.itemsWithVariance === 0 ? (
-              <span className="text-green-600 font-medium">All counts match the system</span>
-            ) : (
-              <span className="text-slate-600">
-                <span className="font-semibold text-slate-800 tabular-nums">{summary.itemsWithVariance}</span>
-                {summary.itemsWithVariance === 1 ? " item differs" : " items differ"} from system
-                <span className="text-slate-400"> · </span>
-                <span className="font-medium text-slate-700 tabular-nums">
-                  net {summary.totalVariance > 0 ? "+" : ""}{summary.totalVariance} {Math.abs(summary.totalVariance) === 1 ? "unit" : "units"}
-                </span>
-                {summary.totalVariance !== 0 && (
-                  <span className="text-slate-400"> ({summary.totalVariance > 0 ? "surplus" : "short"})</span>
-                )}
-              </span>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
       {/* Status Banners */}
       {summary.status === "APPROVED" && (
-        <Card className="mb-3 border-green-200 bg-green-50">
-          <CardContent className="p-3 flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-green-600 shrink-0" />
+        <Card className="border-green-200 border-l-4 border-l-green-600 rounded-lg shadow-none bg-green-50/70">
+          <CardContent className="p-3.5 flex items-center gap-2.5">
+            <ShieldCheck className="h-5 w-5 text-green-700 shrink-0" aria-hidden="true" />
             <div>
-              <p className="text-sm font-medium text-green-900">Approved</p>
-              <p className="text-[11px] text-green-700 tabular-nums">
+              <p className="text-sm font-bold text-green-950">Approved</p>
+              <p className="text-xs text-green-800 tabular-nums">
                 By {summary.approvedBy?.name} on {summary.approvedAt ? formatDateTime(summary.approvedAt) : "—"}
               </p>
             </div>
@@ -749,12 +734,12 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
         </Card>
       )}
       {summary.status === "REJECTED" && (
-        <Card className="mb-3 border-red-200 bg-red-50">
-          <CardContent className="p-3 flex items-center gap-2">
-            <XCircle className="h-5 w-5 text-red-600 shrink-0" />
+        <Card className="border-red-200 border-l-4 border-l-red-600 rounded-lg shadow-none bg-red-50/70">
+          <CardContent className="p-3.5 flex items-center gap-2.5">
+            <XCircle className="h-5 w-5 text-red-700 shrink-0" aria-hidden="true" />
             <div>
-              <p className="text-sm font-medium text-red-900">Rejected</p>
-              {summary.rejectionReason && <p className="text-[11px] text-red-700">{summary.rejectionReason}</p>}
+              <p className="text-sm font-bold text-red-950">Rejected</p>
+              {summary.rejectionReason && <p className="text-xs text-red-800">{summary.rejectionReason}</p>}
             </div>
           </CardContent>
         </Card>
@@ -762,27 +747,32 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
 
       {/* Action Buttons */}
       {(summary.status === "COMPLETED" || summary.status === "APPROVED") && !showApproveActions && (
-        <Link href={`/stock-audit/${id}/review`}>
-          <button className="w-full flex items-center justify-center gap-2 bg-slate-900 text-white min-h-[48px] rounded-lg text-sm font-medium mb-3 focus-ring">
-            <Table className="h-4 w-4" /> Review Table View
-          </button>
+        <Link
+          href={`/stock-audit/${id}/review`}
+          className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold focus-ring transition-colors"
+        >
+          <Table className="h-4 w-4" aria-hidden="true" /> Review Table View
         </Link>
       )}
 
-      {/* APPROVAL LIVES ON THE REVIEW TABLE (plan Q12). The two approve buttons that sat here
-          — "verify only" and "correct stock levels" — fired on a tap with no preview of what
-          they would do. The review table lists every difference, offers the choice, and
-          confirms it. This screen points there and keeps Reject, which needs no preview. */}
       {showApproveActions && (
-        <div className="mb-3 space-y-2">
-          <Link href={`/stock-audit/${id}/review`}
-            className="w-full flex items-center justify-center gap-2 bg-green-600 text-white min-h-[48px] rounded-lg text-sm font-medium focus-ring">
-            <ShieldCheck className="h-4 w-4" /> Review differences &amp; approve →
-          </Link>
-          <button onClick={() => setShowRejectModal(true)} disabled={actionLoading}
-            className="w-full flex items-center justify-center gap-2 bg-red-600 text-white min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50 focus-ring">
-            <XCircle className="h-4 w-4" /> Reject
-          </button>
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Link
+              href={`/stock-audit/${id}/review`}
+              className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold focus-ring transition-colors"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Review differences &amp; approve →
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShowRejectModal(true)}
+              disabled={actionLoading}
+              className="w-full flex items-center justify-center gap-2 bg-white border border-red-200 hover:bg-red-50 text-red-600 min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
+            >
+              <XCircle className="h-4 w-4" aria-hidden="true" /> Reject
+            </button>
+          </div>
           <p className="text-[11px] text-slate-500">
             The review table lists every difference between counted and system stock, and is where you choose whether the counts become system stock or are only recorded.
           </p>
@@ -790,62 +780,68 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
       )}
 
       {summary.status === "REJECTED" && isAssignee && (
-        <button onClick={() => handleStatusChange("IN_PROGRESS")} disabled={actionLoading}
-          className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white min-h-[48px] rounded-lg text-sm font-medium mb-3 disabled:opacity-50 focus-ring">
-          <Play className="h-4 w-4" /> {actionLoading ? "Starting..." : "Re-start Counting"}
+        <button
+          type="button"
+          onClick={() => void handleStatusChange("IN_PROGRESS")}
+          disabled={actionLoading}
+          className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
+        >
+          <Play className="h-4 w-4" aria-hidden="true" /> {actionLoading ? "Starting…" : "Re-start Counting"}
         </button>
       )}
 
       {summary.status === "PENDING" && isAssignee && (
-        <button onClick={() => handleStatusChange("IN_PROGRESS")} disabled={actionLoading}
-          className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white min-h-[48px] rounded-lg text-sm font-medium mb-3 disabled:opacity-50 focus-ring">
-          <Play className="h-4 w-4" /> {actionLoading ? "Starting..." : "Start Counting"}
+        <button
+          type="button"
+          onClick={() => void handleStatusChange("IN_PROGRESS")}
+          disabled={actionLoading}
+          className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
+        >
+          <Play className="h-4 w-4" aria-hidden="true" /> {actionLoading ? "Starting…" : "Start Counting"}
         </button>
       )}
 
       {summary.status === "IN_PROGRESS" && (
-        <div className="flex gap-2 mb-3">
-          <button onClick={handleManualSave} disabled={saving || dirtyRef.current.size === 0}
-            className="flex-1 flex items-center justify-center gap-2 bg-slate-900 text-white min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50 focus-ring">
-            <Save className="h-4 w-4" />
-            {saving ? "Saving..." : autoSaveStatus === "saved" ? "Saved ✓" : `Save (${dirtyRef.current.size})`}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => void handleManualSave()}
+            disabled={saving || dirtyRef.current.size === 0}
+            className="flex-1 flex items-center justify-center gap-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
+          >
+            <Save className="h-4 w-4" aria-hidden="true" />
+            {saving ? "Saving…" : autoSaveStatus === "saved" ? "Saved ✓" : `Save (${dirtyRef.current.size})`}
           </button>
-          <button onClick={async () => {
-            if (dirtyRef.current.size > 0) await handleManualSave();
-            // INLINE, not `confirm()`. The browser dialog is unstyled, unreadable on a phone,
-            // and it was asking the counter to accept a silent outcome on rows they simply
-            // had not reached. Naming the count and pointing at the two ways to record a zero
-            // turns it into something they can act on instead of a yes/no they will always
-            // answer yes to.
-            if (remaining > 0) {
-              setActionError(
-                `${remaining} item${remaining === 1 ? "" : "s"} still uncounted. Tap "0 ✓" on any shelf that is genuinely empty, or "Record 0 for all uncounted" on the Uncounted tab, then Complete.`
-              );
-              return;
-            }
-            setActionError("");
-            handleStatusChange("COMPLETED");
-          }} disabled={actionLoading || saving}
-            className="flex-1 flex items-center justify-center gap-2 bg-green-600 text-white min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50 focus-ring">
-            <CheckCircle2 className="h-4 w-4" /> {actionLoading ? "..." : "Complete"}
+          <button
+            type="button"
+            onClick={async () => {
+              if (dirtyRef.current.size > 0) await handleManualSave();
+              if (remaining > 0) {
+                setActionError(
+                  `${remaining} item${remaining === 1 ? "" : "s"} still uncounted. Tap "0 ✓" on any shelf that is genuinely empty, or "Record 0 for all uncounted" on the Uncounted tab, then Complete.`
+                );
+                return;
+              }
+              setActionError("");
+              void handleStatusChange("COMPLETED");
+            }}
+            disabled={actionLoading || saving}
+            className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
+          >
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {actionLoading ? "…" : "Complete"}
           </button>
         </div>
       )}
 
       {/* Auto-save indicator */}
       {autoSaveStatus !== "idle" && summary.status === "IN_PROGRESS" && (
-        <p className={`text-xs text-center mb-2 ${autoSaveStatus === "saving" ? "text-slate-400" : "text-green-600"}`}>
-          {autoSaveStatus === "saving" ? "Auto-saving..." : "Auto-saved ✓"}
+        <p role="status" className={`text-xs text-center font-medium ${autoSaveStatus === "saving" ? "text-slate-500" : "text-green-700"}`}>
+          {autoSaveStatus === "saving" ? "Auto-saving…" : "Auto-saved ✓"}
         </p>
       )}
 
-      {/* Tabs, Search, Items — only show after counting starts */}
-      {/* Tabs, Search, Items.
-          NO LONGER hidden while PENDING. The list used to be wrapped in `status !== "PENDING"`,
-          so an assigned audit opened on a title, a due date and nothing else — the screen the
-          owner described as doing nothing when clicked. The rows render read-only until Start
-          is pressed; seeing WHAT you are about to count is the point of opening it. */}
-      <div className="flex bg-slate-100 rounded-lg p-0.5 mb-2">
+      {/* Tabs, Search, Items */}
+      <div role="tablist" aria-label="Audit count filters" className="flex bg-slate-100 border border-slate-200/80 rounded-lg p-1 gap-1 overflow-x-auto">
         {(["uncounted", "counted", "zero", "all"] as const).map((t) => {
           const count =
             t === "uncounted" ? tabCounts.uncounted
@@ -857,48 +853,83 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
             : t === "counted" ? "Stock > 0"
             : t === "zero" ? "Zero Stock"
             : "All";
+          const selected = tab === t;
           return (
-            <button key={t} onClick={() => { setTab(t); setSearch(""); }}
-              className={`flex-1 px-1.5 py-1.5 rounded-md text-xs font-medium tabular-nums transition-colors ${
-                tab === t ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
-              }`}>
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => { setTab(t); setSearch(""); }}
+              className={`relative flex-1 min-h-[40px] px-2 py-1.5 rounded-md text-xs font-semibold tabular-nums whitespace-nowrap transition-colors focus-ring cursor-pointer ${
+                selected
+                  ? "bg-white text-slate-900 shadow-2xs ring-1 ring-slate-300/80 after:absolute after:inset-x-2 after:bottom-0.5 after:border-b-2 after:border-slate-900"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
               {label} ({count})
             </button>
           );
         })}
       </div>
 
-      {/* RECORD 0 FOR ALL UNCOUNTED (R4). One tap for the shelves the counter walked past
-          empty, instead of a `0 ✓` per row. Whole audit, server-side — the list here is capped
-          at 500 and a search hides rows, so an on-screen version would silently miss lines.
-          Hidden while a search is active so it never reads as "zero the rows I am looking at". */}
+      {/* RECORD 0 FOR ALL UNCOUNTED (R4) */}
       {tab === "uncounted" && !debouncedSearch && isAssignee && summary.status === "IN_PROGRESS" && tabCounts.uncounted > 0 && (
-        <button onClick={() => void openZeroSheet()} disabled={zeroing || saving || actionLoading}
-          className="w-full flex items-center justify-center gap-2 border border-slate-300 bg-white text-slate-700 min-h-[44px] rounded-lg text-sm font-medium mb-2 disabled:opacity-50 focus-ring tabular-nums">
-          <CheckCircle2 className="h-4 w-4" /> Record 0 for all {tabCounts.uncounted} uncounted
+        <button
+          type="button"
+          onClick={() => void openZeroSheet()}
+          disabled={zeroing || saving || actionLoading}
+          className="w-full flex items-center justify-center gap-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 min-h-[44px] rounded-lg text-xs font-semibold disabled:opacity-50 focus-ring tabular-nums cursor-pointer"
+        >
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Record 0 for all {tabCounts.uncounted} uncounted
         </button>
       )}
 
       {/* Search + Quick Mode Toggle */}
-      <div className="flex gap-2 mb-2">
+      <search aria-label="Search audit lines" className="flex gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <label htmlFor="audit-line-search" className="sr-only">
+            Search name, SKU, or brand
+          </label>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
           <Input
-            placeholder="Search name, SKU, brand (typos ok)..."
+            id="audit-line-search"
+            name="search"
+            type="search"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Search name, SKU, brand (typos ok)…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+            className="pl-9 pr-9 min-h-[44px] lg:min-h-[40px] bg-white border-slate-200 rounded-lg"
           />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearch("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 focus-ring rounded"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
         {summary.status === "IN_PROGRESS" && (
-          <button onClick={() => setQuickMode(!quickMode)}
-            className={`shrink-0 flex items-center gap-1 px-3 rounded-lg text-xs font-medium border ${
-              quickMode ? "bg-purple-50 border-purple-300 text-purple-700" : "bg-white border-slate-200 text-slate-600"
-            }`}>
-            <Zap className="h-3.5 w-3.5" /> Quick
+          <button
+            type="button"
+            aria-pressed={quickMode}
+            onClick={() => setQuickMode(!quickMode)}
+            className={`shrink-0 min-h-[44px] lg:min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+              quickMode
+                ? "bg-slate-900 border-slate-900 text-white"
+                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" /> Quick
           </button>
         )}
-      </div>
+      </search>
 
       {/* Hide zero-count toggle removed — zeros now have their own "Zero" tab */}
 
@@ -1096,34 +1127,38 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
         </div>
       )}
 
-      {/* ADD A PRODUCT (plan 2109, Q26). A bin audit lists only what the bin is recorded to
-          hold — nothing, for an empty bin — so anything found that is not listed is searched
-          and added here. It starts at what the bin holds of it (0 when new to the bin). */}
+      {/* ADD A PRODUCT (plan 2109, Q26) */}
       {summary.status === "IN_PROGRESS" && isAssignee && summary.bin && (
-        <Card className="mt-4">
-          <CardContent className="p-3">
-            <p className="text-xs font-semibold text-slate-800 mb-0.5">Found something not in this list?</p>
+        <Card className="border-slate-200 rounded-lg shadow-none bg-white">
+          <CardContent className="p-3.5">
+            <p className="text-xs font-bold text-slate-900 mb-0.5">Found something not in this list?</p>
             <p className="text-[11px] text-slate-500 mb-2">
-              Search any product and add it to this count of bin {summary.bin.code}.
+              Search any product and add it to this count of bin <span className="font-mono font-semibold text-slate-800">{summary.bin.code}</span>.
             </p>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="Search name or SKU to add..."
-                value={addQuery}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setAddQuery(v);
-                  if (v.trim().length < 2) {
-                    setAddHits([]);
-                    setAddSearching(false);
-                  } else {
-                    setAddSearching(true);
-                  }
-                }}
-                className="pl-9"
-              />
-            </div>
+            <search aria-label="Search catalog to add product">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+                <Input
+                  type="search"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="Search name or SKU to add…"
+                  value={addQuery}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setAddQuery(v);
+                    if (v.trim().length < 2) {
+                      setAddHits([]);
+                      setAddSearching(false);
+                    } else {
+                      setAddSearching(true);
+                    }
+                  }}
+                  className="pl-9 min-h-[44px] border-slate-200 rounded-lg"
+                />
+              </div>
+            </search>
             {addSearching && <p className="text-[11px] text-slate-400 mt-2">Searching…</p>}
             {!addSearching && addQuery.trim().length >= 2 && addHits.length === 0 && (
               <p className="text-[11px] text-slate-400 mt-2">No product matches &quot;{addQuery}&quot;.</p>

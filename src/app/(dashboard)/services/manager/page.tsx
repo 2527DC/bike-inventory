@@ -6,10 +6,14 @@ import { JOB_STATUS, JOB_TYPE } from "@/lib/services/constants";
 import { formatIST, getStartOfTodayIST } from "@/lib/services/timezone";
 
 import JobCard from "@/components/services/JobCard";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   AlertTriangle, PauseCircle, Clock3, ArrowRight, Timer, Star, Trophy,
   Home as HomeIcon, ClipboardList, MoreHorizontal, Wrench, Package,
-  ScrollText, Users, TrendingUp, IndianRupee, Search, Loader2,
+  ScrollText, Users, TrendingUp, IndianRupee, Search, Loader2, RefreshCw,
 } from "lucide-react";
 
 type Job = {
@@ -257,78 +261,138 @@ export default function ManagerPage() {
   const view = tab === "home" ? "overview" : tab === "jobs" ? "jobs" : moreView;
 
   return (
-    <div className="p-4 pb-24">
+    <div className="space-y-4 pb-24">
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-sm font-bold px-4 py-2 rounded-full shadow-lg">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-full shadow-lg">
           {toast}
         </div>
       )}
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-bold">Dashboard</h2>
-      </div>
 
-      {/* Search */}
-      <div className="mb-4 relative">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search token or mechanic…"
-          className="w-full border border-gray-200 rounded-xl pl-9 pr-3 py-2.5 text-sm focus:border-gray-800 focus:outline-none"
-        />
-      </div>
+      <WorkbenchHeader
+        eyebrow="Service Management"
+        title="Workshop Manager Console"
+        subtitle="Live backlog, turnaround time (TAT), mechanic output, incentives, and audit trail"
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fetchData()}
+            className="min-h-[44px] sm:min-h-[36px] gap-1.5"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Refresh</span>
+          </Button>
+        }
+      />
 
-      {/* Date filter */}
-      <div className="mb-4 space-y-2">
-        {/* Preset pills */}
-        <div className="flex gap-1.5 overflow-x-auto hide-scrollbar">
-          {([["today", "Today"], ["3days", "3 Days"], ["7days", "7 Days"], ["all", "All"]] as const).map(([key, label]) => {
-            const active = !dashDay && !(dashFrom && dashTo) && dashDateRange === key;
-            return (
-              <button key={key} onClick={() => { setDashDateRange(key); setDashDay(null); setDashFrom(""); setDashTo(""); }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${active ? "bg-gray-800 text-white" : "bg-gray-100 text-gray-600"}`}>
-                {label}
-              </button>
-            );
-          })}
+      <search aria-label="Search and filter workshop manager console" className="space-y-3 rounded-lg border border-slate-200 bg-white p-3.5">
+        {/* Search */}
+        <div className="relative">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search token or mechanic…"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="pl-9 min-h-[44px] sm:min-h-[40px]"
+          />
         </div>
-        {/* Month picker — see any past month's data */}
-        <div className="flex items-center gap-2">
-          <label className="text-xs font-bold text-gray-500 w-12">Month</label>
-          <input type="month" max={todayStr.slice(0, 7)}
-            value={dashFrom && dashTo && dashFrom.endsWith("-01") && dashFrom.slice(0, 7) === dashTo.slice(0, 7) ? dashFrom.slice(0, 7) : ""}
-            onChange={(e) => {
-              const v = e.target.value;
-              setDashDay(null);
-              if (!v) { setDashFrom(""); setDashTo(""); return; }
-              const [y, mo] = v.split("-").map(Number);
-              const lastDay = new Date(y, mo, 0).getDate();
-              setDashFrom(`${v}-01`);
-              setDashTo(`${v}-${String(lastDay).padStart(2, "0")}`);
-            }}
-            className="flex-1 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:border-gray-800 focus:outline-none" />
-        </div>
-        {/* Custom range */}
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <label className="text-[10px] text-gray-400 block mb-0.5">From</label>
-            <input type="date" value={dashFrom} max={todayStr}
-              onChange={(e) => { setDashFrom(e.target.value); setDashDay(null); }}
-              className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:border-gray-800 focus:outline-none" />
+
+        {/* Date filter */}
+        <div className="space-y-2.5">
+          {/* Preset pills */}
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
+            {([["today", "Today"], ["3days", "3 Days"], ["7days", "7 Days"], ["all", "All"]] as const).map(([key, label]) => {
+              const active = !dashDay && !(dashFrom && dashTo) && dashDateRange === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => { setDashDateRange(key); setDashDay(null); setDashFrom(""); setDashTo(""); }}
+                  className={`shrink-0 min-h-[40px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold border transition-colors focus-ring ${
+                    active
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
-          <div className="flex-1">
-            <label className="text-[10px] text-gray-400 block mb-0.5">To</label>
-            <input type="date" value={dashTo} max={todayStr}
-              onChange={(e) => { setDashTo(e.target.value); setDashDay(null); }}
-              className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:border-gray-800 focus:outline-none" />
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+            {/* Month picker — see any past month's data */}
+            <div>
+              <label htmlFor="mgr-month" className="text-[11px] font-semibold text-slate-500 block mb-1">
+                Month
+              </label>
+              <input
+                id="mgr-month"
+                type="month"
+                max={todayStr.slice(0, 7)}
+                value={dashFrom && dashTo && dashFrom.endsWith("-01") && dashFrom.slice(0, 7) === dashTo.slice(0, 7) ? dashFrom.slice(0, 7) : ""}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setDashDay(null);
+                  if (!v) { setDashFrom(""); setDashTo(""); return; }
+                  const [y, mo] = v.split("-").map(Number);
+                  const lastDay = new Date(y, mo, 0).getDate();
+                  setDashFrom(`${v}-01`);
+                  setDashTo(`${v}-${String(lastDay).padStart(2, "0")}`);
+                }}
+                className="w-full min-h-[44px] sm:min-h-[36px] border border-slate-300 bg-white rounded-lg px-2.5 text-xs tabular-nums focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="mgr-from" className="text-[11px] font-semibold text-slate-500 block mb-1">
+                From
+              </label>
+              <input
+                id="mgr-from"
+                type="date"
+                value={dashFrom}
+                max={todayStr}
+                onChange={(e) => { setDashFrom(e.target.value); setDashDay(null); }}
+                className="w-full min-h-[44px] sm:min-h-[36px] border border-slate-300 bg-white rounded-lg px-2.5 text-xs tabular-nums focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <label htmlFor="mgr-to" className="text-[11px] font-semibold text-slate-500 block mb-1">
+                  To
+                </label>
+                <input
+                  id="mgr-to"
+                  type="date"
+                  value={dashTo}
+                  max={todayStr}
+                  onChange={(e) => { setDashTo(e.target.value); setDashDay(null); }}
+                  className="w-full min-h-[44px] sm:min-h-[36px] border border-slate-300 bg-white rounded-lg px-2.5 text-xs tabular-nums focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+              {(dashFrom || dashTo) && (
+                <button
+                  type="button"
+                  onClick={() => { setDashFrom(""); setDashTo(""); }}
+                  className="min-h-[44px] sm:min-h-[36px] px-2.5 rounded-lg text-xs text-slate-500 hover:text-slate-900 hover:bg-slate-100 font-semibold"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
-          {(dashFrom || dashTo) && <button onClick={() => { setDashFrom(""); setDashTo(""); }} className="text-xs text-gray-400 font-medium pb-2">clear</button>}
         </div>
-      </div>
+      </search>
 
       {/* Tabs */}
-      <div className="flex gap-1.5 mb-4">
+      <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
         {([
           ["home", "Home", HomeIcon],
           ["jobs", "Jobs", ClipboardList],
@@ -336,17 +400,21 @@ export default function ManagerPage() {
         ] as const).map(([key, label, Icon]) => (
           <button
             key={key}
+            type="button"
             onClick={() => setTab(key)}
-            className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs transition-colors ${tab === key ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600"}`}
+            className={`min-h-[44px] sm:min-h-[36px] flex items-center justify-center gap-1.5 px-3 rounded-md font-semibold text-xs transition-colors focus-ring ${
+              tab === key ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+            }`}
           >
-            <Icon size={15} />{label}
+            <Icon size={15} aria-hidden="true" />
+            <span>{label}</span>
           </button>
         ))}
       </div>
 
       {/* More — section picker */}
       {tab === "more" && (
-        <div className="flex gap-1.5 mb-4 overflow-x-auto hide-scrollbar">
+        <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
           {([
             ["mechstatus", "Mech Status", Wrench],
             ["tat", "TAT", Timer],
@@ -357,10 +425,16 @@ export default function ManagerPage() {
           ] as const).map(([key, label, Icon]) => (
             <button
               key={key}
+              type="button"
               onClick={() => setMoreView(key)}
-              className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs transition-colors ${moreView === key ? "bg-blue-700 text-white" : "bg-gray-100 text-gray-600"}`}
+              className={`shrink-0 min-h-[40px] sm:min-h-[34px] flex items-center gap-1.5 px-3 rounded-full font-semibold text-xs border transition-colors focus-ring ${
+                moreView === key
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+              }`}
             >
-              <Icon size={14} />{label}
+              <Icon size={14} aria-hidden="true" />
+              <span>{label}</span>
             </button>
           ))}
         </div>
@@ -751,117 +825,138 @@ export default function ManagerPage() {
         <>
           {/* ── NOW: live backlog needing action (ignores the date filter) ── */}
           <div className="flex items-center gap-2 mb-2">
-            <AlertTriangle size={16} className="text-red-600" />
-            <h3 className="font-bold text-gray-800 text-sm">Needs action now</h3>
-            <span className="text-[11px] text-gray-400 font-medium">live · all open jobs</span>
+            <AlertTriangle size={16} className="text-red-600" aria-hidden="true" />
+            <h2 className="font-bold text-slate-900 text-xs uppercase tracking-[0.04em]">Needs Action Now</h2>
+            <span className="text-[11px] text-slate-400 font-medium">live · all open jobs</span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {([
-              ["overdue", "Overdue", nowOverdue.length, AlertTriangle, nowOverdue.length > 0 ? "bg-red-600" : "bg-gray-100"],
-              ["hold", "On hold", nowHold.length, PauseCircle, nowHold.length > 0 ? "bg-amber-500" : "bg-gray-100"],
-              ["ready", "Ready · waiting", nowReady.length, Clock3, nowReady.length > 0 ? "bg-blue-700" : "bg-gray-100"],
-            ] as const).map(([key, label, count, Icon, bg]) => {
-              const active = count > 0;
-              return (
-                <button key={key} onClick={() => setOpenNow(openNow === key ? null : key)}
-                  className={`rounded-2xl p-3 text-left transition-colors ${bg} ${openNow === key ? "ring-2 ring-gray-900" : ""}`}>
-                  <Icon size={18} className={active ? "text-white/80" : "text-gray-400"} />
-                  <div className={`text-2xl font-black leading-none mt-1 ${active ? "text-white" : "text-gray-400"}`}>{count}</div>
-                  <div className={`text-[11px] font-semibold mt-1 ${active ? "text-white/90" : "text-gray-400"}`}>{label}</div>
-                </button>
-              );
-            })}
+          <div className="grid grid-cols-3 gap-2.5">
+            <KpiTile
+              label="Overdue"
+              value={nowOverdue.length}
+              tone={nowOverdue.length > 0 ? "danger" : "neutral"}
+              icon={<AlertTriangle className="h-4 w-4" />}
+              active={openNow === "overdue"}
+              onClick={() => setOpenNow(openNow === "overdue" ? null : "overdue")}
+            />
+            <KpiTile
+              label="On Hold"
+              value={nowHold.length}
+              tone={nowHold.length > 0 ? "warning" : "neutral"}
+              icon={<PauseCircle className="h-4 w-4" />}
+              active={openNow === "hold"}
+              onClick={() => setOpenNow(openNow === "hold" ? null : "hold")}
+            />
+            <KpiTile
+              label="Ready · Waiting"
+              value={nowReady.length}
+              tone={nowReady.length > 0 ? "info" : "neutral"}
+              icon={<Clock3 className="h-4 w-4" />}
+              active={openNow === "ready"}
+              onClick={() => setOpenNow(openNow === "ready" ? null : "ready")}
+            />
           </div>
           {/* Inline drill-down for the tapped bucket */}
           {openNow ? (
-            <div className="bg-white rounded-2xl p-3 shadow-sm mt-2 mb-6 border border-gray-100">
-              {nowMap[openNow].length === 0 ? (
-                <p className="text-gray-400 text-sm text-center py-2">All clear — nothing here</p>
-              ) : [...nowMap[openNow]]
-                .sort((a, b) => new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime())
-                .map((j) => {
-                  const days = Math.floor((Date.now() - new Date(j.receivedAt).getTime()) / 86400000);
-                  return (
-                    <div key={j.id} className="flex items-center gap-2 py-2 border-b border-gray-50 last:border-0 text-sm">
-                      <span className="font-bold">{j.tokenNumber}</span>
-                      <span className="text-gray-400 text-xs truncate flex-1">{j.mechanic ? `${j.mechanic.emoji} ${j.mechanic.name}` : "Unassigned"}</span>
-                      <span className="text-xs text-gray-400 flex-shrink-0">{days}d old</span>
-                    </div>
-                  );
-                })}
-            </div>
-          ) : <div className="mb-6" />}
+            <Card className="mt-2 mb-5">
+              <CardContent className="p-3">
+                {nowMap[openNow].length === 0 ? (
+                  <p className="text-slate-400 text-xs text-center py-2">All clear — nothing here</p>
+                ) : [...nowMap[openNow]]
+                  .sort((a, b) => new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime())
+                  .map((j) => {
+                    const days = Math.floor((Date.now() - new Date(j.receivedAt).getTime()) / 86400000);
+                    return (
+                      <div key={j.id} className="flex items-center gap-2 py-2 border-b border-slate-100 last:border-0 text-xs sm:text-sm">
+                        <span className="font-mono font-bold text-slate-900 tabular-nums">{j.tokenNumber}</span>
+                        <span className="text-slate-500 text-xs truncate flex-1">{j.mechanic ? `${j.mechanic.emoji} ${j.mechanic.name}` : "Unassigned"}</span>
+                        <span className="text-xs text-slate-400 shrink-0 tabular-nums">{days}d old</span>
+                      </div>
+                    );
+                  })}
+              </CardContent>
+            </Card>
+          ) : <div className="mb-5" />}
 
           {/* ── PERIOD: throughput inside the selected date window ── */}
           <div className="flex items-center gap-2 mb-2">
-            <TrendingUp size={16} className="text-blue-700" />
-            <h3 className="font-bold text-gray-800 text-sm">This period</h3>
-            <span className="text-[11px] text-gray-400 font-medium">{dashScopeLabel}</span>
+            <TrendingUp size={16} className="text-blue-700" aria-hidden="true" />
+            <h2 className="font-bold text-slate-900 text-xs uppercase tracking-[0.04em]">This Period</h2>
+            <span className="text-[11px] text-slate-400 font-medium tabular-nums">{dashScopeLabel}</span>
           </div>
-          <div className="bg-white rounded-2xl p-4 shadow-sm mb-6">
-            <div className="flex items-center justify-around">
-              <div className="text-center">
-                <div className="text-3xl font-black text-gray-800">{periodIntake}</div>
-                <div className="text-xs text-gray-500 font-medium mt-0.5">Intake</div>
-              </div>
-              <ArrowRight size={20} className="text-gray-300" />
-              <div className="text-center">
-                <div className="text-3xl font-black text-blue-700">{periodDelivered}</div>
-                <div className="text-xs text-gray-500 font-medium mt-0.5">Delivered</div>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-gray-100">
-              <div className="flex items-center gap-2">
-                <Timer size={20} className="text-gray-400 flex-shrink-0" />
-                <div>
-                  <div className="font-black text-gray-800 leading-tight">{avgTatStr}</div>
-                  <div className="text-[11px] text-gray-500">avg check-in → delivered</div>
+          <Card className="mb-5">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-around">
+                <div className="text-center">
+                  <div className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">{periodIntake}</div>
+                  <div className="text-[11px] uppercase tracking-wide text-slate-500 font-semibold mt-0.5">Intake</div>
+                </div>
+                <ArrowRight size={20} className="text-slate-300" aria-hidden="true" />
+                <div className="text-center">
+                  <div className="text-2xl sm:text-3xl font-bold text-blue-700 tabular-nums">{periodDelivered}</div>
+                  <div className="text-[11px] uppercase tracking-wide text-slate-500 font-semibold mt-0.5">Delivered</div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className={`text-xl font-black flex-shrink-0 ${onTimePct === null ? "text-gray-400" : onTimePct >= 80 ? "text-green-600" : onTimePct >= 50 ? "text-amber-600" : "text-red-600"}`}>{onTimePct === null ? "—" : `${onTimePct}%`}</span>
-                <div className="text-[11px] text-gray-500 leading-tight">on-time<br />{promisedDelivered.length} with promise date</div>
+              <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-slate-100">
+                <div className="flex items-center gap-2">
+                  <Timer size={20} className="text-slate-400 shrink-0" aria-hidden="true" />
+                  <div>
+                    <div className="font-bold text-slate-900 leading-tight tabular-nums">{avgTatStr}</div>
+                    <div className="text-[11px] text-slate-500">avg check-in → delivered</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`text-xl font-bold shrink-0 tabular-nums ${onTimePct === null ? "text-slate-400" : onTimePct >= 80 ? "text-green-700" : onTimePct >= 50 ? "text-amber-700" : "text-red-700"}`}>
+                    {onTimePct === null ? "—" : `${onTimePct}%`}
+                  </span>
+                  <div className="text-[11px] text-slate-500 leading-tight tabular-nums">
+                    on-time<br />{promisedDelivered.length} with promise date
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
 
           {/* ── QUALITY + PEOPLE ── */}
           <div className="flex items-center gap-2 mb-2">
-            <Star size={16} className="text-amber-500" />
-            <h3 className="font-bold text-gray-800 text-sm">Quality &amp; team</h3>
-            <span className="text-[11px] text-gray-400 font-medium">{dashScopeLabel}</span>
+            <Star size={16} className="text-amber-500" aria-hidden="true" />
+            <h2 className="font-bold text-slate-900 text-xs uppercase tracking-[0.04em]">Quality &amp; Team</h2>
+            <span className="text-[11px] text-slate-400 font-medium tabular-nums">{dashScopeLabel}</span>
           </div>
-          <div className="bg-white rounded-2xl p-4 shadow-sm mb-3 flex items-center gap-4">
-            <div className="flex items-center gap-1">
-              <Star size={22} className="fill-amber-400 text-amber-400" />
-              <span className="text-2xl font-black text-gray-800">{avgGoogleRating}</span>
-            </div>
-            <div className="w-px self-stretch bg-gray-100" />
-            <div className="text-xs text-gray-500 leading-tight">
-              <span className="font-bold text-gray-700">{googleReviews.length}</span> verified Google reviews<br />
-              {inAppRatings.length} in-app ratings total
-            </div>
-          </div>
-          <div className="bg-white rounded-2xl p-4 shadow-sm">
-            <div className="flex items-center gap-2 mb-1">
-              <Trophy size={16} className="text-amber-500" />
-              <span className="font-bold text-gray-700 text-sm">Top mechanics</span>
-            </div>
-            {Object.values(mechStats).sort((a, b) => b.total - a.total).slice(0, 5).map((m, i) => (
-              <div key={m.name} className="flex items-center gap-3 py-2.5 border-b border-gray-50 last:border-0">
-                <span className="text-sm font-bold text-gray-400 w-5">{i + 1}</span>
-                <span className="text-xl">{m.emoji}</span>
-                <div className="flex-1">
-                  <div className="font-bold text-sm">{m.name}</div>
-                  <div className="text-[11px] text-gray-500">{m.delivered} delivered</div>
-                </div>
-                <div className="text-lg font-black text-blue-700">{m.total}</div>
+          <Card className="mb-3">
+            <CardContent className="p-4 flex items-center gap-4">
+              <div className="flex items-center gap-1.5">
+                <Star size={22} className="fill-amber-400 text-amber-400" aria-hidden="true" />
+                <span className="text-2xl font-bold text-slate-900 tabular-nums">{avgGoogleRating}</span>
               </div>
-            ))}
-            {Object.keys(mechStats).length === 0 && (
-              <p className="text-gray-400 text-center py-3 text-sm">No data for this period</p>
-            )}
-          </div>
+              <div className="w-px self-stretch bg-slate-200" />
+              <div className="text-xs text-slate-500 leading-tight tabular-nums">
+                <span className="font-bold text-slate-800">{googleReviews.length}</span> verified Google reviews<br />
+                {inAppRatings.length} in-app ratings total
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <Trophy size={16} className="text-amber-500" aria-hidden="true" />
+                <span className="font-bold text-slate-800 text-xs uppercase tracking-[0.04em]">Top Mechanics</span>
+              </div>
+              {Object.values(mechStats).sort((a, b) => b.total - a.total).slice(0, 5).map((m, i) => (
+                <div key={m.name} className="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-0">
+                  <span className="text-xs font-bold text-slate-400 w-5 tabular-nums">{i + 1}</span>
+                  <span className="text-lg" aria-hidden="true">{m.emoji}</span>
+                  <div className="flex-1">
+                    <div className="font-semibold text-sm text-slate-900">{m.name}</div>
+                    <div className="text-[11px] text-slate-500 tabular-nums">{m.delivered} delivered</div>
+                  </div>
+                  <div className="text-base font-bold text-slate-900 tabular-nums">{m.total}</div>
+                </div>
+              ))}
+              {Object.keys(mechStats).length === 0 && (
+                <p className="text-slate-400 text-center py-3 text-xs">No data for this period</p>
+              )}
+            </CardContent>
+          </Card>
         </>
       ) : (
         <>

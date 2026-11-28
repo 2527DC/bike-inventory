@@ -4,11 +4,12 @@ import { useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import {
-  ArrowLeft, MapPin, Check, Loader2, ChevronDown, ChevronRight, Send, X, Pencil, Search,
+  MapPin, Check, Loader2, ChevronDown, ChevronRight, Send, X, Pencil, Search,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { useStores } from "@/hooks/use-sites";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -510,37 +511,68 @@ export default function BrandCountPage() {
   const scopeLabel = `${locationLabel(selectedLocation)}${selectedBin ? ` · Bin ${selectedBin.code}` : ""}`;
 
   return (
-    <div className="pb-32">
-      <div className="flex items-center gap-3 mb-4">
-        <Link href="/stock-audit" className="p-1"><ArrowLeft className="h-5 w-5 text-slate-600" /></Link>
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Brand Stock Count</h1>
-          <p className="text-[10px] text-slate-500">
-            {step === "brand" && "Step 1: Select brand"}
-            {step === "bin" && `Step 2: ${selectedBrand?.name} — Select location and bin`}
-            {step === "count" && `Step 3: Count ${selectedBrand?.name} at ${scopeLabel}`}
-            {step === "submitted" && "Done! Waiting for approval"}
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4 pb-32">
+      <WorkbenchHeader
+        eyebrow="Stock Audit · Brand Count"
+        title="Brand Stock Count"
+        backHref="/stock-audit"
+        backLabel="Back to audits"
+        subtitle={
+          <>
+            {step === "brand" && "Step 1 of 3: Select brand to count"}
+            {step === "bin" && `Step 2 of 3: ${selectedBrand?.name} — Select location and bin`}
+            {step === "count" && `Step 3 of 3: Count ${selectedBrand?.name} at ${scopeLabel}`}
+            {step === "submitted" && "Submitted — waiting for approver sign-off"}
+          </>
+        }
+      />
+
+      {/* Step Progress Indicator */}
+      <nav aria-label="Brand count progress" className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+        <ol className="flex items-center gap-2 text-xs font-semibold overflow-x-auto">
+          <li
+            aria-current={step === "brand" ? "step" : undefined}
+            className={step === "brand" ? "text-slate-900" : "text-slate-500"}
+          >
+            1. Brand{selectedBrand ? ` (${selectedBrand.name})` : ""}
+          </li>
+          <li aria-hidden="true" className="text-slate-300">/</li>
+          <li
+            aria-current={step === "bin" ? "step" : undefined}
+            className={step === "bin" ? "text-slate-900" : "text-slate-500"}
+          >
+            2. Location &amp; Bin{selectedBin ? ` (${selectedBin.code})` : ""}
+          </li>
+          <li aria-hidden="true" className="text-slate-300">/</li>
+          <li
+            aria-current={step === "count" ? "step" : undefined}
+            className={step === "count" ? "text-slate-900" : "text-slate-500"}
+          >
+            3. Count
+          </li>
+        </ol>
+      </nav>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700">
-          {error}
-          <button onClick={() => setError("")} className="ml-2 underline">dismiss</button>
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError("")} className="underline font-semibold shrink-0 cursor-pointer">
+            dismiss
+          </button>
         </div>
       )}
 
       {draftRestored && step !== "submitted" && (
-        <div className="bg-green-50 border border-green-200 rounded-lg p-2.5 mb-3 text-xs text-green-800 flex items-center justify-between gap-2">
+        <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-xs text-green-800 flex items-center justify-between gap-2">
           <span>✓ Restored your in-progress count{selectedBrand ? ` for ${selectedBrand.name}` : ""}.</span>
           <button
+            type="button"
             onClick={() => {
               clearBrandCountDraft();
               setStep("brand"); setSelectedBrand(null); setSelectedBin(null); setSelectedStoreId(null); setSelectedLocation(null);
               setProducts([]); setCounts({}); setSearch(""); setDraftRestored(false);
             }}
-            className="underline shrink-0"
+            className="underline font-semibold shrink-0 cursor-pointer"
           >
             Start fresh
           </button>
@@ -549,28 +581,36 @@ export default function BrandCountPage() {
 
       {/* ── STEP 1: Select Brand ── */}
       {step === "brand" && (
-        <div className="space-y-2">
-          <p className="text-xs text-slate-600 mb-2">Which brand are you counting?</p>
-
-          {/* Brand search */}
-          <div className="relative mb-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-            <Input
-              placeholder="Search brand..."
-              value={brandSearch}
-              onChange={(e) => setBrandSearch(e.target.value)}
-              className="pl-9 pr-9"
-            />
-            {brandSearch && (
-              <button
-                onClick={() => setBrandSearch("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
-                aria-label="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+        <div className="space-y-2.5">
+          <search aria-label="Search brands to count">
+            <label htmlFor="brand-count-search" className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Which brand are you counting?
+            </label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+              <Input
+                id="brand-count-search"
+                type="search"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Search brand…"
+                value={brandSearch}
+                onChange={(e) => setBrandSearch(e.target.value)}
+                className="pl-9 pr-9 min-h-[44px] bg-white border-slate-200 rounded-lg"
+              />
+              {brandSearch && (
+                <button
+                  type="button"
+                  onClick={() => setBrandSearch("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer focus-ring rounded"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </search>
 
           {(() => {
             const q = brandSearch.trim().toLowerCase();
@@ -578,16 +618,24 @@ export default function BrandCountPage() {
             if (visible.length === 0) {
               return <p className="text-xs text-slate-400 text-center py-6">No brand matches &quot;{brandSearch}&quot;</p>;
             }
-            return visible.map((b) => (
-              <button key={b.id} onClick={() => handleSelectBrand(b)}
-                className="w-full flex items-center justify-between p-3 bg-white border border-slate-200 rounded-lg hover:border-blue-400 transition-colors text-left">
-                <div>
-                  <p className="text-sm font-medium text-slate-900">{b.name}</p>
-                  <p className="text-[10px] text-slate-500">{b._count.products} products</p>
-                </div>
-                <ChevronRight className="h-4 w-4 text-slate-400" />
-              </button>
-            ));
+            return (
+              <div className="space-y-1.5">
+                {visible.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => handleSelectBrand(b)}
+                    className="w-full min-h-[48px] flex items-center justify-between p-3.5 bg-white border border-slate-200 rounded-lg hover:border-slate-400 transition-colors text-left focus-ring cursor-pointer"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{b.name}</p>
+                      <p className="text-[11px] text-slate-500 tabular-nums">{b._count.products} products</p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            );
           })()}
         </div>
       )}
@@ -713,17 +761,31 @@ export default function BrandCountPage() {
           ) : (
             <>
               {/* Progress */}
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-xs text-slate-600">{countedCount} of {totalProducts} counted</p>
-                <div className="w-32 bg-slate-200 rounded-full h-2">
-                  <div className="bg-green-500 h-2 rounded-full transition-all"
-                    style={{ width: `${totalProducts > 0 ? (countedCount / totalProducts) * 100 : 0}%` }} />
+              <div className="rounded-lg border border-slate-200 bg-white p-3 flex items-center justify-between gap-3 mb-3">
+                <p className="text-xs font-semibold text-slate-700 tabular-nums">
+                  {countedCount} of {totalProducts} counted
+                </p>
+                <div className="w-36 bg-slate-200 rounded-full h-2">
+                  <div
+                    className="bg-green-600 h-2 rounded-full transition-all"
+                    style={{ width: `${totalProducts > 0 ? (countedCount / totalProducts) * 100 : 0}%` }}
+                  />
                 </div>
               </div>
 
               {/* Search */}
-              <Input placeholder="Search by name or SKU..." value={search}
-                onChange={(e) => setSearch(e.target.value)} className="mb-3" />
+              <search aria-label="Search brand products" className="mb-3">
+                <Input
+                  type="search"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="Search by name or SKU…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="min-h-[44px] bg-white border-slate-200 rounded-lg"
+                />
+              </search>
 
               {/* Items grouped by category — collapsed by default */}
               {Object.entries(groups).sort(([a], [b]) => a.localeCompare(b)).map(([cat, items]) => {
@@ -1013,16 +1075,20 @@ export default function BrandCountPage() {
       {/* ── Sticky Submit Bar ── */}
       {step === "count" && countedCount > 0 && (
         <div className="fixed above-nav left-0 right-0 bg-white border-t border-slate-200 p-3 z-50 max-w-screen-sm lg:max-w-none mx-auto">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs text-slate-600"><strong>{countedCount}</strong> of {totalProducts} counted</p>
-              <p className="text-[10px] text-slate-400">
+              <p className="text-xs text-slate-700 tabular-nums"><strong>{countedCount}</strong> of {totalProducts} counted</p>
+              <p className="text-[11px] text-slate-500 truncate">
                 by {userName} · {selectedBrand?.name}{selectedLocation ? ` · ${scopeLabel}` : ""}
               </p>
             </div>
-            <button onClick={handleSubmit} disabled={submitting}
-              className="flex items-center gap-1.5 bg-green-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium disabled:opacity-50">
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            <button
+              type="button"
+              onClick={() => void handleSubmit()}
+              disabled={submitting}
+              className="min-h-[44px] inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-4 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer focus-ring"
+            >
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
               Submit for Approval
             </button>
           </div>

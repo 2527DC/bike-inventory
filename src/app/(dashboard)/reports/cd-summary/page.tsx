@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
   Zap,
   Search,
@@ -15,6 +14,7 @@ import {
   Building2,
 } from "lucide-react";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 
 interface Bill {
@@ -296,168 +296,147 @@ export default function CdSummaryPage() {
     totalPotential > 0 ? (totals.missed / totalPotential) * 100 : 0;
 
   return (
-    <div className="space-y-3 pb-6">
-      {/* Ultra-Compact Header & Toolbar */}
-      <div className="space-y-2 pb-2.5 border-b border-slate-200">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Link
-              href="/reports"
-              aria-label="Back to Reports"
-              className="p-1.5 -ml-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors shrink-0"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-            <h1 className="text-base font-bold text-slate-900 tracking-tight truncate">
-              CD Discount Summary
-            </h1>
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider shrink-0">
-              {rangeDays === 365 ? "1Y" : `${rangeDays}d`}
-            </span>
-          </div>
-
+    <div className="space-y-4 pb-6">
+      <WorkbenchHeader
+        backHref="/reports"
+        backLabel="Reports"
+        eyebrow="Treasury & Payables"
+        title="CD Discount Summary"
+        badge={
+          <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 uppercase tracking-wider shrink-0 tabular-nums">
+            {rangeDays === 365 ? "1Y" : `${rangeDays}d`}
+          </span>
+        }
+        subtitle="Cash discount eligible, earned, and expired across vendor payment terms"
+        actions={
           <Link
             href="/payments/new"
-            className="h-7 px-2.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-2xs transition-all shrink-0"
+            className="min-h-[44px] sm:min-h-[36px] px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 tabular-nums focus-ring"
           >
-            <Zap className="h-3 w-3" />
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Pay Eligible ({fmt(totals.eligible)})</span>
           </Link>
+        }
+      />
+
+      {/* Filter + Search Bar */}
+      <search className="flex flex-col sm:flex-row sm:items-center gap-2.5 rounded-lg border border-slate-200 bg-white p-2.5">
+        <div
+          className="inline-flex p-0.5 bg-slate-100 rounded-lg border border-slate-200 shrink-0 self-start sm:self-auto"
+          role="group"
+          aria-label="Filter time range"
+        >
+          {(
+            [
+              { label: "30d", value: 30 },
+              { label: "90d", value: 90 },
+              { label: "All", value: 365 },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setRangeDays(opt.value)}
+              className={`min-h-[40px] sm:min-h-[32px] px-3 rounded-md text-xs font-semibold transition-colors tabular-nums focus-ring ${
+                rangeDays === opt.value
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
 
-        {/* Compact Filter + Search Row */}
-        <div className="flex items-center gap-2">
-          <div
-            className="inline-flex p-0.5 bg-slate-100 rounded-md border border-slate-200 shrink-0"
-            role="group"
-            aria-label="Filter time range"
-          >
-            {(
-              [
-                { label: "30d", value: 30 },
-                { label: "90d", value: 90 },
-                { label: "All", value: 365 },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setRangeDays(opt.value)}
-                className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
-                  rangeDays === opt.value
-                    ? "bg-white text-indigo-700 shadow-2xs border border-slate-200/80"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative flex-1 min-w-0">
-            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search vendor, code, or bill ref..."
-              className="w-full h-7 pl-8 pr-2.5 text-[11px] bg-white border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600"
-            />
-          </div>
+        <div className="relative flex-1 min-w-0">
+          <Search
+            className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Search vendor, code, or bill ref..."
+            className="w-full min-h-[44px] sm:min-h-[36px] pl-9 pr-3 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+          />
         </div>
-      </div>
+      </search>
 
-      {/* Compact 4-Card KPI Strip */}
+      {/* 4-Card KPI Strip */}
       {!loading && (
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {/* KPI 1: Eligible Now */}
-          <article className="bg-white border border-slate-200 rounded-lg px-2.5 py-2 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">
-                Eligible
-              </p>
-              <span className="px-1 py-0.5 rounded text-[9px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0 tabular-nums">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <KpiTile
+            label="Eligible"
+            value={fmt(totals.eligible)}
+            tone="info"
+            hint={`${counts.eligible} ${counts.eligible === 1 ? "bill" : "bills"} open`}
+            badge={
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-800 shrink-0 tabular-nums">
                 {firstEligibleBill
                   ? `${firstEligibleBill.daysLeft}d left`
                   : "Open"}
               </span>
-            </div>
-            <p className="text-base font-bold text-indigo-700 tabular-nums mt-0.5 leading-tight">
-              {fmt(totals.eligible)}
-            </p>
-            <p className="text-[10px] text-slate-500 truncate tabular-nums">
-              {counts.eligible} {counts.eligible === 1 ? "bill" : "bills"} open
-            </p>
-          </article>
-
-          {/* KPI 2: Earned CD */}
-          <article className="bg-white border border-slate-200 rounded-lg px-2.5 py-2 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">
-                Earned
-              </p>
-              <span className="px-1 py-0.5 rounded text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 tabular-nums">
+            }
+          />
+          <KpiTile
+            label="Earned"
+            value={fmt(totals.earned)}
+            tone="success"
+            hint={`${counts.earned} settled early`}
+            badge={
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-green-100 text-green-800 shrink-0 tabular-nums">
                 {captureRate}%
               </span>
-            </div>
-            <p className="text-base font-bold text-emerald-700 tabular-nums mt-0.5 leading-tight">
-              {fmt(totals.earned)}
-            </p>
-            <p className="text-[10px] text-slate-500 truncate tabular-nums">
-              {counts.earned} settled early
-            </p>
-          </article>
-
-          {/* KPI 3: Missed CD */}
-          <article className="bg-white border border-slate-200 rounded-lg px-2.5 py-2 flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">
-                Missed
-              </p>
-              <span className="px-1 py-0.5 rounded text-[9px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+            }
+          />
+          <KpiTile
+            label="Missed"
+            value={fmt(totals.missed)}
+            tone="danger"
+            hint={`${counts.missed} expired`}
+            badge={
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-800 shrink-0">
                 Expired
               </span>
-            </div>
-            <p className="text-base font-bold text-rose-700 tabular-nums mt-0.5 leading-tight">
-              {fmt(totals.missed)}
-            </p>
-            <p className="text-[10px] text-rose-600 truncate tabular-nums">
-              {counts.missed} expired
-            </p>
-          </article>
-
-          {/* KPI 4: Capture Rate */}
-          <article className="bg-white border border-slate-200 rounded-lg px-2.5 py-2 flex flex-col justify-between">
+            }
+          />
+          <article className="bg-white border border-slate-200 rounded-lg p-3.5 flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between gap-1">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider truncate">
-                Capture
+              <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.04em]">
+                Capture Rate
               </p>
-              <span className="text-[9px] text-slate-500 tabular-nums shrink-0">
+              <span className="text-[11px] text-slate-500 tabular-nums shrink-0">
                 of {fmt(totalPotential)}
               </span>
             </div>
-            <p className="text-base font-bold text-slate-900 tabular-nums mt-0.5 leading-tight">
-              {captureRate}%
-            </p>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden flex mt-1">
-              {pctEarned > 0 && (
-                <div
-                  className="h-full bg-emerald-600"
-                  style={{ width: `${pctEarned}%` }}
-                />
-              )}
-              {pctEligible > 0 && (
-                <div
-                  className="h-full bg-indigo-600"
-                  style={{ width: `${pctEligible}%` }}
-                />
-              )}
-              {pctMissed > 0 && (
-                <div
-                  className="h-full bg-rose-600"
-                  style={{ width: `${pctMissed}%` }}
-                />
-              )}
+            <div>
+              <p className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums tracking-tight leading-none">
+                {captureRate}%
+              </p>
+              <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden flex mt-2">
+                {pctEarned > 0 && (
+                  <div
+                    className="h-full bg-green-600"
+                    style={{ width: `${pctEarned}%` }}
+                  />
+                )}
+                {pctEligible > 0 && (
+                  <div
+                    className="h-full bg-blue-600"
+                    style={{ width: `${pctEligible}%` }}
+                  />
+                )}
+                {pctMissed > 0 && (
+                  <div
+                    className="h-full bg-red-600"
+                    style={{ width: `${pctMissed}%` }}
+                  />
+                )}
+              </div>
             </div>
           </article>
         </section>
@@ -467,8 +446,8 @@ export default function CdSummaryPage() {
       {loading ? (
         <SkeletonList count={3} type="card" />
       ) : vendors.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-1.5">
-          <Building2 className="h-6 w-6 text-slate-400 mx-auto" />
+        <div className="bg-white border border-slate-200 rounded-lg p-8 text-center space-y-1.5">
+          <Building2 className="h-6 w-6 text-slate-400 mx-auto" aria-hidden="true" />
           <p className="text-xs font-semibold text-slate-800">
             No vendor CD records matching this view
           </p>
@@ -478,7 +457,7 @@ export default function CdSummaryPage() {
         </div>
       ) : (
         <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                 Vendor Performance Matrix
@@ -487,17 +466,17 @@ export default function CdSummaryPage() {
                 {vendors.length}
               </span>
             </div>
-            <div className="flex items-center gap-2.5 text-[10px] font-semibold text-slate-600">
+            <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-xs bg-indigo-600 inline-block" />
+                <span className="w-2 h-2 rounded-xs bg-blue-600 inline-block" />
                 Eligible
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-xs bg-emerald-600 inline-block" />
+                <span className="w-2 h-2 rounded-xs bg-green-600 inline-block" />
                 Earned
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-xs bg-rose-600 inline-block" />
+                <span className="w-2 h-2 rounded-xs bg-red-600 inline-block" />
                 Missed
               </span>
             </div>
@@ -522,24 +501,24 @@ export default function CdSummaryPage() {
             return (
               <article
                 key={v.vendorCode}
-                className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-2xs"
+                className="bg-white border border-slate-200 rounded-lg overflow-hidden"
               >
-                {/* Vendor Header & Split Realization Bar (Compact) */}
-                <div className="px-3.5 py-2.5 border-b border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                {/* Vendor Header & Split Realization Bar */}
+                <div className="px-3.5 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-7 h-7 rounded-md bg-indigo-50 border border-indigo-200/80 text-indigo-700 font-bold text-[11px] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-md bg-slate-900 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
                       {getInitials(v.vendorName)}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="text-xs font-bold text-slate-900 truncate">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-900">
                           {v.vendorName}
                         </h3>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-white text-slate-700 border border-slate-200 font-mono shrink-0">
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white text-slate-700 border border-slate-200 font-mono shrink-0">
                           {v.vendorCode}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-500 tabular-nums">
+                      <p className="text-[11px] text-slate-500 tabular-nums">
                         CD Terms:{" "}
                         <strong className="font-semibold text-slate-800">
                           {v.cdPercentage}% in {v.cdTermsDays}d
@@ -553,27 +532,27 @@ export default function CdSummaryPage() {
                   {/* Proportional Breakdown Bar */}
                   <div className="sm:w-48 space-y-1 shrink-0">
                     <div className="flex justify-between text-[10px] font-semibold tabular-nums">
-                      <span className="text-indigo-700">
+                      <span className="text-blue-700">
                         Elig {vEligiblePct}%
                       </span>
-                      <span className="text-rose-700">Miss {vMissedPct}%</span>
+                      <span className="text-red-700">Miss {vMissedPct}%</span>
                     </div>
                     <div className="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden flex">
                       {vEarnedPct > 0 && (
                         <div
-                          className="h-full bg-emerald-600"
+                          className="h-full bg-green-600"
                           style={{ width: `${vEarnedPct}%` }}
                         />
                       )}
                       {vEligiblePct > 0 && (
                         <div
-                          className="h-full bg-indigo-600"
+                          className="h-full bg-blue-600"
                           style={{ width: `${vEligiblePct}%` }}
                         />
                       )}
                       {vMissedPct > 0 && (
                         <div
-                          className="h-full bg-rose-600"
+                          className="h-full bg-red-600"
                           style={{ width: `${vMissedPct}%` }}
                         />
                       )}
@@ -581,57 +560,57 @@ export default function CdSummaryPage() {
                   </div>
                 </div>
 
-                {/* Structured 3-Column Stat Strip (Compact) */}
+                {/* Structured 3-Column Stat Strip */}
                 <div className="grid grid-cols-3 divide-x divide-slate-200 border-b border-slate-200 bg-white">
                   {/* Eligible */}
-                  <div className="px-3 py-1.5 bg-indigo-50/35 flex items-center justify-between gap-1">
+                  <div className="px-3 py-2 bg-blue-50/30 flex items-center justify-between gap-1">
                     <div>
-                      <p className="text-[9px] font-bold text-indigo-700 uppercase tracking-wider">
+                      <p className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">
                         Eligible
                       </p>
-                      <p className="text-sm font-bold text-indigo-700 tabular-nums leading-tight">
+                      <p className="text-xs sm:text-sm font-bold text-blue-700 tabular-nums leading-tight">
                         {fmt(v.withinWindow.totalDiscount)}
                       </p>
                     </div>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-indigo-100/80 text-indigo-800 tabular-nums shrink-0">
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100/80 text-blue-800 tabular-nums shrink-0">
                       {v.withinWindow.count}
                     </span>
                   </div>
 
                   {/* Earned */}
-                  <div className="px-3 py-1.5 bg-emerald-50/30 flex items-center justify-between gap-1">
+                  <div className="px-3 py-2 bg-green-50/30 flex items-center justify-between gap-1">
                     <div>
-                      <p className="text-[9px] font-bold text-emerald-700 uppercase tracking-wider">
+                      <p className="text-[10px] font-bold text-green-700 uppercase tracking-wider">
                         Earned
                       </p>
-                      <p className="text-sm font-bold text-emerald-700 tabular-nums leading-tight">
+                      <p className="text-xs sm:text-sm font-bold text-green-700 tabular-nums leading-tight">
                         {fmt(v.cdUsed.totalDiscount)}
                       </p>
                     </div>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-100/80 text-emerald-800 tabular-nums shrink-0">
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-green-100/80 text-green-800 tabular-nums shrink-0">
                       {v.cdUsed.count}
                     </span>
                   </div>
 
                   {/* Missed */}
-                  <div className="px-3 py-1.5 bg-rose-50/35 flex items-center justify-between gap-1">
+                  <div className="px-3 py-2 bg-red-50/30 flex items-center justify-between gap-1">
                     <div>
-                      <p className="text-[9px] font-bold text-rose-700 uppercase tracking-wider">
+                      <p className="text-[10px] font-bold text-red-700 uppercase tracking-wider">
                         Missed
                       </p>
-                      <p className="text-sm font-bold text-rose-700 tabular-nums leading-tight">
+                      <p className="text-xs sm:text-sm font-bold text-red-700 tabular-nums leading-tight">
                         {fmt(v.cdExpired.totalMissed)}
                       </p>
                     </div>
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-rose-100/80 text-rose-800 tabular-nums shrink-0">
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-100/80 text-red-800 tabular-nums shrink-0">
                       {v.cdExpired.count}
                     </span>
                   </div>
                 </div>
 
-                {/* Bill Breakdown List (No Overlap, Compact Fixed Columns) */}
+                {/* Bill Breakdown List */}
                 <div className="divide-y divide-slate-100">
-                  <div className="hidden sm:grid sm:grid-cols-[1.15fr_0.85fr_0.85fr_1.35fr_78px] gap-2 px-3.5 py-1.5 bg-slate-50 border-b border-slate-200 text-[9px] font-semibold text-slate-500 uppercase tracking-wider items-center">
+                  <div className="hidden sm:grid sm:grid-cols-[1.15fr_0.85fr_0.85fr_1.35fr_88px] gap-2 px-3.5 py-2 bg-slate-50 border-b border-slate-200 text-[10px] font-semibold text-slate-600 uppercase tracking-wider items-center">
                     <div>Bill &amp; Date</div>
                     <div className="text-right">Bill Amt</div>
                     <div className="text-right">CD Value</div>
@@ -641,53 +620,65 @@ export default function CdSummaryPage() {
                   {v.enrichedBills.map((bill) => (
                     <div
                       key={bill.id}
-                      className="px-3.5 py-2 hover:bg-slate-50/80 transition-colors grid grid-cols-1 sm:grid-cols-[1.15fr_0.85fr_0.85fr_1.35fr_78px] gap-2 items-center text-xs"
+                      className="px-3.5 py-2.5 hover:bg-slate-50/80 transition-colors grid grid-cols-1 sm:grid-cols-[1.15fr_0.85fr_0.85fr_1.35fr_88px] gap-2 items-center text-xs"
                     >
                       {/* Col 1: Bill Number + Date */}
                       <div className="min-w-0 flex items-center justify-between sm:block">
-                        <div className="inline-flex items-center gap-1 font-semibold font-mono text-slate-900 whitespace-nowrap text-[11px]">
+                        <div className="inline-flex items-center gap-1 font-semibold font-mono text-slate-900 whitespace-nowrap text-xs tabular-nums">
                           <FileText
-                            className={`h-3 w-3 shrink-0 ${
+                            className={`h-3.5 w-3.5 shrink-0 ${
                               bill.cdState === "ELIGIBLE"
-                                ? "text-indigo-600"
+                                ? "text-blue-600"
                                 : "text-slate-400"
                             }`}
+                            aria-hidden="true"
                           />
                           <span>{bill.billNo}</span>
                         </div>
-                        <p className="text-[10px] text-slate-500 tabular-nums whitespace-nowrap">
+                        <p className="text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
                           {fmtDate(bill.billDate)}
                         </p>
                       </div>
 
                       {/* Col 2: Gross Bill Amount */}
-                      <div className="sm:text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap text-[11px]">
-                        {fmt(bill.amount)}
+                      <div className="flex sm:block items-center justify-between sm:text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap text-xs">
+                        <span className="sm:hidden text-[11px] font-normal text-slate-500">
+                          Bill Amount
+                        </span>
+                        <span>{fmt(bill.amount)}</span>
                       </div>
 
                       {/* Col 3: CD Terms & Value */}
-                      <div className="sm:text-right tabular-nums whitespace-nowrap">
-                        <span
-                          className={`font-bold text-[11px] ${
-                            bill.cdState === "ELIGIBLE"
-                              ? "text-indigo-700"
-                              : bill.cdState === "EARNED"
-                              ? "text-emerald-700"
-                              : "text-rose-700"
-                          }`}
-                        >
-                          {fmt(bill.discount)}
+                      <div className="flex sm:block items-center justify-between sm:text-right tabular-nums whitespace-nowrap">
+                        <span className="sm:hidden text-[11px] text-slate-500">
+                          CD ({v.cdPercentage}% Rate)
                         </span>
-                        <span className="block text-[9px] text-slate-500 leading-none">
-                          {v.cdPercentage}% Rate
-                        </span>
+                        <div>
+                          <span
+                            className={`font-bold text-xs ${
+                              bill.cdState === "ELIGIBLE"
+                                ? "text-blue-700"
+                                : bill.cdState === "EARNED"
+                                ? "text-green-700"
+                                : "text-red-700"
+                            }`}
+                          >
+                            {fmt(bill.discount)}
+                          </span>
+                          <span className="hidden sm:block text-[10px] text-slate-500 leading-none mt-0.5">
+                            {v.cdPercentage}% Rate
+                          </span>
+                        </div>
                       </div>
 
                       {/* Col 4: Deadline Status */}
-                      <div className="flex sm:justify-center min-w-0">
+                      <div className="flex items-center justify-between sm:justify-center min-w-0">
+                        <span className="sm:hidden text-[11px] text-slate-500">
+                          Deadline
+                        </span>
                         {bill.cdState === "ELIGIBLE" ? (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums whitespace-nowrap">
-                            <Clock className="h-2.5 w-2.5 text-indigo-600 shrink-0" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 tabular-nums whitespace-nowrap">
+                            <Clock className="h-3 w-3 text-blue-600 shrink-0" aria-hidden="true" />
                             <span>
                               {bill.daysRemaining === 0
                                 ? "Due Today"
@@ -697,32 +688,32 @@ export default function CdSummaryPage() {
                             </span>
                           </span>
                         ) : bill.cdState === "EARNED" ? (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums whitespace-nowrap">
-                            <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600 shrink-0" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-green-50 text-green-700 border border-green-200 tabular-nums whitespace-nowrap">
+                            <CheckCircle2 className="h-3 w-3 text-green-600 shrink-0" aria-hidden="true" />
                             <span>Settled</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-rose-50 text-rose-700 border border-rose-200 tabular-nums whitespace-nowrap">
-                            <CalendarX2 className="h-2.5 w-2.5 text-rose-600 shrink-0" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-red-50 text-red-700 border border-red-200 tabular-nums whitespace-nowrap">
+                            <CalendarX2 className="h-3 w-3 text-red-600 shrink-0" aria-hidden="true" />
                             <span>Exp {fmtShortDate(bill.cdDeadline)}</span>
                           </span>
                         )}
                       </div>
 
                       {/* Col 5: Action */}
-                      <div className="flex justify-end shrink-0">
+                      <div className="flex justify-end shrink-0 pt-1 sm:pt-0">
                         {bill.cdState === "ELIGIBLE" ? (
                           <Link
                             href={`/payments/new?vendorId=${v.vendorId}`}
-                            className="h-6 w-[74px] rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-semibold inline-flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap"
+                            className="min-h-[40px] sm:min-h-[30px] w-full sm:w-[84px] rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap focus-ring"
                           >
                             <span>Pay Now</span>
-                            <ArrowRight className="h-2.5 w-2.5 shrink-0" />
+                            <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                           </Link>
                         ) : (
                           <Link
                             href="/bills"
-                            className="h-6 w-[74px] rounded border border-slate-200 hover:bg-slate-100 text-slate-700 text-[10px] font-medium inline-flex items-center justify-center transition-colors whitespace-nowrap"
+                            className="min-h-[40px] sm:min-h-[30px] w-full sm:w-[84px] rounded-md border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-medium inline-flex items-center justify-center transition-colors whitespace-nowrap focus-ring"
                           >
                             View Bill
                           </Link>
@@ -739,30 +730,30 @@ export default function CdSummaryPage() {
 
       {/* Strategic Treasury Recommendation Footer */}
       {!loading && firstEligibleBill && (
-        <div className="px-3 py-2 rounded-lg bg-indigo-50/70 border border-indigo-200/80 flex items-center justify-between gap-2 text-[11px] text-slate-700">
-          <div className="flex items-center gap-2 min-w-0">
-            <Lightbulb className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-            <span className="truncate">
+        <div className="px-3.5 py-3 rounded-lg bg-white border border-slate-200 border-l-4 border-l-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700">
+          <div className="flex items-start sm:items-center gap-2 min-w-0">
+            <Lightbulb className="h-4 w-4 text-slate-900 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+            <span>
               <strong className="font-semibold text-slate-900">Tip:</strong> Pay{" "}
-              <code className="bg-white px-1 py-0.5 rounded border border-indigo-200 text-indigo-700 font-mono font-semibold text-[10px]">
+              <code className="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 text-slate-900 font-mono font-semibold text-[11px] tabular-nums">
                 {firstEligibleBill.billNo}
               </code>{" "}
               by{" "}
-              <strong className="font-semibold text-slate-900">
+              <strong className="font-semibold text-slate-900 tabular-nums">
                 {fmtDate(firstEligibleBill.deadline)}
               </strong>{" "}
               to save{" "}
-              <strong className="font-semibold text-indigo-700 tabular-nums">
+              <strong className="font-semibold text-green-700 tabular-nums">
                 {fmt(firstEligibleBill.discount)}
               </strong>
             </span>
           </div>
           <Link
             href={`/payments/new?vendorId=${firstEligibleBill.vendorId}`}
-            className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-800 hover:underline shrink-0 inline-flex items-center gap-1"
+            className="min-h-[40px] sm:min-h-0 text-xs font-semibold text-slate-900 hover:underline shrink-0 inline-flex items-center gap-1 focus-ring rounded"
           >
             <span>Pay Now</span>
-            <ArrowRight className="h-3 w-3" />
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
       )}

@@ -1,11 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft,
   CheckCircle2,
-  Building2,
   Plus,
   RefreshCw,
   Upload,
@@ -19,6 +16,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { exportToExcel, exportToPDF, type ExportColumn } from "@/lib/export";
@@ -643,114 +642,109 @@ export default function GstReconciliationHubPage() {
   }, [tabFilteredBills, activeBillReconFilter, searchQuery]);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] -m-4 sm:-m-6 p-4 sm:p-6 text-[#212529]">
+    <div className="space-y-4 text-slate-900">
       {/* ====================================================================
-          COMPACT SINGLE-ROW PETPOOJA (ATTENDO) TOP HEADER BAR
+          STITCH WORKBENCH HEADER + MODULE PILLS
           ==================================================================== */}
-      <div className="bg-white rounded-xl border border-[#E5E9F2] px-3 py-2 mb-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Link
-            href="/accounts"
-            className="h-7 w-7 rounded-md border border-[#E5E9F2] bg-white hover:bg-[#F8FAFC] flex items-center justify-center text-[#495057] transition-colors shrink-0"
-            title="Back to Accounts"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-          </Link>
-
-          <div
-            className="flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E5E9F2] rounded-md px-2.5 py-1 min-w-0"
-            title={`Zoho Books #${data?.zohoConnection?.organizationId || "60025709765"} · BCH Hub: 29AMVPI3949R1ZQ · BCC Centre: 29DDZPS7231C1ZW · ${totalOutwardInvoices} Sales Invoices · ${liveBills.length} Purchase Bills`}
-          >
-            <Building2 className="h-3.5 w-3.5 text-[#0089DE] shrink-0" />
-            <span className="text-xs font-bold text-[#212529] truncate">
-              BCH & BCC
-            </span>
-            <span className="hidden sm:inline text-[11px] text-[#6C757D] font-mono">
-              ({data?.zohoConnection?.organizationId || "60025709765"})
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#EDF8F3] px-1.5 py-0.5 text-[10px] font-bold text-[#039855] shrink-0">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#039855] animate-pulse" />
-              Live
-            </span>
+      <WorkbenchHeader
+        backHref="/accounts"
+        backLabel="Accounts Hub"
+        eyebrow="Statutory Compliance · Zoho Books Live"
+        title="GST Reconciliation & ITC Hub"
+        badge={
+          <Badge variant="success" className="gap-1.5 tabular-nums">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-600" />
+            BCH &amp; BCC Live (#{data?.zohoConnection?.organizationId || "60025709765"})
+          </Badge>
+        }
+        subtitle="Compare live Zoho Books sales & inward bills against gst.gov.in GSTR-1 / 2B / 3B returns."
+        actions={
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Button
+              type="button"
+              variant="crimson"
+              size="sm"
+              onClick={() => setShowUploadPortal(!showUploadPortal)}
+              className="min-h-[40px] gap-1.5"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>Upload 2B / Return</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleSyncLiveZoho}
+              disabled={syncingZoho}
+              className="min-h-[40px] gap-1.5"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncingZoho ? "animate-spin" : ""}`} />
+              <span>Sync Zoho</span>
+            </Button>
+            <button
+              type="button"
+              onClick={() =>
+                exportToExcel(
+                  summaries as unknown as Record<string, unknown>[],
+                  GST_EXPORT_COLUMNS,
+                  `GST-Summary-${period}`
+                )
+              }
+              title="Export to Excel"
+              aria-label="Export to Excel"
+              className="min-h-[40px] min-w-[40px] rounded-lg bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                exportToPDF(
+                  `Bharath Cycle Hub & Centre — Live GST Summary (${period})`,
+                  summaries as unknown as Record<string, unknown>[],
+                  GST_EXPORT_COLUMNS,
+                  `GST-Summary-${period}`
+                )
+              }
+              title="Export to PDF"
+              aria-label="Export to PDF"
+              className="min-h-[40px] min-w-[40px] rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <FileDown className="h-4 w-4" />
+            </button>
           </div>
-        </div>
+        }
+      />
 
-        {/* Compact Module Navigation Pills */}
-        <div className="flex items-center gap-1 bg-[#F4F6F9] p-0.5 rounded-lg border border-[#E5E9F2] overflow-x-auto scrollbar-none">
-          {[
-            { id: "gst_dashboard", label: "Dashboard" },
-            { id: "recon_comparison", label: `2B Tally (${mismatches.length})` },
-            { id: "slab_summary", label: "Slabs" },
-            { id: "filing_arns", label: `Filings (${filings.length})` },
-          ].map((tab) => (
+      {/* Module Sub-Navigation Bar */}
+      <div
+        role="group"
+        aria-label="GST reconciliation views"
+        className="rounded-lg border border-slate-200 bg-white p-1.5 flex items-center gap-1 overflow-x-auto scrollbar-hide"
+      >
+        {[
+          { id: "gst_dashboard", label: "Dashboard" },
+          { id: "recon_comparison", label: `2B Tally (${mismatches.length})` },
+          { id: "slab_summary", label: "Slabs" },
+          { id: "filing_arns", label: `Filings (${filings.length})` },
+        ].map((tab) => {
+          const active = mainView === tab.id;
+          return (
             <button
               key={tab.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setMainView(tab.id as MainGstView)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all whitespace-nowrap ${
-                mainView === tab.id
-                  ? "bg-[#0089DE] text-white shadow-xs"
-                  : "text-[#495057] hover:text-[#212529] hover:bg-white/60"
+              className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap tabular-nums focus-ring ${
+                active
+                  ? "bg-red-700 text-white underline decoration-white/70 underline-offset-4"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
               }`}
             >
               {tab.label}
             </button>
-          ))}
-        </div>
-
-        {/* Compact Icon-Only Right Controls: Upload Portal Return, Sync Zoho, Excel, PDF */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowUploadPortal(!showUploadPortal)}
-            title="Upload GST Portal Return (GSTR-2B / GSTR-1 / GSTR-3B)"
-            aria-label="Upload GST Portal Return"
-            className="h-8 w-8 rounded-lg bg-[#0089DE] hover:bg-[#0073BD] text-white flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <Upload className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleSyncLiveZoho}
-            disabled={syncingZoho}
-            title="Sync Live from Zoho Books"
-            aria-label="Sync Live from Zoho Books"
-            className="h-8 w-8 rounded-lg border border-[#E5E9F2] bg-white hover:bg-[#F8FAFC] text-[#495057] hover:text-[#0089DE] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncingZoho ? "animate-spin" : ""}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              exportToExcel(
-                summaries as unknown as Record<string, unknown>[],
-                GST_EXPORT_COLUMNS,
-                `GST-Summary-${period}`
-              )
-            }
-            title="Export to Excel"
-            aria-label="Export to Excel"
-            className="h-8 w-8 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 border border-green-200/70 flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              exportToPDF(
-                `Bharath Cycle Hub & Centre — Live GST Summary (${period})`,
-                summaries as unknown as Record<string, unknown>[],
-                GST_EXPORT_COLUMNS,
-                `GST-Summary-${period}`
-              )
-            }
-            title="Export to PDF"
-            aria-label="Export to PDF"
-            className="h-8 w-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200/70 flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <FileDown className="h-3.5 w-3.5" />
-          </button>
-        </div>
+          );
+        })}
       </div>
 
       {/* Upload GST Portal Return Drawer Form */}
@@ -1027,15 +1021,18 @@ export default function GstReconciliationHubPage() {
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <search aria-label="Search GST bills and select period" className="flex flex-wrap items-center gap-2">
                     <div className="relative w-52 sm:w-64">
-                      <Search className="h-3.5 w-3.5 text-[#98A2B3] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={searchQuery}
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Search vendor, GSTIN, bill no..."
-                        className="w-full h-8 pl-8 pr-3 rounded-lg border border-[#E5E9F2] bg-[#F8FAFC] text-xs text-[#212529] focus:outline-none focus:border-[#0089DE]"
+                        className="w-full min-h-[40px] pl-8 pr-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:border-slate-900"
                       />
                     </div>
 
@@ -1043,26 +1040,27 @@ export default function GstReconciliationHubPage() {
                       type="month"
                       value={period}
                       onChange={(e) => setPeriod(e.target.value)}
-                      className="h-8 rounded-lg border border-[#E5E9F2] bg-white px-2.5 text-xs font-medium text-[#212529]"
+                      className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-900 tabular-nums"
                     />
 
-                    <div className="inline-flex rounded-lg border border-[#E5E9F2] bg-[#F8FAFC] p-0.5 text-xs">
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs">
                       {(["ALL", "HUB", "CENTRE"] as const).map((ent) => (
                         <button
                           key={ent}
                           type="button"
+                          aria-pressed={entityFilter === ent}
                           onClick={() => setEntityFilter(ent)}
-                          className={`rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                          className={`min-h-[36px] rounded-md px-2.5 py-1 font-semibold transition-colors ${
                             entityFilter === ent
-                              ? "bg-[#0089DE] text-white"
-                              : "text-[#6C757D] hover:text-[#212529]"
+                              ? "bg-slate-900 text-white"
+                              : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
                           {ent === "ALL" ? "Both" : ent === "HUB" ? "BCH Hub" : "BCC Centre"}
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </search>
                 </div>
 
                 {/* Horizontal Branch & Slab Tablist (`ps-nav nav with-border`) */}
@@ -1611,6 +1609,9 @@ export default function GstReconciliationHubPage() {
                       </select>
                       <Input
                         value={mmDocRef}
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         onChange={(e) => setMmDocRef(e.target.value)}
                         placeholder="Bill / Invoice No (e.g. MH-2627-07492)"
                         required
@@ -1893,11 +1894,17 @@ export default function GstReconciliationHubPage() {
                     </select>
                     <Input
                       value={filArn}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       onChange={(e) => setFilArn(e.target.value)}
                       placeholder="Return ARN No."
                     />
                     <Input
                       value={filChallan}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       onChange={(e) => setFilChallan(e.target.value)}
                       placeholder="PMT-06 Challan / CPIN"
                     />
@@ -1905,6 +1912,9 @@ export default function GstReconciliationHubPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                     <Input
                       value={filDrc03Arn}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       onChange={(e) => setFilDrc03Arn(e.target.value)}
                       placeholder="DRC-03 ARN (Optional)"
                     />
@@ -1913,9 +1923,13 @@ export default function GstReconciliationHubPage() {
                       value={filTaxPaid}
                       onChange={(e) => setFilTaxPaid(e.target.value)}
                       placeholder="Tax Paid via Challan (₹)"
+                      className="tabular-nums"
                     />
                     <Input
                       value={filBsr}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       onChange={(e) => setFilBsr(e.target.value)}
                       placeholder="BSR Code"
                     />

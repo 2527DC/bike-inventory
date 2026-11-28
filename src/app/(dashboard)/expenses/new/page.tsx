@@ -229,15 +229,15 @@ export default function NewExpensePage() {
       />
 
       {/* INV-004: 1-Tap Mined Floor Expense Presets ("Tap-Tap-Tap" zero-friction entry) */}
-      <div className="max-w-lg mx-auto mb-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+      <div className="max-w-lg mx-auto mb-3 rounded-lg border border-slate-200 bg-white p-3.5">
         <div className="flex items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-1.5">
-            <Zap className="h-3.5 w-3.5 text-amber-600" />
-            <span className="text-xs font-bold text-slate-900">
-              1-Tap Floor Presets (Mined from Bank &amp; Spender Chats)
+            <Zap className="h-3.5 w-3.5 text-red-700" />
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              1-Tap Floor Presets
             </span>
           </div>
-          <Badge className="bg-amber-100 text-amber-900 text-[10px]">INV-004</Badge>
+          <Badge variant="warning" className="text-[10px]">Quick Fill</Badge>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {FLOOR_QUICK_PRESETS.map((preset) => (
@@ -254,7 +254,7 @@ export default function NewExpensePage() {
                 }));
                 go("photo");
               }}
-              className="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100/60 text-xs font-semibold text-slate-900 transition-colors"
+              className="min-h-[40px] px-3 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-900 hover:text-white hover:border-slate-900 text-xs font-semibold text-slate-800 tabular-nums transition-colors focus-ring"
             >
               {preset.label}
             </button>

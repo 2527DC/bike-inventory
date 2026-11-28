@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { Suspense, useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Camera, Loader2, CheckCircle2, X } from "lucide-react";
-import Link from "next/link";
+import { Camera, Loader2, CheckCircle2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { WorkbenchHeader } from "@/components/ui/workbench";
+import { SkeletonList } from "@/components/ui/skeleton";
 
 interface VendorOption { id: string; name: string; code: string; }
 interface BillOption { id: string; billNo: string; amount: number; paidAmount: number; vendorId: string; billDate: string; dueDate: string; }
@@ -43,6 +45,14 @@ function fuzzyMatchVendor(beneficiary: string, vendors: VendorOption[]): VendorO
 }
 
 export default function NewPaymentPage() {
+  return (
+    <Suspense fallback={<SkeletonList count={4} type="card" />}>
+      <NewPaymentForm />
+    </Suspense>
+  );
+}
+
+function NewPaymentForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const presetBillId = searchParams.get("billId") || "";
@@ -265,60 +275,61 @@ export default function NewPaymentPage() {
   }
 
   return (
-    <div>
-      <div className="flex items-center gap-3 mb-4">
-        <Link href="/accounts" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <h1 className="text-lg font-bold text-slate-900 truncate">Record Payment</h1>
-      </div>
+    <div className="space-y-4 max-w-2xl">
+      <WorkbenchHeader
+        backHref="/accounts"
+        backLabel="Accounts Hub"
+        eyebrow="Disbursements"
+        title="Record Vendor Payment"
+        subtitle="Scan a payment screenshot with AI or allocate a disbursement across open vendor bills (FIFO)."
+      />
 
       {/* AI Screenshot Upload */}
-      <div className="mb-4">
+      <div>
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden"
           onChange={(e) => { const file = e.target.files?.[0]; if (file) handleScreenshot(file); }} />
 
         {!scanResult && !scanning && (
           <button type="button" onClick={() => fileRef.current?.click()}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-blue-300 bg-blue-50 text-blue-700 text-sm font-medium hover:bg-blue-100 transition-colors">
-            <Camera className="h-5 w-5" /> Upload Payment Screenshot
+            className="w-full min-h-[48px] flex items-center justify-center gap-2 py-3 rounded-lg border-2 border-dashed border-slate-300 bg-white text-slate-800 text-sm font-semibold hover:border-slate-900 hover:bg-slate-50 transition-colors focus-ring">
+            <Camera className="h-4 w-4 text-red-700" /> Upload Payment Screenshot (AI Auto-Fill)
           </button>
         )}
 
         {scanning && (
-          <div className="w-full flex flex-col items-center gap-2 py-4 rounded-xl border-2 border-blue-200 bg-blue-50">
+          <div className="w-full flex flex-col items-center gap-2 py-4 rounded-lg border border-slate-300 bg-slate-50">
             {previewUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={previewUrl} alt="Payment" className="h-24 rounded-lg object-contain mb-1" />
             )}
-            <div className="flex items-center gap-2 text-blue-700">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span className="text-sm font-medium">Scanning with AI...</span>
+            <div className="flex items-center gap-2 text-slate-800">
+              <Loader2 className="h-4 w-4 animate-spin text-red-700" />
+              <span className="text-sm font-semibold">Scanning screenshot with AI...</span>
             </div>
           </div>
         )}
 
         {scanResult && (
-          <div className="rounded-xl border border-green-200 bg-green-50 p-3">
+          <div className="rounded-lg border border-green-200 bg-green-50 p-3.5">
             <div className="flex items-start justify-between mb-2">
               <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-green-600" />
-                <span className="text-sm font-medium text-green-800">Details Extracted</span>
+                <CheckCircle2 className="h-4 w-4 text-green-700" />
+                <span className="text-sm font-semibold text-green-900">Payment Details Extracted</span>
               </div>
-              <button onClick={clearScan} className="p-0.5 hover:bg-green-100 rounded">
-                <X className="h-3.5 w-3.5 text-green-600" />
+              <button type="button" aria-label="Clear scan" onClick={clearScan} className="p-1 hover:bg-green-100 rounded">
+                <X className="h-3.5 w-3.5 text-green-700" />
               </button>
             </div>
             {previewUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={previewUrl} alt="Payment" className="h-16 rounded-lg object-contain mb-2" />
             )}
-            <div className="space-y-0.5 text-xs text-green-700">
+            <div className="space-y-0.5 text-xs text-green-800">
               {scanResult.matchedVendorName && (
-                <p>Vendor matched: <span className="font-medium">{scanResult.matchedVendorName}</span></p>
+                <p>Vendor matched: <span className="font-semibold">{scanResult.matchedVendorName}</span></p>
               )}
               {!scanResult.matchedVendorName && scanResult.vendorName && (
-                <p>Beneficiary: <span className="font-medium">{scanResult.vendorName}</span> <span className="text-amber-600">(no match)</span></p>
+                <p>Beneficiary: <span className="font-semibold">{scanResult.vendorName}</span> <span className="text-amber-700">(no match)</span></p>
               )}
               {scanResult.bankName && <p>Bank: {scanResult.bankName}</p>}
             </div>
@@ -326,123 +337,129 @@ export default function NewPaymentPage() {
         )}
       </div>
 
-      {error && <div className="bg-red-50 text-red-700 text-sm p-3 rounded-lg mb-4">{error}</div>}
+      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm p-3 rounded-lg">{error}</div>}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Vendor *</label>
-          <select value={vendorId}
-            onChange={(e) => { setVendorId(e.target.value); setBillAllocations(new Map()); setAmount(""); }}
-            className="flex h-10 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
-            <option value="">Select vendor...</option>
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>{v.name} ({v.code})</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Amount *</label>
-          <Input type="number" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => handleAmountChange(e.target.value)}
-            min="0.01" step="0.01" className="text-lg min-h-[44px] tabular-nums" />
-          {vendorId && bills.length > 0 && (
-            <p className="text-xs text-slate-500 mt-1 tabular-nums">
-              Total due: {formatCurrency(totalDue)}
-              {totalAllocated > 0 && <span className="text-green-600 ml-1">| Allocating: {formatCurrency(totalAllocated)}</span>}
-            </p>
-          )}
-        </div>
-
-        {/* Multi-bill allocation (FIFO auto-selected) */}
-        {vendorId && bills.length > 0 && (
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
-              Bills to settle <span className="text-xs text-slate-400 font-normal">(oldest first, auto-selected)</span>
-            </label>
-            <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-56 overflow-y-auto">
-              {bills.map((b) => {
-                const due = b.amount - b.paidAmount;
-                const allocated = billAllocations.get(b.id) || 0;
-                const isSelected = allocated > 0;
-                const isOverdue = new Date(b.dueDate) < new Date();
-                return (
-                  <label key={b.id}
-                    className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors ${
-                      isSelected ? "bg-blue-50" : "hover:bg-slate-50"
-                    }`}>
-                    <input type="checkbox" checked={isSelected} onChange={() => toggleBill(b.id)}
-                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-medium text-slate-900 tabular-nums">{b.billNo}</span>
-                        {isOverdue && <span className="text-[11px] text-red-600 font-medium">OVERDUE</span>}
-                      </div>
-                      <p className="text-[11px] text-slate-500 tabular-nums">
-                        Due: {formatDate(b.dueDate)} | Billed: {formatDate(b.billDate)}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="text-xs font-semibold text-slate-700 tabular-nums">{formatCurrency(due)}</p>
-                      {isSelected && allocated < due && (
-                        <p className="text-[11px] text-blue-600 tabular-nums">Paying: {formatCurrency(allocated)}</p>
-                      )}
-                      {isSelected && allocated >= due && (
-                        <p className="text-[11px] text-green-600">Full</p>
-                      )}
-                    </div>
-                  </label>
-                );
-              })}
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="pay-vendor" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Vendor *</label>
+              <select id="pay-vendor" value={vendorId}
+                onChange={(e) => { setVendorId(e.target.value); setBillAllocations(new Map()); setAmount(""); }}
+                className="flex h-10 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900">
+                <option value="">Select vendor...</option>
+                {vendors.map((v) => (
+                  <option key={v.id} value={v.id}>{v.name} ({v.code})</option>
+                ))}
+              </select>
             </div>
-            {billAllocations.size === 0 && parseFloat(amount) > 0 && (
-              <p className="text-[11px] text-amber-600 mt-1">No bills selected — payment will be recorded as advance</p>
+
+            <div>
+              <label htmlFor="pay-amount" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Amount (₹) *</label>
+              <Input id="pay-amount" type="number" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => handleAmountChange(e.target.value)}
+                min="0.01" step="0.01" className="text-lg font-bold min-h-[44px] tabular-nums" />
+              {vendorId && bills.length > 0 && (
+                <p className="text-xs text-slate-500 mt-1 tabular-nums">
+                  Total due: {formatCurrency(totalDue)}
+                  {totalAllocated > 0 && <span className="text-green-700 font-semibold ml-1.5">· Allocating: {formatCurrency(totalAllocated)}</span>}
+                </p>
+              )}
+            </div>
+
+            {/* Multi-bill allocation (FIFO auto-selected) */}
+            {vendorId && bills.length > 0 && (
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">
+                  Bills to settle <span className="font-normal normal-case text-slate-400">(oldest first, auto-selected)</span>
+                </label>
+                <div className="border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-56 overflow-y-auto">
+                  {bills.map((b) => {
+                    const due = b.amount - b.paidAmount;
+                    const allocated = billAllocations.get(b.id) || 0;
+                    const isSelected = allocated > 0;
+                    const isOverdue = new Date(b.dueDate) < new Date();
+                    return (
+                      <label key={b.id}
+                        className={`flex min-h-[44px] items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors ${
+                          isSelected ? "bg-blue-50/70" : "hover:bg-slate-50"
+                        }`}>
+                        <input type="checkbox" checked={isSelected} onChange={() => toggleBill(b.id)}
+                          className="h-4 w-4 rounded border-slate-300 accent-slate-900" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-mono font-semibold text-slate-900 tabular-nums">{b.billNo}</span>
+                            {isOverdue && <span className="text-[10px] font-bold text-red-700">OVERDUE</span>}
+                          </div>
+                          <p className="text-[11px] text-slate-500 tabular-nums">
+                            Due: {formatDate(b.dueDate)} · Billed: {formatDate(b.billDate)}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0 tabular-nums">
+                          <p className="text-xs font-bold text-slate-900">{formatCurrency(due)}</p>
+                          {isSelected && allocated < due && (
+                            <p className="text-[11px] font-semibold text-blue-700">Paying: {formatCurrency(allocated)}</p>
+                          )}
+                          {isSelected && allocated >= due && (
+                            <p className="text-[11px] font-semibold text-green-700">Full</p>
+                          )}
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+                {billAllocations.size === 0 && parseFloat(amount) > 0 && (
+                  <p className="text-xs text-amber-700 mt-1">No bills selected — payment will be recorded as advance</p>
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Payment Mode *</label>
-          <div className="flex flex-wrap gap-2">
-            {PAYMENT_MODES.map((mode) => (
-              <button key={mode} type="button" onClick={() => setPaymentMode(mode)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  paymentMode === mode ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}>
-                {mode}
-              </button>
-            ))}
-          </div>
-        </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Payment Mode *</label>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Payment mode">
+                {PAYMENT_MODES.map((mode) => (
+                  <button key={mode} type="button" aria-pressed={paymentMode === mode} onClick={() => setPaymentMode(mode)}
+                    className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      paymentMode === mode ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    }`}>
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Payment Date *</label>
-          <Input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} className="min-h-[44px] tabular-nums" />
-        </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="pay-date" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Payment Date *</label>
+                <Input id="pay-date" type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} className="min-h-[44px] tabular-nums" />
+              </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Reference No</label>
-          <Input placeholder="Cheque/UTR/Transaction No" value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} className="min-h-[44px]" />
-        </div>
+              <div>
+                <label htmlFor="pay-ref" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Reference / UTR No</label>
+                <Input id="pay-ref" autoCorrect="off" autoCapitalize="none" spellCheck={false} placeholder="Cheque/UTR/Transaction No" value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} className="min-h-[44px] font-mono tabular-nums" />
+              </div>
+            </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Notes</label>
-          <textarea placeholder="Any notes..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
-            className="flex w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900" />
-        </div>
+            <div>
+              <label htmlFor="pay-notes" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Notes</label>
+              <textarea id="pay-notes" placeholder="Any notes..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
+                className="flex w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900" />
+            </div>
 
-        <div>
-          <Button type="submit" size="lg" disabled={!vendorId || !amount || submitting} className="w-full min-h-[48px] bg-green-600 hover:bg-green-700 text-white">
-            {submitting ? "Recording..." : billAllocations.size > 1
-              ? `Record Payment (${billAllocations.size} bills)`
-              : "Record Payment"}
-          </Button>
-          {(!vendorId || !amount) && !submitting && (
-            <p className="text-xs text-slate-500 mt-1.5 text-center">
-              {!vendorId ? "Select a vendor to continue" : "Enter an amount to continue"}
-            </p>
-          )}
-        </div>
-      </form>
+            <div className="pt-1">
+              <Button type="submit" variant="crimson" size="lg" disabled={!vendorId || !amount || submitting} className="w-full min-h-[48px]">
+                {submitting ? "Recording..." : billAllocations.size > 1
+                  ? `Record Payment (${billAllocations.size} bills)`
+                  : "Record Payment"}
+              </Button>
+              {(!vendorId || !amount) && !submitting && (
+                <p className="text-xs text-slate-500 mt-1.5 text-center">
+                  {!vendorId ? "Select a vendor to continue" : "Enter an amount to continue"}
+                </p>
+              )}
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

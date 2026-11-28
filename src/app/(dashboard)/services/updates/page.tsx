@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { Search, RefreshCw, Loader2, Inbox } from "lucide-react";
 import { JOB_STATUS, JOB_TYPE } from "@/lib/services/constants";
+import { WorkbenchHeader } from "@/components/ui/workbench";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
 type Job = {
   id: string;
@@ -68,60 +74,92 @@ export default function UpdatesPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-4xl animate-bounce">📋</div>
+        <Loader2 className="h-7 w-7 animate-spin text-slate-400" aria-label="Loading service updates" />
       </div>
     );
   }
 
   return (
-    <div className="py-4 pb-24">
-      <div className="px-4 mb-4">
-        <h2 className="text-2xl font-bold">📋 Service Updates</h2>
-        <p className="text-gray-500 text-sm">{jobs.length} active jobs — view only</p>
-      </div>
-
-      {/* Search */}
-      <div className="px-4 mb-3">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="🔍 Search token, name, or phone..."
-          className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:border-gray-800 focus:outline-none"
-        />
-      </div>
-
-      {/* Status filter pills */}
-      <div className="px-4 mb-3 flex gap-2 overflow-x-auto hide-scrollbar">
-        <button
-          onClick={() => setStatusFilter(null)}
-          className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-bold ${!statusFilter ? "bg-gray-800 text-white" : "bg-gray-100 text-gray-600"}`}
-        >
-          All ({jobs.length})
-        </button>
-        {Object.entries(JOB_STATUS).filter(([key]) => key !== "DELIVERED").map(([key, config]) => (
-          <button
-            key={key}
-            onClick={() => setStatusFilter(statusFilter === key ? null : key)}
-            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-bold ${statusFilter === key ? `${config.color} text-white` : "bg-gray-100 text-gray-600"}`}
+    <div className="space-y-4 pb-24">
+      <WorkbenchHeader
+        eyebrow="Live Status Board"
+        title="Service Updates"
+        badge={
+          <Badge variant="default" className="tabular-nums">
+            {jobs.length} active
+          </Badge>
+        }
+        subtitle="Read-only live workshop board for counter enquiries"
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fetchJobs()}
+            className="min-h-[44px] sm:min-h-[36px] gap-1.5"
           >
-            {config.emoji} {config.label} ({counts[key] || 0})
-          </button>
-        ))}
-      </div>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Refresh</span>
+          </Button>
+        }
+      />
 
-      <div className="px-4 py-2 flex items-center justify-between">
-        <span className="text-gray-500 font-medium">{filtered.length} job{filtered.length !== 1 ? "s" : ""}</span>
-        <button onClick={() => window.location.reload()} className="tap-target text-gray-700 font-semibold text-sm">🔄 Refresh</button>
-      </div>
+      <search aria-label="Search and filter service updates" className="space-y-2.5">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden="true" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search token, name, or phone..."
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="pl-9 min-h-[44px] sm:min-h-[40px]"
+          />
+        </div>
+
+        {/* Status filter pills */}
+        <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+          <button
+            type="button"
+            onClick={() => setStatusFilter(null)}
+            className={`shrink-0 min-h-[40px] sm:min-h-[34px] px-3.5 rounded-full text-xs font-semibold border transition-colors tabular-nums focus-ring ${
+              !statusFilter
+                ? "bg-slate-900 text-white border-slate-900"
+                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+            }`}
+          >
+            All ({jobs.length})
+          </button>
+          {Object.entries(JOB_STATUS).filter(([key]) => key !== "DELIVERED").map(([key, config]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === key ? null : key)}
+              className={`shrink-0 min-h-[40px] sm:min-h-[34px] px-3.5 rounded-full text-xs font-semibold border transition-colors tabular-nums focus-ring ${
+                statusFilter === key
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              {config.emoji} {config.label} ({counts[key] || 0})
+            </button>
+          ))}
+        </div>
+      </search>
 
       {/* Job cards — view only, no actions */}
-      <div className="px-4">
+      <div>
         {filtered.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="text-6xl mb-4">✨</div>
-            <p className="text-gray-400 text-lg">{search ? "No matching jobs" : "No active jobs"}</p>
-          </div>
+          <Card>
+            <CardContent className="text-center py-12">
+              <Inbox className="h-8 w-8 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-500">
+                {search ? "No matching jobs" : "No active jobs"}
+              </p>
+            </CardContent>
+          </Card>
         ) : (
           filtered.map((job) => {
             const sc = JOB_STATUS[job.status as keyof typeof JOB_STATUS];
@@ -129,53 +167,73 @@ export default function UpdatesPage() {
             return (
               <div
                 key={job.id}
-                className={`rounded-2xl p-4 mb-3 shadow-sm border-l-4 ${sc?.bgLight || "bg-white"}`}
-                style={{ borderLeftColor: sc?.hex || "#9ca3af" }}
+                className="rounded-lg border border-slate-200 border-l-4 bg-white p-4 mb-3"
+                style={{ borderLeftColor: sc?.hex || "#94a3b8" }}
               >
                 {/* Token + Status */}
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xl">{tc?.emoji || "🔧"}</span>
-                    <span className="font-bold text-lg">{job.tokenNumber}</span>
-                    {job.priority > 0 && <span className="text-red-500">🔴</span>}
+                    <span className="text-lg" aria-hidden="true">{tc?.emoji || "🔧"}</span>
+                    <span className="font-mono font-bold text-base sm:text-lg text-slate-900 tabular-nums">
+                      {job.tokenNumber}
+                    </span>
+                    {job.priority > 0 && (
+                      <Badge variant="danger" className="text-[10px]">Priority</Badge>
+                    )}
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-sm font-semibold text-white ${sc?.color || "bg-gray-400"}`}>
+                  <span
+                    className={`inline-flex min-h-[24px] items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold text-white ${
+                      sc?.color || "bg-slate-500"
+                    }`}
+                  >
                     {sc?.emoji} {sc?.label}
                   </span>
                 </div>
 
                 {/* Details */}
-                <div className="mb-2">
-                  <div className="text-base font-semibold">🚲 {job.bikeType}</div>
-                  <div className="text-gray-600">👤 {job.customer.name}</div>
-                  <div className="text-gray-400 text-sm">📞 {job.customer.phone !== "0000000000" ? job.customer.phone : "Walk-in"}</div>
+                <div className="mb-2.5 space-y-0.5">
+                  <div className="text-sm sm:text-base font-bold text-slate-900">{job.bikeType}</div>
+                  <div className="text-xs sm:text-sm text-slate-600">{job.customer.name}</div>
+                  <div className="text-xs text-slate-500 tabular-nums">
+                    📞 {job.customer.phone !== "0000000000" ? job.customer.phone : "Walk-in"}
+                  </div>
                   {job.complaint && (
-                    <div className="text-gray-500 text-sm mt-1">💬 {job.complaint}</div>
+                    <div className="text-slate-600 text-xs bg-slate-50 border border-slate-100 rounded-md px-2.5 py-1.5 mt-1">
+                      {job.complaint}
+                    </div>
                   )}
                   {job.partsNeeded && (
-                    <div className="text-orange-600 text-sm mt-1 font-medium">🔧 Parts: {job.partsNeeded}</div>
+                    <div className="text-slate-700 text-xs mt-1 font-medium tabular-nums">
+                      Parts: {job.partsNeeded}
+                    </div>
                   )}
                 </div>
 
                 {/* Amount */}
                 {job.amount != null && job.amount > 0 && (
-                  <div className="bg-green-50 rounded-xl px-3 py-2 mb-2 flex items-center justify-between">
-                    <span className="text-sm font-bold text-green-700">💰 Amount</span>
-                    <span className="text-lg font-black text-green-800">₹{job.amount.toLocaleString("en-IN")}</span>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 mb-2.5 flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-[0.04em] text-slate-500">Amount</span>
+                    <span className="text-base font-bold text-slate-900 tabular-nums">
+                      ₹{job.amount.toLocaleString("en-IN")}
+                    </span>
                   </div>
                 )}
 
                 {/* Bottom: mechanic + time */}
-                <div className="flex items-center justify-between text-sm text-gray-500">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between text-xs text-slate-500">
+                  <div className="flex items-center gap-2 flex-wrap">
                     {job.mechanic ? (
-                      <span className="bg-gray-100 px-2 py-1 rounded-full">{job.mechanic.emoji} {job.mechanic.name}</span>
+                      <span className="bg-slate-100 border border-slate-200 text-slate-800 font-semibold px-2.5 py-0.5 rounded-full">
+                        {job.mechanic.emoji} {job.mechanic.name}
+                      </span>
                     ) : (
-                      <span className="bg-red-50 text-red-500 px-2 py-1 rounded-full">❓ Unassigned</span>
+                      <span className="bg-red-50 border border-red-200 text-red-700 font-semibold px-2.5 py-0.5 rounded-full">
+                        Unassigned
+                      </span>
                     )}
-                    {job.isEcycle && <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-xs font-medium">E-Cycle</span>}
+                    {job.isEcycle && <Badge variant="info">E-Cycle</Badge>}
                   </div>
-                  <span className="text-gray-400">{timeSince(job.receivedAt)}</span>
+                  <span className="text-slate-500 tabular-nums">{timeSince(job.receivedAt)}</span>
                 </div>
               </div>
             );

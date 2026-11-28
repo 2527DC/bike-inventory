@@ -16,6 +16,7 @@ import Link from "next/link";
 import { KeyRound, RefreshCw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { usePermissions } from "@/lib/use-permissions";
@@ -77,14 +78,14 @@ function Metric({
   const missing = value == null;
 
   return (
-    <Card className={accent && !missing ? "border-slate-900" : ""}>
+    <Card className={accent && !missing ? "border-slate-900 border-l-4" : ""}>
       <CardContent className="p-4">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">
           {label}
         </div>
         <div
-          className={`mt-1.5 text-3xl font-bold tracking-tight ${
-            missing ? "text-slate-300" : accent ? "text-slate-900" : "text-slate-800"
+          className={`mt-1.5 text-2xl sm:text-3xl font-bold tabular-nums tracking-tight ${
+            missing ? "text-slate-300" : accent ? "text-slate-900" : "text-slate-900"
           }`}
         >
           {missing ? "—" : `${value}${suffix}`}
@@ -175,42 +176,40 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">Store Analytics</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Entrance footfall from the door camera, alongside the day&apos;s bills.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {data && (
+      <WorkbenchHeader
+        eyebrow="Store Intelligence"
+        title="Store Analytics"
+        badge={
+          data ? (
             <Badge variant={data.online ? "success" : "danger"}>
               {data.online ? "Counter online" : "Counter offline"}
             </Badge>
-          )}
-          {editable && (
+          ) : undefined
+        }
+        subtitle="Entrance footfall from the door camera, alongside the day's bills."
+        actions={
+          editable ? (
             <Link
               href="/analytics/devices"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs sm:text-sm font-semibold text-slate-900 hover:bg-slate-50 focus-ring"
             >
-              <KeyRound className="h-3.5 w-3.5" />
-              Devices
+              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Devices</span>
             </Link>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {/* Controls */}
-      <div className="flex flex-wrap gap-2">
+      <search aria-label="Filter store analytics" className="flex flex-wrap gap-2">
         <select
+          aria-label="Store"
           value={storeId}
           onChange={(e) => {
             setStoreId(e.target.value);
             setLoading(true);
           }}
-          className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+          className="min-h-[44px] sm:min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
         >
           {COUNTABLE_STORES.length === 0 && <option value="">Loading stores…</option>}
           {COUNTABLE_STORES.map((s) => (
@@ -222,23 +221,24 @@ export default function AnalyticsPage() {
 
         <input
           type="date"
+          aria-label="Business date"
           value={date}
           onChange={(e) => {
             setDate(e.target.value);
             setLoading(true);
           }}
-          className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+          className="min-h-[44px] sm:min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 tabular-nums focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
         />
 
         <button
           type="button"
           onClick={() => void load()}
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 hover:bg-slate-50 focus-ring"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Refresh</span>
         </button>
-      </div>
+      </search>
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
 

@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { RefreshCw, CheckCircle2, Loader2 } from "lucide-react";
+import { WorkbenchHeader } from "@/components/ui/workbench";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 
 type Job = {
   id: string;
@@ -70,46 +75,69 @@ export default function AssignPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-4xl animate-bounce">👥</div>
+        <Loader2 className="h-7 w-7 animate-spin text-slate-400" aria-label="Loading mechanic workload" />
       </div>
     );
   }
 
   return (
-    <div className="p-4 pb-24">
-      <h2 className="text-2xl font-bold mb-2">👥 Assign Jobs</h2>
-      <p className="text-gray-500 mb-4">
-        {unassignedJobs.length} unassigned job{unassignedJobs.length !== 1 ? "s" : ""}
-      </p>
+    <div className="space-y-5 pb-24 max-w-4xl">
+      <WorkbenchHeader
+        backHref="/services/supervisor"
+        backLabel="Supervisor Queue"
+        eyebrow="Dispatch & Workload"
+        title="Assign Mechanics"
+        badge={
+          <Badge variant={unassignedJobs.length > 0 ? "warning" : "success"} className="tabular-nums">
+            {unassignedJobs.length} unassigned
+          </Badge>
+        }
+        subtitle="Select a mechanic below, then assign incoming jobs based on bay capacity"
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fetchData()}
+            className="min-h-[44px] sm:min-h-[36px] gap-1.5"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Refresh</span>
+          </Button>
+        }
+      />
 
       {/* Mechanic selector */}
-      <div className="mb-6">
-        <h3 className="font-bold text-gray-700 mb-2">Select Mechanic</h3>
-        <div className="grid grid-cols-3 gap-2">
+      <div>
+        <h2 className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600 mb-2.5">
+          Select Mechanic
+        </h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
           {mechWorkload.map((m) => (
             <button
               key={m.id}
+              type="button"
               onClick={() =>
                 setSelectedMechanic(selectedMechanic === m.id ? null : m.id)
               }
-              className={`tap-target rounded-2xl p-3 flex flex-col items-center gap-1 active:scale-95 transition-transform border-2 ${
+              className={`min-h-[104px] rounded-lg p-3.5 flex flex-col items-center justify-center gap-1 transition-colors border focus-ring ${
                 selectedMechanic === m.id
-                  ? "border-gray-800 bg-gray-50"
-                  : "border-gray-100 bg-white"
+                  ? "border-slate-900 ring-2 ring-slate-900 bg-slate-50"
+                  : "border-slate-200 bg-white hover:border-slate-300"
               }`}
             >
-              <span className="text-3xl">{m.emoji}</span>
-              <span className="font-bold text-sm">{m.name}</span>
-              <span className="text-xs text-gray-500">
-                {m.activeJobs} jobs
+              <span className="text-2xl" aria-hidden="true">{m.emoji}</span>
+              <span className="font-bold text-sm text-slate-900 text-center">{m.name}</span>
+              <span className="text-xs text-slate-500 tabular-nums">
+                {m.activeJobs} job{m.activeJobs !== 1 ? "s" : ""}
               </span>
               <span
-                className={`text-xs font-bold ${
+                className={`text-xs font-bold tabular-nums ${
                   m.totalHrs > 6
-                    ? "text-red-500"
+                    ? "text-red-600"
                     : m.totalHrs > 4
-                    ? "text-orange-500"
-                    : "text-green-500"
+                      ? "text-amber-600"
+                      : "text-green-700"
                 }`}
               >
                 {m.totalHrs.toFixed(1)}h / 8h
@@ -121,13 +149,17 @@ export default function AssignPage() {
 
       {/* Unassigned jobs */}
       {unassignedJobs.length === 0 ? (
-        <div className="text-center py-12">
-          <div className="text-6xl mb-4">✅</div>
-          <p className="text-gray-400 text-lg">All jobs assigned!</p>
-        </div>
+        <Card>
+          <CardContent className="text-center py-12">
+            <CheckCircle2 className="h-9 w-9 text-green-600 mx-auto mb-2" aria-hidden="true" />
+            <p className="text-sm font-semibold text-slate-700">All jobs assigned!</p>
+          </CardContent>
+        </Card>
       ) : (
-        <div>
-          <h3 className="font-bold text-gray-700 mb-2">Unassigned Jobs</h3>
+        <div className="space-y-3">
+          <h2 className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600">
+            Unassigned Jobs
+          </h2>
           {unassignedJobs.map((job) => {
             const timeSince = Math.floor(
               (Date.now() - new Date(job.receivedAt).getTime()) / 60000
@@ -138,60 +170,57 @@ export default function AssignPage() {
                 : `${Math.floor(timeSince / 60)}h ${timeSince % 60}m`;
 
             return (
-              <div
-                key={job.id}
-                className="bg-white rounded-2xl p-4 mb-3 shadow-sm border border-gray-100"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-bold text-lg">{job.tokenNumber}</span>
-                  <span className="text-gray-400 text-sm">🕐 {timeStr}</span>
-                </div>
-                <div className="text-gray-700 mb-1">🚲 {job.bikeType}</div>
-                <div className="text-gray-500 text-sm mb-1">
-                  👤 {job.customer.name}
-                </div>
-                {job.complaint && (
-                  <div className="text-gray-400 text-sm mb-2">
-                    💬 {job.complaint}
+              <Card key={job.id} className="border-l-4 border-l-amber-500">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="font-mono font-bold text-base sm:text-lg text-slate-900 tabular-nums">
+                      {job.tokenNumber}
+                    </span>
+                    <span className="text-slate-500 text-xs font-medium tabular-nums">
+                      🕐 {timeStr}
+                    </span>
                   </div>
-                )}
-                <div className="text-sm text-gray-500 mb-3">
-                  ⏱️ Est. {job.estimatedHrs}h
-                </div>
+                  <div className="text-sm font-bold text-slate-900 mb-0.5">{job.bikeType}</div>
+                  <div className="text-xs sm:text-sm text-slate-600 mb-1">
+                    {job.customer.name}
+                  </div>
+                  {job.complaint && (
+                    <div className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-md px-2.5 py-1.5 mb-2">
+                      {job.complaint}
+                    </div>
+                  )}
+                  <div className="text-xs font-medium text-slate-500 mb-3 tabular-nums">
+                    Est. {job.estimatedHrs}h
+                  </div>
 
-                {selectedMechanic ? (
-                  <button
-                    onClick={() => handleAssign(job.id, selectedMechanic)}
-                    disabled={assigning}
-                    className="w-full bg-gray-800 text-white font-bold py-3 rounded-xl active:scale-95 transition-transform disabled:bg-gray-300"
-                  >
-                    {assigning
-                      ? "Assigning..."
-                      : `Assign to ${
-                          mechanics.find((m) => m.id === selectedMechanic)
-                            ?.emoji
-                        } ${
-                          mechanics.find((m) => m.id === selectedMechanic)
-                            ?.name
-                        }`}
-                  </button>
-                ) : (
-                  <div className="w-full py-3 bg-yellow-50 text-yellow-700 font-medium text-center rounded-xl text-sm">
-                    👆 Select a mechanic above first
-                  </div>
-                )}
-              </div>
+                  {selectedMechanic ? (
+                    <Button
+                      type="button"
+                      onClick={() => handleAssign(job.id, selectedMechanic)}
+                      disabled={assigning}
+                      className="w-full min-h-[44px]"
+                    >
+                      {assigning
+                        ? "Assigning..."
+                        : `Assign to ${
+                            mechanics.find((m) => m.id === selectedMechanic)
+                              ?.emoji
+                          } ${
+                            mechanics.find((m) => m.id === selectedMechanic)
+                              ?.name
+                          }`}
+                    </Button>
+                  ) : (
+                    <div className="w-full min-h-[44px] flex items-center justify-center bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-center rounded-lg text-xs sm:text-sm px-3">
+                      Select a mechanic above first
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             );
           })}
         </div>
       )}
-
-      <button
-        onClick={() => window.location.reload()}
-        className="w-full mt-4 py-3 bg-gray-100 text-gray-600 font-bold rounded-xl"
-      >
-        🔄 Refresh
-      </button>
     </div>
   );
 }

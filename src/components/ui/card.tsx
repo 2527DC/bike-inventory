@@ -8,7 +8,7 @@ function Card({
   return (
     <div
       className={cn(
-        "rounded-xl border border-slate-200 bg-white shadow-sm",
+        "rounded-lg border border-slate-200 bg-white",
         className
       )}
       {...props}
@@ -34,7 +34,7 @@ function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("text-sm font-medium text-slate-500", className)}
+      className={cn("text-xs font-semibold uppercase tracking-wider text-slate-500", className)}
       {...props}
     />
   );

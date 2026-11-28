@@ -47,22 +47,32 @@ export default async function LoginPage({
   if (user) redirect(safeTarget);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center mb-8">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-8">
+      <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="bg-slate-900 px-6 py-6 text-center text-white border-b border-slate-800">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.jpg" alt="BCH OPS" className="h-20 w-20 rounded-2xl object-cover mb-4 shadow-sm" />
-          <h1 className="text-2xl font-bold text-slate-900">BCH OPS</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Enter your access code to continue
+          <img
+            src="/logo.jpg"
+            alt="BCH OPS"
+            className="h-16 w-16 rounded-xl object-cover mx-auto mb-3 ring-2 ring-white/15"
+          />
+          <h1 className="text-xl font-bold tracking-tight text-white">BCH OPS</h1>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 mt-0.5">
+            Operations Core · Terminal Sign-In
           </p>
         </div>
 
-        <LoginForm redirectTo={safeTarget} />
+        <div className="p-6">
+          <p className="text-xs text-slate-500 text-center mb-4">
+            Enter your assigned operator access code to continue
+          </p>
 
-        <p className="mt-6 text-xs text-slate-400 text-center">
-          Contact admin if you don&apos;t have an access code
-        </p>
+          <LoginForm redirectTo={safeTarget} />
+
+          <p className="mt-5 text-[11px] text-slate-400 text-center">
+            Contact administrator if you don&apos;t have an access code
+          </p>
+        </div>
       </div>
     </div>
   );

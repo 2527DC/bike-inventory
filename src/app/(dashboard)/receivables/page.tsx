@@ -5,7 +5,11 @@ import Link from "next/link";
 import { FileText, AlertTriangle, Search, Plus, Cloud, Loader2, Download, Clock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WorkbenchHeader } from "@/components/ui/workbench";
+import { DesktopTable } from "@/components/desktop-table";
+import { SkeletonList } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { type DateRangeKey } from "@/components/date-filter";
 import { FilterSheet } from "@/components/filter-sheet";
@@ -233,18 +237,34 @@ export default function ReceivablesPage() {
   };
 
   return (
-    <div className="pb-24">
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-lg font-bold text-slate-900">Receivables</h1>
-        {canFetch && fetchStep !== "pickDate" && (
-          <button onClick={() => setFetchStep("pickDate")}
-            disabled={fetchStep === "fetching" || fetchStep === "importing"}
-            className="flex items-center gap-1.5 bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-medium disabled:opacity-50">
-            {fetchStep === "fetching" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
-            {fetchStep === "fetching" ? "Fetching..." : "Fetch Receivables"}
-          </button>
-        )}
-      </div>
+    <div className="pb-24 space-y-4">
+      <WorkbenchHeader
+        eyebrow="Accounts Receivable"
+        title="Customer Receivables"
+        subtitle="Track unpaid customer invoices, Zoho POS / Books imports, and aging buckets."
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            {canFetch && fetchStep !== "pickDate" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setFetchStep("pickDate")}
+                disabled={fetchStep === "fetching" || fetchStep === "importing"}
+                className="min-h-[40px] gap-1.5"
+              >
+                {fetchStep === "fetching" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
+                {fetchStep === "fetching" ? "Fetching..." : "Fetch Receivables"}
+              </Button>
+            )}
+            <Link href="/receivables/new">
+              <Button variant="crimson" size="sm" className="min-h-[40px]">
+                <Plus className="h-3.5 w-3.5 mr-1" /> New Invoice
+              </Button>
+            </Link>
+          </div>
+        }
+      />
 
       {/* Fetch Date Picker */}
       {fetchStep === "pickDate" && (
@@ -368,141 +388,186 @@ export default function ReceivablesPage() {
 
       {/* Aging Bucket Cards */}
       {aging && (
-        <div className="mb-4">
+        <div>
           <div className="flex items-center gap-2 mb-2">
             <Clock className="h-4 w-4 text-slate-500" />
-            <span className="text-xs font-semibold text-slate-700">Aging Summary</span>
-            <span className="text-xs text-slate-400">Total: {formatCurrency(totalOutstanding)}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Aging Summary</span>
+            <span className="text-xs text-slate-500 tabular-nums">Total: {formatCurrency(totalOutstanding)}</span>
             {agingFilter && (
-              <button onClick={() => setAgingFilter(null)} className="ml-auto text-[10px] text-blue-600 underline">Clear</button>
+              <button type="button" onClick={() => setAgingFilter(null)} className="ml-auto text-xs font-semibold text-red-700 underline">Clear filter</button>
             )}
           </div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {[
-              { key: "current", label: "Current", data: aging.buckets.current, color: "text-green-600", bg: "bg-green-50 border-green-200" },
-              { key: "0-30", label: "1-30d", data: aging.buckets.days30, color: "text-yellow-600", bg: "bg-yellow-50 border-yellow-200" },
-              { key: "30-60", label: "31-60d", data: aging.buckets.days60, color: "text-orange-600", bg: "bg-orange-50 border-orange-200" },
-              { key: "60+", label: "60d+", data: aging.buckets.days90plus, color: "text-red-600", bg: "bg-red-50 border-red-200" },
+              { key: "current", label: "Current", data: aging.buckets.current, color: "text-green-700", bg: "bg-green-50/50 border-green-200" },
+              { key: "0-30", label: "1–30 Days", data: aging.buckets.days30, color: "text-amber-800", bg: "bg-amber-50/50 border-amber-200" },
+              { key: "30-60", label: "31–60 Days", data: aging.buckets.days60, color: "text-orange-700", bg: "bg-orange-50/50 border-orange-200" },
+              { key: "60+", label: "60+ Days", data: aging.buckets.days90plus, color: "text-red-700", bg: "bg-red-50/50 border-red-200" },
             ].map((bucket) => (
               <button
                 key={bucket.key}
+                type="button"
+                aria-pressed={agingFilter === bucket.key}
                 onClick={() => setAgingFilter(agingFilter === bucket.key ? null : bucket.key)}
-                className={`p-2 rounded-lg border text-left transition-all ${
-                  agingFilter === bucket.key ? `${bucket.bg} ring-2 ring-offset-1 ring-slate-400` : "bg-white border-slate-200 hover:border-slate-300"
+                className={`p-3 rounded-lg border text-left transition-all min-h-[44px] focus-ring ${
+                  agingFilter === bucket.key ? `${bucket.bg} ring-2 ring-slate-900 border-slate-900` : "bg-white border-slate-200 hover:border-slate-300"
                 }`}
               >
-                <p className="text-[10px] text-slate-500">{bucket.label}</p>
-                <p className={`text-sm font-bold ${bucket.color}`}>{bucket.data.count}</p>
-                <p className="text-[10px] text-slate-500 truncate">{formatCurrency(bucket.data.amount)}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">{bucket.label}</p>
+                <p className={`text-xl font-bold tabular-nums leading-none mt-1 ${bucket.color}`}>{bucket.data.count}</p>
+                <p className="text-xs text-slate-500 tabular-nums truncate mt-1">{formatCurrency(bucket.data.amount)}</p>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {/* Search */}
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <Input
-          placeholder="Search invoice or customer..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
-      </div>
+      {/* Search + Filters */}
+      <search aria-label="Search and filter customer receivables" className="space-y-2.5">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder="Search invoice no or customer..."
+            value={search}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 min-h-[44px]"
+          />
+        </div>
 
-      {/* Filters */}
-      <FilterSheet
-        className="mb-4"
-        dateValue={dateFilter}
-        onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
-        groups={[{
-          label: "Status",
-          value: filter,
-          defaultValue: "ALL",
-          options: STATUS_FILTERS.map((s) => ({ key: s, label: s === "ALL" ? "All" : s.replace(/_/g, " ") })),
-          onChange: (key) => setFilter(key),
-        }]}
-      />
+        <FilterSheet
+          dateValue={dateFilter}
+          onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
+          groups={[{
+            label: "Status",
+            value: filter,
+            defaultValue: "ALL",
+            options: STATUS_FILTERS.map((s) => ({ key: s, label: s === "ALL" ? "All" : s.replace(/_/g, " ") })),
+            onChange: (key) => setFilter(key),
+          }]}
+        />
+      </search>
 
       {/* Invoice List */}
       {loading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="p-3 border border-slate-100 rounded-lg animate-pulse">
-              <div className="flex items-start justify-between">
-                <div className="flex-1 space-y-1.5">
-                  <div className="h-4 bg-slate-200 rounded w-3/4" />
-                  <div className="h-3 bg-slate-200 rounded w-1/2" />
-                </div>
-                <div className="text-right space-y-1.5">
-                  <div className="h-4 bg-slate-200 rounded w-16 ml-auto" />
-                  <div className="h-5 w-14 bg-slate-200 rounded-full ml-auto" />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <SkeletonList count={5} type="card" />
       ) : (
-        <div className="space-y-2">
-          {invoices.map((inv) => {
-            const remaining = inv.amount - inv.paidAmount;
-            const isOverdue = new Date(inv.dueDate) < new Date() && remaining > 0;
-            return (
-              <Link key={inv.id} href={`/receivables/${inv.id}`}>
-                <Card className={`hover:border-slate-300 transition-colors mb-2 ${isOverdue ? "border-red-200 bg-red-50/30" : ""}`}>
-                  <CardContent className="p-3">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1 min-w-0 mr-3">
-                        <div className="flex items-center gap-2">
-                          {isOverdue && <AlertTriangle className="h-3.5 w-3.5 text-red-500 shrink-0" />}
-                          <p className="text-sm font-medium text-slate-900">{inv.customer.name}</p>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {inv.invoiceNo} | Due: {new Date(inv.dueDate).toLocaleDateString("en-IN")}
-                        </p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className={`text-sm font-bold ${remaining > 0 ? "text-red-600" : "text-green-600"}`}>
-                          {formatCurrency(remaining)}
-                        </p>
-                        <Badge variant={inv.status === "PAID" ? "success" : isOverdue ? "danger" : "warning"} className="text-[10px]">
-                          {isOverdue ? "OVERDUE" : inv.status.replace(/_/g, " ")}
-                        </Badge>
-                      </div>
+        <>
+          <DesktopTable
+            className="hidden lg:block"
+            rows={invoices}
+            rowKey={(inv) => inv.id}
+            rowHref={(inv) => `/receivables/${inv.id}`}
+            emptyText="No invoices found"
+            columns={[
+              {
+                header: "Customer",
+                cell: (inv) => {
+                  const remaining = inv.amount - inv.paidAmount;
+                  const isOverdue = new Date(inv.dueDate) < new Date() && remaining > 0;
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      {isOverdue && <AlertTriangle className="h-3.5 w-3.5 text-red-600 shrink-0" />}
+                      <span className="font-medium text-slate-900">{inv.customer.name}</span>
                     </div>
-                    {inv.paidAmount > 0 && remaining > 0 && (
-                      <div className="mt-2">
-                        <div className="w-full bg-slate-200 rounded-full h-1.5">
-                          <div
-                            className="bg-green-500 h-1.5 rounded-full"
-                            style={{ width: `${Math.min(100, (inv.paidAmount / inv.amount) * 100)}%` }}
-                          />
-                        </div>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          Paid {formatCurrency(inv.paidAmount)} of {formatCurrency(inv.amount)}
-                        </p>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </Link>
-            );
-          })}
+                  );
+                },
+              },
+              { header: "Invoice #", cell: (inv) => <span className="font-mono text-slate-600 tabular-nums">{inv.invoiceNo}</span> },
+              { header: "Due Date", cell: (inv) => new Date(inv.dueDate).toLocaleDateString("en-IN"), className: "whitespace-nowrap text-slate-500 tabular-nums" },
+              { header: "Total", cell: (inv) => <span className="tabular-nums">{formatCurrency(inv.amount)}</span>, className: "text-right whitespace-nowrap" },
+              { header: "Paid", cell: (inv) => <span className="tabular-nums text-green-700">{formatCurrency(inv.paidAmount)}</span>, className: "text-right whitespace-nowrap" },
+              {
+                header: "Balance",
+                cell: (inv) => {
+                  const r = inv.amount - inv.paidAmount;
+                  return <span className={`tabular-nums font-bold ${r > 0 ? "text-red-700" : "text-green-700"}`}>{formatCurrency(r)}</span>;
+                },
+                className: "text-right whitespace-nowrap",
+              },
+              {
+                header: "Status",
+                cell: (inv) => {
+                  const remaining = inv.amount - inv.paidAmount;
+                  const isOverdue = new Date(inv.dueDate) < new Date() && remaining > 0;
+                  return (
+                    <Badge variant={inv.status === "PAID" ? "success" : isOverdue ? "danger" : "warning"} className="text-[10px]">
+                      {isOverdue ? "OVERDUE" : inv.status.replace(/_/g, " ")}
+                    </Badge>
+                  );
+                },
+              },
+            ]}
+          />
 
-          {invoices.length === 0 && (
-            <div className="text-center py-12">
-              <FileText className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-              <p className="text-sm text-slate-400">No invoices found</p>
-            </div>
-          )}
-        </div>
+          <div className="space-y-2 lg:hidden">
+            {invoices.map((inv) => {
+              const remaining = inv.amount - inv.paidAmount;
+              const isOverdue = new Date(inv.dueDate) < new Date() && remaining > 0;
+              const accent = isOverdue
+                ? "border-l-red-600"
+                : inv.status === "PAID"
+                ? "border-l-green-600"
+                : "border-l-amber-500";
+              return (
+                <Link key={inv.id} href={`/receivables/${inv.id}`} className="block focus-ring rounded-lg">
+                  <Card className={`border-l-4 ${accent} hover:border-slate-300 transition-colors`}>
+                    <CardContent className="p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            {isOverdue && <AlertTriangle className="h-3.5 w-3.5 text-red-600 shrink-0" />}
+                            <p className="text-sm font-semibold text-slate-900 truncate">{inv.customer.name}</p>
+                          </div>
+                          <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                            {inv.invoiceNo} · Due {new Date(inv.dueDate).toLocaleDateString("en-IN")}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0 tabular-nums">
+                          <p className={`text-sm font-bold ${remaining > 0 ? "text-red-700" : "text-green-700"}`}>
+                            {formatCurrency(remaining)}
+                          </p>
+                          <Badge variant={inv.status === "PAID" ? "success" : isOverdue ? "danger" : "warning"} className="text-[10px] mt-1">
+                            {isOverdue ? "OVERDUE" : inv.status.replace(/_/g, " ")}
+                          </Badge>
+                        </div>
+                      </div>
+                      {inv.paidAmount > 0 && remaining > 0 && (
+                        <div className="mt-2">
+                          <div className="w-full bg-slate-200 rounded-full h-1.5">
+                            <div
+                              className="bg-green-600 h-1.5 rounded-full"
+                              style={{ width: `${Math.min(100, (inv.paidAmount / inv.amount) * 100)}%` }}
+                            />
+                          </div>
+                          <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
+                            Paid {formatCurrency(inv.paidAmount)} of {formatCurrency(inv.amount)}
+                          </p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+            })}
+
+            {invoices.length === 0 && (
+              <div className="text-center py-12">
+                <FileText className="h-8 w-8 text-slate-300 mx-auto mb-2" />
+                <p className="text-sm text-slate-400">No invoices found</p>
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       {/* Floating Action Button */}
       <Link
         href="/receivables/new"
-        className="fixed above-nav right-4 bg-blue-600 hover:bg-blue-700 text-white rounded-full p-3.5 shadow-lg z-50"
+        aria-label="New customer invoice"
+        className="fixed above-nav right-4 bg-red-700 hover:bg-red-800 text-white rounded-full p-3.5 shadow-lg z-50 lg:hidden"
       >
         <Plus className="h-5 w-5" />
       </Link>

@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { usePermissions } from "@/lib/use-permissions";
@@ -176,181 +177,129 @@ export default function SecondHandPage() {
   });
 
   return (
-    <div className="max-w-6xl mx-auto pb-10">
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            Second-Hand Cycles &amp; Digital Garage Catalog
-          </h1>
-          <p className="text-xs text-slate-500">
-            Manage showroom exchange inventory, owner pricing approvals, and live
-            Digital Garage website listings
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={`${
-              typeof window !== "undefined" && window.location.hostname === "localhost"
-                ? "http://localhost:5175"
-                : "https://bharathcyclehub.store"
-            }/garage/browse?sir=1`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            Open Digital Garage Website
-          </a>
-          {canApprove("second_hand") && (
-            <Link href="/second-hand/verify">
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-amber-800 border-amber-300 hover:bg-amber-50 cursor-pointer"
-              >
-                <ShieldCheck className="h-4 w-4 mr-1" />
-                Verify Queue
-              </Button>
-            </Link>
-          )}
-          {canAdd && (
-            <Link href="/second-hand/new">
-              <Button
-                size="sm"
-                className="bg-orange-600 hover:bg-orange-700 text-white cursor-pointer"
-              >
-                <Plus className="h-4 w-4 mr-1" /> Add Second-Hand Cycle
-              </Button>
-            </Link>
-          )}
-        </div>
-      </div>
+    <div className="space-y-4 pb-10">
+      <WorkbenchHeader
+        eyebrow="Showroom Exchange"
+        title="Second-Hand Cycles & Digital Garage"
+        subtitle="Manage showroom exchange inventory, owner pricing approvals, and live Digital Garage listings"
+        actions={
+          <>
+            <a
+              href={`${
+                typeof window !== "undefined" && window.location.hostname === "localhost"
+                  ? "http://localhost:5175"
+                  : "https://bharathcyclehub.store"
+              }/garage/browse?sir=1`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-900 transition-colors focus-ring"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Digital Garage</span>
+            </a>
+            {canApprove("second_hand") && (
+              <Link href="/second-hand/verify">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="min-h-[44px] sm:min-h-[36px] text-amber-800 border-amber-300 hover:bg-amber-50"
+                >
+                  <ShieldCheck className="h-4 w-4 mr-1" aria-hidden="true" />
+                  Verify Queue
+                </Button>
+              </Link>
+            )}
+            {canAdd && (
+              <Link href="/second-hand/new">
+                <Button type="button" size="sm" className="min-h-[44px] sm:min-h-[36px]">
+                  <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> Add Cycle
+                </Button>
+              </Link>
+            )}
+          </>
+        }
+      />
 
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700">
-          {actionError}
+        <div className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
           <button
+            type="button"
             onClick={() => setActionError("")}
-            className="ml-2 underline cursor-pointer"
+            className="min-h-[36px] px-2 underline font-semibold focus-ring"
           >
-            dismiss
+            Dismiss
           </button>
         </div>
       )}
 
       {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
-        <button
-          type="button"
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <KpiTile
+          label="Physical In Stock"
+          value={stats ? stats.inStock.count : "—"}
+          hint={showMoney && stats ? `Cost: ${formatINR(stats.inStock.totalCostValue)}` : "Showroom floor"}
+          active={filter === "IN_STOCK" && garageFilter === "ALL"}
           onClick={() => {
             setFilter(filter === "IN_STOCK" ? "ALL" : "IN_STOCK");
             setGarageFilter("ALL");
           }}
-          className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
-            filter === "IN_STOCK" && garageFilter === "ALL"
-              ? "border-emerald-500 bg-emerald-50 ring-1 ring-emerald-400"
-              : "border-slate-200 bg-white hover:border-slate-300"
-          }`}
-        >
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Physical In Stock
-          </p>
-          <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
-            {stats ? stats.inStock.count : "—"}
-          </p>
-          {showMoney && stats && (
-            <p className="text-[11px] text-slate-500 tabular-nums mt-0.5">
-              Cost Value: {formatINR(stats.inStock.totalCostValue)}
-            </p>
-          )}
-        </button>
+        />
 
-        <button
-          type="button"
-          onClick={() =>
-            setGarageFilter(garageFilter === "LIVE" ? "ALL" : "LIVE")
-          }
-          className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
-            garageFilter === "LIVE"
-              ? "border-emerald-600 bg-emerald-50 ring-1 ring-emerald-500"
-              : "border-emerald-200 bg-emerald-50/50 hover:border-emerald-300"
-          }`}
-        >
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 flex items-center gap-1">
-            <Globe className="h-3.5 w-3.5" /> Published Live
-          </p>
-          <p className="text-2xl font-bold text-emerald-800 tabular-nums mt-0.5">
-            {liveCount}
-          </p>
-          <p className="text-[11px] text-emerald-700 mt-0.5">
-            Visible on Digital Garage
-          </p>
-        </button>
+        <KpiTile
+          label="Published Live"
+          value={liveCount}
+          tone="success"
+          hint="Visible on Digital Garage"
+          icon={<Globe className="h-4 w-4" />}
+          active={garageFilter === "LIVE"}
+          onClick={() => setGarageFilter(garageFilter === "LIVE" ? "ALL" : "LIVE")}
+        />
 
-        <button
-          type="button"
+        <KpiTile
+          label="Awaiting Approval"
+          value={pendingApprovalCount}
+          tone={pendingApprovalCount > 0 ? "warning" : "neutral"}
+          hint="Needs Owner Sign-Off"
+          icon={<AlertTriangle className="h-4 w-4" />}
+          active={garageFilter === "PENDING_APPROVAL"}
           onClick={() =>
             setGarageFilter(
               garageFilter === "PENDING_APPROVAL" ? "ALL" : "PENDING_APPROVAL"
             )
           }
-          className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
-            garageFilter === "PENDING_APPROVAL"
-              ? "border-amber-500 bg-amber-50 ring-1 ring-amber-400"
-              : "border-amber-200 bg-amber-50/50 hover:border-amber-300"
-          }`}
-        >
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 flex items-center gap-1">
-            <AlertTriangle className="h-3.5 w-3.5" /> Awaiting Approval
-          </p>
-          <p className="text-2xl font-bold text-amber-900 tabular-nums mt-0.5">
-            {pendingApprovalCount}
-          </p>
-          <p className="text-[11px] text-amber-800 mt-0.5">
-            Needs Owner Sign-Off
-          </p>
-        </button>
+        />
 
         {isAdmin && stats ? (
-          <Card className="border-slate-200 bg-white">
-            <CardContent className="p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Avg Gross Margin
-              </p>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
-                {formatINR(stats.avgMargin)}
-              </p>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Sold This Month: {stats.soldThisMonth.count}
-              </p>
-            </CardContent>
-          </Card>
+          <KpiTile
+            label="Avg Gross Margin"
+            value={formatINR(stats.avgMargin)}
+            hint={`Sold This Month: ${stats.soldThisMonth.count}`}
+          />
         ) : (
-          <button
-            type="button"
+          <KpiTile
+            label="Sold (Month)"
+            value={stats ? stats.soldThisMonth.count : "—"}
+            active={filter === "SOLD"}
             onClick={() => setFilter(filter === "SOLD" ? "ALL" : "SOLD")}
-            className="rounded-xl border border-slate-200 bg-white p-3 text-left cursor-pointer"
-          >
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Sold (Month)
-            </p>
-            <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
-              {stats ? stats.soldThisMonth.count : "—"}
-            </p>
-          </button>
+          />
         )}
       </div>
 
       {/* Filters & Search Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 mb-4">
+      <search aria-label="Search and filter second-hand cycles" className="flex flex-col sm:flex-row sm:items-center gap-2.5">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden="true" />
           <Input
+            type="search"
             placeholder="Search by SKU (e.g. SH-0021), bicycle model, or trade-in customer..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 bg-white"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="pl-9 bg-white min-h-[44px] sm:min-h-[40px]"
           />
         </div>
 
@@ -409,42 +358,46 @@ export default function SecondHandPage() {
 
           {isAdmin && (
             <button
+              type="button"
               onClick={() => setShowArchived(!showArchived)}
-              className={`shrink-0 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`shrink-0 min-h-[44px] sm:min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-colors focus-ring ${
                 showArchived
-                  ? "bg-amber-100 text-amber-800 border border-amber-300"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                  ? "bg-amber-50 text-amber-800 border border-amber-300"
+                  : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
               }`}
             >
-              <Archive className="h-3.5 w-3.5 inline mr-1" />
+              <Archive className="h-3.5 w-3.5 inline mr-1" aria-hidden="true" />
               {showArchived ? "Showing Archived" : "Show Archived"}
             </button>
           )}
         </div>
-      </div>
+      </search>
 
       {/* Responsive Bicycle Grid */}
       {loading ? (
         <SkeletonList count={6} type="card" />
       ) : displayedCycles.length === 0 ? (
-        <div className="text-center py-14 bg-white rounded-2xl border border-slate-200">
-          <Bike className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-          <p className="text-sm font-medium text-slate-600">
-            No second-hand bicycles match the current filter
-          </p>
-          {garageFilter !== "ALL" && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setGarageFilter("ALL")}
-              className="mt-3 cursor-pointer"
-            >
-              Show All Units
-            </Button>
-          )}
-        </div>
+        <Card>
+          <CardContent className="text-center py-14">
+            <Bike className="h-10 w-10 text-slate-300 mx-auto mb-3" aria-hidden="true" />
+            <p className="text-sm font-medium text-slate-600">
+              No second-hand bicycles match the current filter
+            </p>
+            {garageFilter !== "ALL" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setGarageFilter("ALL")}
+                className="mt-3 min-h-[40px]"
+              >
+                Show All Units
+              </Button>
+            )}
+          </CardContent>
+        </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {displayedCycles.map((c) => {
             const pub = c.garagePublication;
             const isLive = Boolean(pub?.isPubliclyVisible);
@@ -461,7 +414,7 @@ export default function SecondHandPage() {
             const accent = c.isArchived
               ? "border-l-slate-300"
               : isLive
-                ? "border-l-emerald-500"
+                ? "border-l-green-600"
                 : pubStatus === "PENDING_APPROVAL" || hasInvalidated
                   ? "border-l-amber-500"
                   : "border-l-slate-400";
@@ -470,13 +423,13 @@ export default function SecondHandPage() {
               <div key={c.id} className="relative group">
                 <Link
                   href={`/second-hand/${c.id}`}
-                  className={`block rounded-2xl border border-slate-200 border-l-4 ${accent} bg-white shadow-xs hover:shadow-md hover:border-slate-300 transition-all p-3.5 cursor-pointer ${
+                  className={`block rounded-lg border border-slate-200 border-l-4 ${accent} bg-white hover:border-slate-400 transition-colors p-3.5 focus-ring ${
                     c.isArchived ? "opacity-60" : ""
                   }`}
                 >
                   <div className="flex gap-3.5">
                     {/* Contained 4:3 Thumbnail */}
-                    <div className="w-24 h-20 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 relative">
+                    <div className="w-24 h-20 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 relative">
                       {c.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -486,10 +439,10 @@ export default function SecondHandPage() {
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
-                          <Bike className="h-6 w-6 text-slate-300" />
+                          <Bike className="h-6 w-6 text-slate-300" aria-hidden="true" />
                         </div>
                       )}
-                      <span className="absolute bottom-1 left-1 bg-slate-900/85 text-white font-mono text-[10px] font-bold px-1.5 py-0.5 rounded">
+                      <span className="absolute bottom-1 left-1 bg-slate-900/90 text-white font-mono text-[10px] font-bold px-1.5 py-0.5 rounded tabular-nums">
                         {c.sku}
                       </span>
                     </div>
@@ -497,7 +450,7 @@ export default function SecondHandPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-slate-900 truncate">
+                          <p className="text-sm font-bold text-slate-900 break-words">
                             {c.name}
                           </p>
                           <p className="text-xs text-slate-500 truncate mt-0.5">
@@ -537,16 +490,16 @@ export default function SecondHandPage() {
                         )}
 
                         {isLive ? (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">
-                            <Globe className="h-3 w-3" /> Live on Website
+                          <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-green-50 border border-green-200 text-green-700 inline-flex items-center gap-1">
+                            <Globe className="h-3 w-3" aria-hidden="true" /> Live on Website
                           </span>
                         ) : hasInvalidated ? (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-900 inline-flex items-center gap-1">
-                            <AlertTriangle className="h-3 w-3" /> Re-Approve
+                          <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-amber-50 border border-amber-200 text-amber-800 inline-flex items-center gap-1">
+                            <AlertTriangle className="h-3 w-3" aria-hidden="true" /> Re-Approve
                           </span>
                         ) : pubStatus === "PENDING_APPROVAL" ? (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-800">
-                            Pending Owner Approval
+                          <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-amber-50 border border-amber-200 text-amber-800">
+                            Pending Approval
                           </span>
                         ) : (
                           <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-slate-100 text-slate-600">
@@ -555,22 +508,22 @@ export default function SecondHandPage() {
                         )}
 
                         {pub?.isFlashSale && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-orange-100 text-orange-800 inline-flex items-center gap-0.5">
-                            <Sparkles className="h-3 w-3" /> Flash Deal
+                          <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-amber-50 border border-amber-200 text-amber-800 inline-flex items-center gap-0.5">
+                            <Sparkles className="h-3 w-3" aria-hidden="true" /> Flash Deal
                           </span>
                         )}
                       </div>
 
                       {/* Price & Margin Footer */}
                       <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100 text-xs">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 flex-wrap">
                           {effectivePrice ? (
                             <span className="font-bold text-slate-900 tabular-nums text-sm">
                               {formatINR(effectivePrice)}
                               {discountPrice &&
                                 c.sellingPrice &&
                                 discountPrice < c.sellingPrice && (
-                                  <span className="ml-1.5 text-xs text-slate-400 line-through font-normal">
+                                  <span className="ml-1.5 text-xs text-slate-400 line-through font-normal tabular-nums">
                                     {formatINR(c.sellingPrice)}
                                   </span>
                                 )}
@@ -582,14 +535,14 @@ export default function SecondHandPage() {
                           )}
 
                           {showMoney && c.costPrice != null && (
-                            <span className="text-slate-400 tabular-nums">
+                            <span className="text-slate-500 tabular-nums">
                               Cost: {formatINR(c.costPrice)}
                             </span>
                           )}
                         </div>
 
-                        <span className="text-xs font-semibold text-emerald-700 group-hover:underline">
-                          Manage &amp; Publish →
+                        <span className="text-xs font-semibold text-slate-900 group-hover:underline">
+                          Manage →
                         </span>
                       </div>
                     </div>
@@ -598,14 +551,16 @@ export default function SecondHandPage() {
 
                 {isAdmin && !c.isArchived && (
                   <button
+                    type="button"
+                    aria-label={`Archive ${c.name}`}
                     onClick={(e) => {
                       e.preventDefault();
                       handleArchive(c.id, c.name);
                     }}
                     title="Archive cycle"
-                    className="absolute bottom-3 right-36 p-1.5 rounded-lg text-slate-300 hover:text-amber-600 hover:bg-amber-50 transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
+                    className="absolute bottom-2.5 right-24 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-amber-700 hover:bg-amber-50 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 focus-ring"
                   >
-                    <Archive className="h-3.5 w-3.5" />
+                    <Archive className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 )}
               </div>

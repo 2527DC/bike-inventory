@@ -1,9 +1,14 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { Search, RefreshCw, Loader2, Inbox } from "lucide-react";
 import JobCard from "@/components/services/JobCard";
 import StatusFilter from "@/components/services/StatusFilter";
 import PartsSelector from "@/components/services/PartsSelector";
+import { WorkbenchHeader } from "@/components/ui/workbench";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { getWhatsAppUrl, getInwardWhatsAppUrl } from "@/lib/services/whatsapp";
 import { JOB_TYPE } from "@/lib/services/constants";
 import { errorMessage } from "@/lib/utils";
@@ -229,132 +234,166 @@ export default function QueuePage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-4xl animate-bounce">📋</div>
+        <Loader2 className="h-7 w-7 animate-spin text-slate-400" aria-label="Loading service queue" />
       </div>
     );
   }
 
   return (
-    <div className="py-4 pb-24">
+    <div className="space-y-4 pb-24">
       {error && (
-        <div className="mx-4 mb-3 bg-red-600 rounded-xl p-3 flex items-start gap-2 shadow-lg">
-          <span className="text-white text-sm font-bold flex-1">⚠️ {error}</span>
-          <button onClick={() => setError(null)} className="text-white/70 font-bold text-sm">✕</button>
+        <div className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 rounded-lg p-3 flex items-start gap-2">
+          <span className="text-red-800 text-xs sm:text-sm font-semibold flex-1">{error}</span>
+          <button type="button" aria-label="Dismiss error" onClick={() => setError(null)} className="text-red-600 font-bold text-xs px-1">✕</button>
         </div>
       )}
-      <div className="px-4 mb-4">
-        <h2 className="text-2xl font-bold">📋 Service Queue</h2>
-        <p className="text-gray-500 text-sm">
-          {jobs.length} active • {readyJobs.length} ready for pickup
-        </p>
-      </div>
 
-      {/* Search */}
-      <div className="px-4 mb-3">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="🔍 Search token, name, or phone..."
-          className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:border-gray-800 focus:outline-none"
-        />
-      </div>
-
-      {/* Date filter */}
-      <div className="px-4 mb-3">
-        <div className="flex gap-1.5 overflow-x-auto hide-scrollbar">
-          {([
-            ["all", "All"],
-            ["today", "Today"],
-            ["yesterday", "Yesterday"],
-            ["3days", "3 Days"],
-            ["custom", "Custom"],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setDateRange(key)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${dateRange === key ? "bg-gray-800 text-white" : "bg-gray-100 text-gray-600"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {dateRange === "custom" && (
-          <div className="flex gap-2 mt-2">
-            <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)}
-              className="flex-1 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none" />
-            <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)}
-              className="flex-1 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none" />
-          </div>
-        )}
-      </div>
-
-      {/* Pending WhatsApp alert — tap to filter */}
-      {pendingWA.length > 0 && (
-        <div className="px-4 mb-3">
-          <button
-            onClick={() => setFilter(filter === "WA_PENDING" ? null : "WA_PENDING")}
-            className="w-full bg-orange-500 text-white rounded-xl p-3 shadow-lg active:scale-95 transition-transform text-left"
+      <WorkbenchHeader
+        eyebrow="Workshop Operations"
+        title="Service Queue"
+        subtitle={`${jobs.length} active · ${readyJobs.length} ready for pickup`}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fetchJobs()}
+            className="min-h-[44px] sm:min-h-[36px] gap-1.5"
           >
-            <div className="flex items-center justify-between">
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Refresh</span>
+          </Button>
+        }
+      />
+
+      <search aria-label="Search and filter service queue" className="space-y-2.5">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden="true" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search token, name, or phone..."
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="pl-9 min-h-[44px] sm:min-h-[40px]"
+          />
+        </div>
+
+        {/* Date filter */}
+        <div>
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+            {([
+              ["all", "All"],
+              ["today", "Today"],
+              ["yesterday", "Yesterday"],
+              ["3days", "3 Days"],
+              ["custom", "Custom"],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setDateRange(key)}
+                className={`shrink-0 min-h-[40px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold border transition-colors focus-ring ${
+                  dateRange === key
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {dateRange === "custom" && (
+            <div className="flex gap-2 mt-2">
+              <input
+                type="date"
+                aria-label="From date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="flex-1 min-h-[44px] sm:min-h-[38px] border border-slate-300 bg-white rounded-lg px-3 text-xs sm:text-sm tabular-nums focus:border-slate-900 focus:outline-none"
+              />
+              <input
+                type="date"
+                aria-label="To date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="flex-1 min-h-[44px] sm:min-h-[38px] border border-slate-300 bg-white rounded-lg px-3 text-xs sm:text-sm tabular-nums focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Pending WhatsApp alert — tap to filter */}
+        {pendingWA.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setFilter(filter === "WA_PENDING" ? null : "WA_PENDING")}
+            className="w-full bg-amber-50 border border-amber-300 border-l-4 border-l-amber-600 text-amber-900 rounded-lg p-3 text-left transition-colors hover:bg-amber-100/70 focus-ring"
+          >
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="font-black text-sm">📱 {pendingWA.length} WhatsApp quote{pendingWA.length > 1 ? "s" : ""} pending</div>
-                <div className="text-xs text-orange-100 mt-0.5">{filter === "WA_PENDING" ? "Tap to show all jobs" : "Tap to see which tickets"}</div>
+                <div className="font-bold text-xs sm:text-sm tabular-nums">
+                  📱 {pendingWA.length} WhatsApp quote{pendingWA.length > 1 ? "s" : ""} pending
+                </div>
+                <div className="text-xs text-amber-800 mt-0.5">
+                  {filter === "WA_PENDING" ? "Tap to show all jobs" : "Tap to see which tickets"}
+                </div>
               </div>
-              <span className="text-2xl">{filter === "WA_PENDING" ? "✕" : "👉"}</span>
+              <span className="text-sm font-bold text-amber-800">
+                {filter === "WA_PENDING" ? "Clear ✕" : "Filter →"}
+              </span>
             </div>
           </button>
-        </div>
-      )}
+        )}
 
-      <StatusFilter selected={filter} onChange={setFilter} counts={counts} hideEmpty />
+        <StatusFilter selected={filter} onChange={setFilter} counts={counts} hideEmpty />
+      </search>
 
-      <div className="px-4 py-2 flex items-center justify-between">
-        <span className="text-gray-500 font-medium">
-          {filtered.length} job{filtered.length !== 1 ? "s" : ""}
+      <div className="flex items-center justify-between text-xs font-semibold text-slate-500 tabular-nums">
+        <span>
+          Showing {filtered.length} job{filtered.length !== 1 ? "s" : ""}
         </span>
-        <button
-          onClick={() => window.location.reload()}
-          className="tap-target text-gray-700 font-semibold text-sm"
-        >
-          🔄 Refresh
-        </button>
       </div>
 
       {/* Assign mechanic overlay */}
       {assigningJob && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end">
-          <div className="bg-white rounded-t-3xl w-full p-6 max-h-[60vh] overflow-y-auto">
-            <h3 className="text-xl font-bold mb-4">👥 Assign / Reassign mechanic</h3>
-            <div className="grid grid-cols-3 gap-3">
+        <div className="fixed inset-0 bg-slate-900/40 z-50 flex items-end sm:items-center sm:justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-2xl sm:rounded-lg border border-slate-300 w-full sm:max-w-md p-5 max-h-[70vh] overflow-y-auto shadow-xl pb-safe">
+            <h3 className="text-base font-bold text-slate-900 mb-3">Assign / Reassign Mechanic</h3>
+            <div className="grid grid-cols-3 gap-2.5">
               {mechanics.map((m) => (
                 <button
                   key={m.id}
+                  type="button"
                   onClick={() => handleAssign(assigningJob, m.id)}
-                  className="tap-target bg-gray-50 rounded-2xl p-4 flex flex-col items-center gap-1 active:scale-95 transition-transform"
+                  className="min-h-[88px] bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg p-3 flex flex-col items-center justify-center gap-1 transition-colors focus-ring"
                 >
-                  <span className="text-3xl">{m.emoji}</span>
-                  <span className="font-bold text-sm">{m.name}</span>
-                  <span className="text-xs text-gray-500">{m._count.assignedJobs} jobs</span>
+                  <span className="text-2xl" aria-hidden="true">{m.emoji}</span>
+                  <span className="font-bold text-xs text-slate-900 text-center">{m.name}</span>
+                  <span className="text-[11px] text-slate-500 tabular-nums">{m._count.assignedJobs} jobs</span>
                 </button>
               ))}
             </div>
-            <button
+            <Button
+              type="button"
+              variant="outline"
               onClick={() => setAssigningJob(null)}
-              className="w-full mt-4 py-3 bg-gray-200 rounded-xl font-bold text-gray-600"
+              className="w-full mt-4 min-h-[44px]"
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {/* Ready for pickup — highlighted */}
       {!filter && readyJobs.length > 0 && (
-        <div className="px-4 mb-4">
-          <h3 className="font-bold text-green-700 mb-2">
-            ✅ Ready for Pickup ({readyJobs.length})
-          </h3>
+        <div className="space-y-2">
+          <h2 className="text-xs font-bold uppercase tracking-[0.04em] text-green-700 tabular-nums">
+            Ready for Pickup ({readyJobs.length})
+          </h2>
           {readyJobs.map((job) => (
             <JobCard
               key={job.id}
@@ -370,17 +409,19 @@ export default function QueuePage() {
       )}
 
       {/* Other jobs */}
-      <div className="px-4">
+      <div>
         {!filter && readyJobs.length > 0 && otherJobs.length > 0 && (
-          <h3 className="font-bold text-gray-700 mb-2">
-            🔧 In Progress ({otherJobs.length})
-          </h3>
+          <h2 className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600 mb-2 tabular-nums">
+            In Progress ({otherJobs.length})
+          </h2>
         )}
         {(filter ? filtered : otherJobs).length === 0 && readyJobs.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="text-6xl mb-4">✨</div>
-            <p className="text-gray-400 text-lg">Queue is empty!</p>
-          </div>
+          <Card>
+            <CardContent className="text-center py-12">
+              <Inbox className="h-8 w-8 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-500">Queue is empty!</p>
+            </CardContent>
+          </Card>
         ) : (
           (filter ? filtered : otherJobs).map((job) => (
             <div key={job.id}>
@@ -395,6 +436,7 @@ export default function QueuePage() {
               {/* WhatsApp quote not sent — for paid services */}
               {PAID_TYPES.includes(job.jobType) && !sentJobIds.has(job.id) && job.customer.phone !== "0000000000" && job.status === "RECEIVED" && (
                 <button
+                  type="button"
                   onClick={() => {
                     const typeLabel = JOB_TYPE[job.jobType as keyof typeof JOB_TYPE]?.label || job.jobType;
                     const items = job.partsNeeded ? job.partsNeeded.split(", ").map((s) => `• ${s}`).join("\n") : null;
@@ -408,18 +450,19 @@ export default function QueuePage() {
                       }).then(() => setSentJobIds((prev) => new Set(prev).add(job.id))).catch(() => {});
                     }
                   }}
-                  className="w-full -mt-1 mb-1 py-2.5 bg-red-500 text-white font-bold rounded-b-xl text-sm animate-pulse active:scale-95 transition-transform"
+                  className="w-full min-h-[44px] -mt-2 mb-2 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg text-xs sm:text-sm transition-colors focus-ring"
                 >
-                  📱 WhatsApp Quote Not Sent — Tap to Send
+                  WhatsApp Quote Not Sent — Tap to Send
                 </button>
               )}
               {/* Reassign button for pending jobs */}
               {(job.status === "RECEIVED" || job.status === "PARTS_NEEDED") && (
                 <button
+                  type="button"
                   onClick={() => setAssigningJob(job.id)}
-                  className="w-full -mt-1 mb-3 py-2 bg-yellow-100 text-yellow-700 font-bold rounded-b-xl text-sm"
+                  className="w-full min-h-[44px] -mt-2 mb-3 py-2 bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-900 font-semibold rounded-lg text-xs sm:text-sm transition-colors focus-ring"
                 >
-                  {job.mechanic ? `🔄 Reassign (${job.mechanic.emoji} ${job.mechanic.name})` : "👆 Assign mechanic"}
+                  {job.mechanic ? `Reassign (${job.mechanic.emoji} ${job.mechanic.name})` : "Assign Mechanic"}
                 </button>
               )}
             </div>

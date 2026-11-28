@@ -3,10 +3,11 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { ArrowLeft, Download, Plus, Clock, ChevronRight, Trash2, RefreshCw, Loader2, AlertTriangle, CheckCircle } from "lucide-react";
+import { Download, Plus, Clock, ChevronRight, Trash2, RefreshCw, Loader2, AlertTriangle, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { usePermissions } from "@/lib/use-permissions";
 
 interface Settlement {
@@ -214,62 +215,67 @@ export default function SettlementListPage() {
   }
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-3">
-        <Link href="/accounts"><ArrowLeft className="h-5 w-5 text-slate-500" /></Link>
-        <h1 className="text-lg font-bold text-slate-900 flex-1">Daily Settlement</h1>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/accounts"
+        backLabel="Accounts Hub"
+        eyebrow="POS Operations"
+        title="Daily Settlement"
+        subtitle="Close cash register trays and reconcile digital card/UPI/finance settlements against bank statements."
+        actions={
+          <Button variant="crimson" size="md" className="min-h-[44px]" onClick={createSettlement} disabled={creating}>
+            <Plus className="h-4 w-4 mr-1" />
+            {creating ? "Creating..." : "New Settlement"}
+          </Button>
+        }
+      />
 
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700 flex items-center justify-between">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-xs text-red-700 flex items-center justify-between">
           <span>{actionError}</span>
-          <button onClick={() => setActionError(null)} className="text-red-400 hover:text-red-600 ml-2 text-sm leading-none">&times;</button>
+          <button type="button" onClick={() => setActionError(null)} className="text-red-400 hover:text-red-600 ml-2 text-sm leading-none">&times;</button>
         </div>
       )}
 
-      {/* Actions */}
-      <div className="flex gap-2 mb-3">
-        <div className="flex items-center gap-1 flex-1">
-          {canFetchPos && (
-            <>
-              <select value={fetchDays} onChange={(e) => setFetchDays(Number(e.target.value))}
-                className="text-xs border rounded-lg px-2 py-2 bg-white">
-                <option value={1}>1 day</option>
-                <option value={3}>3 days</option>
-                <option value={7}>7 days</option>
-                <option value={14}>14 days</option>
-                <option value={30}>30 days</option>
-                <option value={0}>Custom</option>
-              </select>
-              {fetchDays === 0 && (
-                <>
-                  <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)}
-                    className="text-xs border rounded-lg px-2 py-2 bg-white w-[120px]" />
-                  <span className="text-xs text-slate-400">to</span>
-                  <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)}
-                    className="text-xs border rounded-lg px-2 py-2 bg-white w-[120px]" />
-                </>
-              )}
-              <Button size="sm" variant="outline" onClick={() => fetchSessions(false)} disabled={isFetching || (fetchDays === 0 && (!customFrom || !customTo))}>
-                <Download className="h-3.5 w-3.5 mr-1" />
-                {isFetching ? "Fetching..." : "Fetch POS"}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => {
-                if (confirm("Re-fetch will delete existing sessions & settlements for this period and pull fresh from Zakya. Continue?")) {
-                  fetchSessions(true);
-                }
-              }} disabled={isFetching} className="text-orange-600 border-orange-300 hover:bg-orange-50">
-                <RefreshCw className="h-3.5 w-3.5 mr-1" />
-                Re-fetch
-              </Button>
-            </>
+      {/* POS Fetch Controls */}
+      {canFetchPos && (
+        <search aria-label="Fetch POS sessions by date window" className="rounded-lg border border-slate-200 bg-white p-3 flex flex-wrap items-center gap-2">
+          <select
+            aria-label="POS fetch date window"
+            value={fetchDays}
+            onChange={(e) => setFetchDays(Number(e.target.value))}
+            className="min-h-[40px] text-xs font-medium border border-slate-300 rounded-lg px-2.5 bg-white text-slate-800"
+          >
+            <option value={1}>Last 1 day</option>
+            <option value={3}>Last 3 days</option>
+            <option value={7}>Last 7 days</option>
+            <option value={14}>Last 14 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={0}>Custom range</option>
+          </select>
+          {fetchDays === 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)}
+                className="min-h-[40px] text-xs border border-slate-300 rounded-lg px-2.5 bg-white tabular-nums" />
+              <span className="text-xs text-slate-400">to</span>
+              <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)}
+                className="min-h-[40px] text-xs border border-slate-300 rounded-lg px-2.5 bg-white tabular-nums" />
+            </div>
           )}
-        </div>
-        <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={createSettlement} disabled={creating}>
-          <Plus className="h-3.5 w-3.5 mr-1" />
-          {creating ? "..." : "New"}
-        </Button>
-      </div>
+          <Button size="sm" variant="default" className="min-h-[40px]" onClick={() => fetchSessions(false)} disabled={isFetching || (fetchDays === 0 && (!customFrom || !customTo))}>
+            <Download className="h-3.5 w-3.5 mr-1.5" />
+            {isFetching ? "Fetching..." : "Fetch POS"}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => {
+            if (confirm("Re-fetch will delete existing sessions & settlements for this period and pull fresh from Zakya. Continue?")) {
+              fetchSessions(true);
+            }
+          }} disabled={isFetching} className="min-h-[40px] text-amber-800 border-amber-300 hover:bg-amber-50">
+            <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+            Re-fetch
+          </Button>
+        </search>
+      )}
 
       {/* Progress Bar */}
       {isFetching && (
@@ -362,48 +368,57 @@ export default function SettlementListPage() {
           {settlements.map((s) => {
             const st = STATUS_STYLES[s.status] || STATUS_STYLES.PENDING;
             const invoiceCount = s.sessions.reduce((sum, p) => sum + p.invoiceCount, 0);
-            // Show session IDs (e.g. SE1-728)
             const sessionIds = s.sessions
               .map(p => p.cashierName || p.zakyaSessionId)
               .filter(Boolean);
+            const accent =
+              s.status === "FULLY_MATCHED"
+                ? "border-l-green-600"
+                : s.status === "DISCREPANCY"
+                ? "border-l-red-600"
+                : s.status === "PARTIALLY_MATCHED"
+                ? "border-l-blue-600"
+                : s.status === "CASH_VERIFIED"
+                ? "border-l-amber-500"
+                : "border-l-slate-300";
             return (
-              <Link key={s.id} href={`/accounts/settlement/${s.id}`}>
-                <Card className="mb-2 hover:border-slate-300 transition-colors">
-                  <CardContent className="p-3">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1 min-w-0 mr-3">
-                        <div className="flex items-center gap-2 mb-1">
-                          <p className="text-sm font-bold text-slate-900">
+              <Link key={s.id} href={`/accounts/settlement/${s.id}`} className="block focus-ring rounded-lg">
+                <Card className={`border-l-4 ${accent} hover:border-slate-300 transition-colors`}>
+                  <CardContent className="p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <p className="text-sm font-bold text-slate-900 tabular-nums">
                             {new Date(s.date).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })}
                           </p>
-                          <Badge className={`${st.bg} ${st.text} text-[10px]`}>{st.label}</Badge>
+                          <Badge className={`${st.bg} ${st.text} text-[10px] border-transparent`}>{st.label}</Badge>
                         </div>
-                        <p className="text-xs text-slate-500">
-                          {invoiceCount} invoices | {s.sessions.length} session{s.sessions.length !== 1 ? "s" : ""}
-                          {s._count.matches > 0 && ` | ${s._count.matches} matched`}
+                        <p className="text-xs text-slate-500 tabular-nums">
+                          {invoiceCount} invoices · {s.sessions.length} session{s.sessions.length !== 1 ? "s" : ""}
+                          {s._count.matches > 0 && ` · ${s._count.matches} matched`}
                         </p>
                         {sessionIds.length > 0 && (
-                          <p className="text-[10px] text-slate-400 mt-0.5">
+                          <p className="text-[11px] font-mono text-slate-400 mt-0.5 truncate">
                             {sessionIds.join(", ")}
                           </p>
                         )}
                         {s.cashVariance !== null && s.cashVariance !== 0 && (
-                          <p className={`text-[10px] mt-0.5 ${s.cashVariance > 0 ? "text-green-600" : "text-red-600"}`}>
+                          <p className={`text-xs font-semibold tabular-nums mt-0.5 ${s.cashVariance > 0 ? "text-green-700" : "text-red-700"}`}>
                             Cash variance: {s.cashVariance > 0 ? "+" : ""}{formatCurrency(s.cashVariance)}
                           </p>
                         )}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <div className="text-right">
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right tabular-nums">
                           <p className="text-sm font-bold text-slate-900">{formatCurrency(s.grandTotal)}</p>
                           {s.matchedAmount > 0 && (
-                            <p className="text-[10px] text-green-600">{formatCurrency(s.matchedAmount)} matched</p>
+                            <p className="text-[11px] font-medium text-green-700">{formatCurrency(s.matchedAmount)} matched</p>
                           )}
                         </div>
                         {isAdmin && (
-                          <button onClick={(e) => deleteSettlement(s.id, e)} disabled={deleting === s.id}
-                            className="p-1.5 rounded-lg hover:bg-red-50 transition-colors">
-                            <Trash2 className={`h-3.5 w-3.5 ${deleting === s.id ? "text-slate-300" : "text-red-400 hover:text-red-600"}`} />
+                          <button type="button" aria-label="Delete settlement" onClick={(e) => deleteSettlement(s.id, e)} disabled={deleting === s.id}
+                            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg hover:bg-red-50 transition-colors">
+                            <Trash2 className={`h-4 w-4 ${deleting === s.id ? "text-slate-300" : "text-red-500 hover:text-red-700"}`} />
                           </button>
                         )}
                         <ChevronRight className="h-4 w-4 text-slate-400" />

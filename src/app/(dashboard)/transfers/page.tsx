@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Plus, ArrowRightLeft } from "lucide-react";
+import { Plus, ArrowRightLeft, Clock, Truck } from "lucide-react";
 // No warehouse lookup needed: the API now returns the warehouse names on each line, so
 // the page renders what it was given instead of translating a code through a table.
 import { type DateRangeKey } from "@/components/date-filter";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { usePermissions } from "@/lib/use-permissions";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -161,47 +162,70 @@ export default function TransfersPage() {
     hrefFor: (order) => `/transfers/${order.id}`,
   };
 
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Transfer Orders</h1>
-          <p className="text-xs text-slate-500">Stock moves between warehouses</p>
-        </div>
-        <Link href="/transfers/new">
-          <Button size="sm" className="h-12 px-4 bg-purple-600 hover:bg-purple-700 text-sm">
-            <Plus className="h-4 w-4 mr-1" /> New Order
-          </Button>
-        </Link>
-      </div>
+  const pendingCount = orders.filter((o) => o.status === "PENDING").length;
+  const transitCount = orders.filter((o) => o.status === "APPROVED" || o.status === "IN_TRANSIT").length;
 
-      <FilterSheet
-        className="mb-3"
-        dateValue={dateFilter}
-        onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
-        groups={[{
-          label: "Status",
-          value: filter,
-          defaultValue: "all",
-          options: [
-            { key: "all", label: "All" },
-            { key: "PENDING", label: "Pending" },
-            { key: "APPROVED", label: "Approved" },
-            // Sent back to its creator (R25). Without a chip a returned transfer would be
-            // invisible on every tab but All — the mistake CANCELLED made for months.
-            { key: "RETURNED", label: "Returned" },
-            // Filterable from today even though P14 is what starts writing them. An order
-            // that reaches one of these states must not be invisible on every tab.
-            { key: "IN_TRANSIT", label: "In Transit" },
-            { key: "RECEIVED", label: "Received" },
-            { key: "REJECTED", label: "Rejected" },
-            // Without this a cancelled transfer was invisible on every tab except All —
-            // the status has existed since 0_init and has never had a chip.
-            { key: "CANCELLED", label: "Cancelled" },
-          ],
-          onChange: (key) => setFilter(key as StatusFilter),
-        }]}
+  return (
+    <div className="space-y-3.5 pb-8">
+      <WorkbenchHeader
+        eyebrow="Warehouse Operations · Inter-Site Logistics"
+        title="Transfer Orders"
+        subtitle="Stock moves between godowns and retail hub floors"
+        actions={
+          <Link
+            href="/transfers/new"
+            className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors focus-ring"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>New Order</span>
+          </Link>
+        }
       />
+
+      {!loading && orders.length > 0 && (
+        <div className="grid grid-cols-3 gap-2.5">
+          <KpiTile
+            label="Orders Shown"
+            value={orders.length.toLocaleString("en-IN")}
+            icon={<ArrowRightLeft className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Pending Approval"
+            value={pendingCount.toLocaleString("en-IN")}
+            tone={pendingCount > 0 ? "warning" : "neutral"}
+            icon={<Clock className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Approved / Transit"
+            value={transitCount.toLocaleString("en-IN")}
+            tone={transitCount > 0 ? "info" : "neutral"}
+            icon={<Truck className="h-4 w-4" />}
+          />
+        </div>
+      )}
+
+      <search aria-label="Filter transfer orders">
+        <FilterSheet
+          dateValue={dateFilter}
+          onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
+          groups={[{
+            label: "Status",
+            value: filter,
+            defaultValue: "all",
+            options: [
+              { key: "all", label: "All" },
+              { key: "PENDING", label: "Pending" },
+              { key: "APPROVED", label: "Approved" },
+              { key: "RETURNED", label: "Returned" },
+              { key: "IN_TRANSIT", label: "In Transit" },
+              { key: "RECEIVED", label: "Received" },
+              { key: "REJECTED", label: "Rejected" },
+              { key: "CANCELLED", label: "Cancelled" },
+            ],
+            onChange: (key) => setFilter(key as StatusFilter),
+          }]}
+        />
+      </search>
 
       {/* Data Load Error */}
       {dataError && (
@@ -216,11 +240,11 @@ export default function TransfersPage() {
       {loading ? (
         <SkeletonList count={6} type="card" />
       ) : orders.length === 0 ? (
-        <div className="text-center py-12">
-          <ArrowRightLeft className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-          <p className="text-sm text-slate-400">No transfer orders found</p>
-          <Link href="/transfers/new">
-            <Button variant="outline" size="sm" className="mt-3">Create First Transfer</Button>
+        <div className="rounded-lg border border-slate-200 bg-white text-center py-12 px-4">
+          <ArrowRightLeft className="h-10 w-10 text-slate-300 mx-auto mb-3" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-500">No transfer orders found</p>
+          <Link href="/transfers/new" className="inline-block mt-3">
+            <Button variant="outline" size="sm" className="min-h-[40px]">Create First Transfer</Button>
           </Link>
         </div>
       ) : (

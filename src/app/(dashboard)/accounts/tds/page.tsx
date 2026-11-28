@@ -1,15 +1,15 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft, Plus, CheckCircle2, AlertTriangle, Landmark,
-  FileCheck2, Clock, RefreshCw,
+  Plus, Landmark,
+  FileCheck2, Clock,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ExportButtons } from "@/components/export-buttons";
 import { exportToExcel, exportToPDF, type ExportColumn } from "@/lib/export";
@@ -215,131 +215,94 @@ export default function TdsRegisterPage() {
   const entries = data?.entries ?? [];
 
   return (
-    <div className="space-y-3">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2 min-w-0">
-          <Link
-            href="/accounts"
-            aria-label="Back to Accounts"
-            className="p-2 -ml-2 rounded-lg hover:bg-slate-100"
-          >
-            <ArrowLeft className="h-5 w-5 text-slate-600" />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold text-slate-900 truncate">
-              Monthly TDS & Challan Register (ITNS 281)
-            </h1>
-            <p className="text-xs text-slate-500">
-              Traceable register of TDS deductions (194C / 194I / 194J / 194Q), Challan evidence & statutory 7th due-date alerts
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {entries.length > 0 && (
-            <ExportButtons
-              onExcel={() =>
-                exportToExcel(
-                  entries as unknown as Record<string, unknown>[],
-                  TDS_COLUMNS,
-                  "bch-tds-register"
-                )
-              }
-              onPDF={() =>
-                exportToPDF(
-                  "Monthly TDS Deduction & Challan Register",
-                  entries as unknown as Record<string, unknown>[],
-                  TDS_COLUMNS,
-                  "bch-tds-register",
-                  {
-                    subtitle: "Statutory Due Date: 7th of Following Month (30th April for March) | Form 26Q Compliance",
-                    summaryCards: [
-                      { label: "Total TDS Deducted", value: fmtINR(s?.totalDeducted ?? 0) },
-                      {
-                        label: "Deposited (ITNS 281)",
-                        value: fmtINR(s?.totalDeposited ?? 0),
-                        tone: "success",
-                      },
-                      {
-                        label: "Unresolved / Pending",
-                        value: fmtINR(s?.unresolvedAmount ?? 0),
-                        tone: (s?.unresolvedAmount ?? 0) > 0 ? "danger" : "default",
-                      },
-                      {
-                        label: "Overdue Past 7th",
-                        value: `${s?.overdueCount ?? 0} item(s)`,
-                        tone: (s?.overdueCount ?? 0) > 0 ? "danger" : "success",
-                      },
-                    ],
-                  }
-                )
-              }
-            />
-          )}
-          <Button
-            size="sm"
-            onClick={() => setShowAddForm((v) => !v)}
-            className="bg-slate-900 hover:bg-slate-800 text-white text-xs"
-          >
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            {showAddForm ? "Close Form" : "Record TDS Deduction"}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/accounts"
+        backLabel="Accounts Hub"
+        eyebrow="Statutory Compliance · ITNS 281"
+        title="Monthly TDS & Challan Register"
+        subtitle="Traceable register of TDS deductions (194C / 194I / 194J / 194Q), Challan evidence & statutory 7th due-date alerts."
+        actions={
+          <>
+            {entries.length > 0 && (
+              <ExportButtons
+                onExcel={() =>
+                  exportToExcel(
+                    entries as unknown as Record<string, unknown>[],
+                    TDS_COLUMNS,
+                    "bch-tds-register"
+                  )
+                }
+                onPDF={() =>
+                  exportToPDF(
+                    "Monthly TDS Deduction & Challan Register",
+                    entries as unknown as Record<string, unknown>[],
+                    TDS_COLUMNS,
+                    "bch-tds-register",
+                    {
+                      subtitle: "Statutory Due Date: 7th of Following Month (30th April for March) | Form 26Q Compliance",
+                      summaryCards: [
+                        { label: "Total TDS Deducted", value: fmtINR(s?.totalDeducted ?? 0) },
+                        {
+                          label: "Deposited (ITNS 281)",
+                          value: fmtINR(s?.totalDeposited ?? 0),
+                          tone: "success",
+                        },
+                        {
+                          label: "Unresolved / Pending",
+                          value: fmtINR(s?.unresolvedAmount ?? 0),
+                          tone: (s?.unresolvedAmount ?? 0) > 0 ? "danger" : "default",
+                        },
+                        {
+                          label: "Overdue Past 7th",
+                          value: `${s?.overdueCount ?? 0} item(s)`,
+                          tone: (s?.overdueCount ?? 0) > 0 ? "danger" : "success",
+                        },
+                      ],
+                    }
+                  )
+                }
+              />
+            )}
+            <Button
+              variant={showAddForm ? "outline" : "crimson"}
+              size="sm"
+              onClick={() => setShowAddForm((v) => !v)}
+              className="min-h-[40px]"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              {showAddForm ? "Close Form" : "Record TDS Deduction"}
+            </Button>
+          </>
+        }
+      />
 
       {/* 4 KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <Card className="border-slate-200 bg-white">
-          <CardContent className="p-2.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Total TDS Deducted
-            </p>
-            <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">
-              {fmtINR(s?.totalDeducted ?? 0)}
-            </p>
-            <p className="text-[10px] text-slate-500">
-              {s?.totalEntries ?? 0} recorded deduction(s)
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-emerald-200 bg-emerald-50/70">
-          <CardContent className="p-2.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-              Challan Deposited
-            </p>
-            <p className="text-xl font-bold text-emerald-800 tabular-nums mt-0.5">
-              {fmtINR(s?.totalDeposited ?? 0)}
-            </p>
-            <p className="text-[10px] text-emerald-700">Linked to BSR & Challan No</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-amber-200 bg-amber-50/70">
-          <CardContent className="p-2.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
-              Unresolved TDS
-            </p>
-            <p className="text-xl font-bold text-amber-900 tabular-nums mt-0.5">
-              {fmtINR(s?.unresolvedAmount ?? 0)}
-            </p>
-            <p className="text-[10px] text-amber-700">
-              {s?.unresolvedCount ?? 0} item(s) awaiting challan
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-red-200 bg-red-50/70">
-          <CardContent className="p-2.5">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-red-700">
-              Overdue Past 7th
-            </p>
-            <p className="text-xl font-bold text-red-800 tabular-nums mt-0.5">
-              {s?.overdueCount ?? 0}
-            </p>
-            <p className="text-[10px] text-red-600">Statutory 7th of next month</p>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <KpiTile
+          label="Total TDS Deducted"
+          value={fmtINR(s?.totalDeducted ?? 0)}
+          hint={`${s?.totalEntries ?? 0} recorded deduction(s)`}
+          tone="neutral"
+        />
+        <KpiTile
+          label="Challan Deposited"
+          value={fmtINR(s?.totalDeposited ?? 0)}
+          hint="Linked to BSR & Challan No"
+          tone="success"
+        />
+        <KpiTile
+          label="Unresolved TDS"
+          value={fmtINR(s?.unresolvedAmount ?? 0)}
+          hint={`${s?.unresolvedCount ?? 0} awaiting challan`}
+          tone={(s?.unresolvedCount ?? 0) > 0 ? "warning" : "neutral"}
+        />
+        <KpiTile
+          label="Overdue Past 7th"
+          value={s?.overdueCount ?? 0}
+          hint="Statutory 7th of next month"
+          tone={(s?.overdueCount ?? 0) > 0 ? "danger" : "neutral"}
+        />
       </div>
 
       {err && (
@@ -412,6 +375,9 @@ export default function TdsRegisterPage() {
                 <label className="text-[11px] text-slate-600">Payee PAN</label>
                 <Input
                   value={pan}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   onChange={(e) => setPan(e.target.value.toUpperCase())}
                   placeholder="AABCY9182K"
                   className="text-xs font-mono uppercase bg-white"
@@ -421,6 +387,9 @@ export default function TdsRegisterPage() {
                 <label className="text-[11px] text-slate-600">Bill / Expense Voucher Ref</label>
                 <Input
                   value={billRef}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   onChange={(e) => setBillRef(e.target.value)}
                   placeholder="RENT-OCT-2026"
                   className="text-xs font-mono bg-white"
@@ -469,8 +438,8 @@ export default function TdsRegisterPage() {
       )}
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex bg-slate-100 rounded-lg p-0.5 text-xs font-medium">
+      <search aria-label="Filter TDS register entries" className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex bg-slate-100 rounded-lg p-1 text-xs font-semibold overflow-x-auto scrollbar-hide">
           {[
             { key: "ALL", label: "All Entries" },
             { key: "UNRESOLVED", label: "Unresolved / Pending" },
@@ -480,10 +449,11 @@ export default function TdsRegisterPage() {
             <button
               key={tab.key}
               type="button"
+              aria-pressed={statusFilter === tab.key}
               onClick={() => setStatusFilter(tab.key)}
-              className={`px-2.5 py-1.5 rounded-md transition-colors ${
+              className={`min-h-[38px] px-3 rounded-md transition-colors whitespace-nowrap ${
                 statusFilter === tab.key
-                  ? "bg-white text-slate-900 shadow-sm"
+                  ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -493,9 +463,10 @@ export default function TdsRegisterPage() {
         </div>
 
         <select
+          aria-label="Filter by Income Tax section"
           value={sectionFilter}
           onChange={(e) => setSectionFilter(e.target.value)}
-          className="py-1.5 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+          className="min-h-[40px] px-3 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700"
         >
           <option value="ALL">All Sections (194C / 194I / 194J / 194Q)</option>
           <option value="194C">Section 194C (Contractors / Freight)</option>
@@ -503,7 +474,7 @@ export default function TdsRegisterPage() {
           <option value="194J">Section 194J (Professional Fees)</option>
           <option value="194Q">Section 194Q (Purchase of Goods)</option>
         </select>
-      </div>
+      </search>
 
       {/* Register List */}
       {loading ? (
@@ -621,9 +592,12 @@ export default function TdsRegisterPage() {
                             </label>
                             <Input
                               value={challanNo}
+                              autoCorrect="off"
+                              autoCapitalize="none"
+                              spellCheck={false}
                               onChange={(e) => setChallanNo(e.target.value)}
                               placeholder="04821"
-                              className="text-xs font-mono"
+                              className="text-xs font-mono tabular-nums"
                             />
                           </div>
                           <div>
@@ -632,9 +606,12 @@ export default function TdsRegisterPage() {
                             </label>
                             <Input
                               value={bsrCode}
+                              autoCorrect="off"
+                              autoCapitalize="none"
+                              spellCheck={false}
                               onChange={(e) => setBsrCode(e.target.value)}
                               placeholder="0510321"
-                              className="text-xs font-mono"
+                              className="text-xs font-mono tabular-nums"
                             />
                           </div>
                           <div>
@@ -650,9 +627,12 @@ export default function TdsRegisterPage() {
                             <label className="text-[10px] text-slate-500">Bank UTR / Ref</label>
                             <Input
                               value={bankRef}
+                              autoCorrect="off"
+                              autoCapitalize="none"
+                              spellCheck={false}
                               onChange={(e) => setBankRef(e.target.value)}
                               placeholder="HDFC-ITNS281-88412"
-                              className="text-xs font-mono"
+                              className="text-xs font-mono tabular-nums"
                             />
                           </div>
                         </div>

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { Star, CheckCircle2, AlertCircle, Wrench, Bike, Loader2 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 
 type JobData = {
   id: string;
@@ -66,22 +68,24 @@ export default function ReviewPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-5xl animate-bounce">⭐</div>
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <Loader2 className="h-8 w-8 animate-spin text-slate-500" aria-label="Loading review form" />
       </div>
     );
   }
 
   if (error || !job) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white p-6">
-        <div className="text-center">
-          <div className="text-6xl mb-4">😕</div>
-          <h2 className="text-xl font-bold text-gray-700">
-            {error || "Job not found"}
-          </h2>
-          <p className="text-gray-400 mt-2">Check the link and try again</p>
-        </div>
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+        <Card className="max-w-sm w-full">
+          <CardContent className="p-6 text-center">
+            <AlertCircle className="h-10 w-10 text-red-600 mx-auto mb-3" aria-hidden="true" />
+            <h1 className="text-lg font-bold text-slate-900">
+              {error || "Job not found"}
+            </h1>
+            <p className="text-sm text-slate-500 mt-1.5">Check the link and try again.</p>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -89,128 +93,146 @@ export default function ReviewPage() {
   // Already reviewed
   if (submitted || job.review) {
     const r = job.review;
+    const finalRating = r ? r.rating : rating;
+    const finalComment = r ? r.comment : comment;
     return (
-      <div className="min-h-screen bg-white p-6 flex flex-col items-center justify-center">
-        <div className="text-center max-w-sm">
-          <div className="text-6xl mb-4">🙏</div>
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">Thank You!</h2>
-          <p className="text-gray-500 mb-6">
-            Your feedback for <strong>{job.tokenNumber}</strong> has been recorded.
-          </p>
-          {r && (
-            <div className="bg-gray-50 rounded-2xl p-4">
-              <div className="text-3xl mb-2">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <span key={s}>{s <= r.rating ? "⭐" : "☆"}</span>
-                ))}
+      <div className="min-h-screen bg-slate-50 p-6 flex flex-col items-center justify-center">
+        <Card className="max-w-sm w-full border-t-4 border-t-green-600">
+          <CardContent className="p-6 text-center">
+            <CheckCircle2 className="h-12 w-12 text-green-600 mx-auto mb-3" aria-hidden="true" />
+            <h1 className="text-xl font-bold text-slate-900 mb-1">Thank You!</h1>
+            <p className="text-sm text-slate-500 mb-5">
+              Your feedback for <strong className="font-mono text-slate-900 tabular-nums">{job.tokenNumber}</strong> has been recorded.
+            </p>
+            {finalRating > 0 && (
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+                <div className="flex justify-center gap-1.5 mb-2" aria-label={`Rated ${finalRating} out of 5 stars`}>
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star
+                      key={s}
+                      className={`h-6 w-6 ${
+                        s <= finalRating ? "fill-amber-400 text-amber-400" : "text-slate-300"
+                      }`}
+                      aria-hidden="true"
+                    />
+                  ))}
+                </div>
+                {finalComment && (
+                  <p className="text-slate-700 text-sm">&ldquo;{finalComment}&rdquo;</p>
+                )}
               </div>
-              {r.comment && (
-                <p className="text-gray-600 text-sm">&quot;{r.comment}&quot;</p>
-              )}
-            </div>
-          )}
-          {!r && rating > 0 && (
-            <div className="bg-green-50 rounded-2xl p-4">
-              <div className="text-3xl mb-2">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <span key={s}>{s <= rating ? "⭐" : "☆"}</span>
-                ))}
-              </div>
-              {comment && (
-                <p className="text-gray-600 text-sm">&quot;{comment}&quot;</p>
-              )}
-            </div>
-          )}
-          <p className="text-gray-400 text-sm mt-6">
-            🚲 Bharath Cycle Hub
-          </p>
-        </div>
+            )}
+            <p className="text-xs text-slate-400 mt-5">
+              Bharath Cycle Hub · Service Workshop
+            </p>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-white p-6">
-      <div className="max-w-sm mx-auto">
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
+      <div className="max-w-sm mx-auto space-y-4">
         {/* Header */}
-        <div className="text-center mb-8">
-          <div className="text-5xl mb-3">🚲</div>
-          <h1 className="text-2xl font-bold text-gray-800">
+        <div className="text-center py-3">
+          <div className="h-11 w-11 rounded-lg bg-slate-900 text-white inline-flex items-center justify-center mb-2.5">
+            <Bike className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
             Bharath Cycle Hub
           </h1>
-          <p className="text-gray-500 mt-1">How was your service?</p>
+          <p className="text-sm text-slate-500 mt-0.5">How was your bicycle service?</p>
         </div>
 
         {/* Job info card */}
-        <div className="bg-gray-50 rounded-2xl p-4 mb-6">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-lg font-bold text-gray-800">
-              🎫 {job.tokenNumber}
-            </span>
-            <span className="text-sm text-gray-500">{job.bikeType}</span>
-          </div>
-          {job.mechanic && (
-            <div className="text-gray-600">
-              {job.mechanic.emoji} Serviced by{" "}
-              <strong>{job.mechanic.name}</strong>
+        <Card className="border-l-4 border-l-slate-900">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="font-mono text-base font-bold text-slate-900 tabular-nums">
+                {job.tokenNumber}
+              </span>
+              <span className="text-xs font-medium text-slate-500">{job.bikeType}</span>
             </div>
-          )}
-          {job.workDone && (
-            <div className="text-sm text-gray-500 mt-1">
-              🔧 {job.workDone}
-            </div>
-          )}
-        </div>
+            {job.mechanic && (
+              <div className="text-xs text-slate-600">
+                {job.mechanic.emoji} Serviced by{" "}
+                <strong className="text-slate-900">{job.mechanic.name}</strong>
+              </div>
+            )}
+            {job.workDone && (
+              <div className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                <Wrench className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{job.workDone}</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Star rating */}
-        <div className="text-center mb-6">
-          <p className="text-lg font-semibold text-gray-700 mb-3">
-            Tap to rate
-          </p>
-          <div className="flex justify-center gap-2">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <button
-                key={star}
-                onClick={() => setRating(star)}
-                className="text-5xl transition-transform active:scale-110"
-              >
-                {star <= rating ? "⭐" : "☆"}
-              </button>
-            ))}
-          </div>
-          {rating > 0 && (
-            <p className="text-gray-500 mt-2 text-sm">
-              {rating === 5
-                ? "Excellent! 🎉"
-                : rating === 4
-                ? "Great! 👍"
-                : rating === 3
-                ? "Good 👌"
-                : rating === 2
-                ? "Could be better 😐"
-                : "Sorry to hear 😔"}
+        <Card>
+          <CardContent className="p-5 text-center">
+            <p className="text-sm font-bold text-slate-900 mb-3">
+              Tap a star to rate
             </p>
-          )}
-        </div>
+            <div className="flex justify-center gap-1.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  aria-label={`Rate ${star} out of 5 stars`}
+                  aria-pressed={star === rating}
+                  onClick={() => setRating(star)}
+                  className="min-h-[48px] min-w-[48px] inline-flex items-center justify-center rounded-lg hover:bg-slate-50 transition-colors focus-ring"
+                >
+                  <Star
+                    className={`h-8 w-8 ${
+                      star <= rating ? "fill-amber-400 text-amber-400" : "text-slate-300"
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+            </div>
+            {rating > 0 && (
+              <p className="text-slate-600 font-medium mt-2 text-xs">
+                {rating === 5
+                  ? "Excellent"
+                  : rating === 4
+                    ? "Great"
+                    : rating === 3
+                      ? "Good"
+                      : rating === 2
+                        ? "Could be better"
+                        : "Needs improvement"}
+              </p>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Comment */}
-        <div className="mb-6">
+        <div>
+          <label htmlFor="review-comment" className="block text-xs font-semibold text-slate-700 mb-1">
+            Additional Feedback (Optional)
+          </label>
           <textarea
+            id="review-comment"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Tell us more... (optional)"
+            placeholder="Tell us more about your service experience..."
             rows={3}
-            className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-lg focus:border-gray-800 focus:outline-none resize-none"
+            className="w-full border border-slate-300 bg-white rounded-lg px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
           />
         </div>
 
         {/* Submit */}
         <button
+          type="button"
           onClick={handleSubmit}
           disabled={rating === 0 || submitting}
-          className="w-full bg-gray-800 text-white font-bold py-4 rounded-xl text-xl disabled:bg-gray-300 active:scale-95 transition-transform"
+          className="w-full min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white font-semibold py-3.5 rounded-lg text-sm sm:text-base disabled:opacity-40 disabled:pointer-events-none transition-colors focus-ring"
         >
-          {submitting ? "Submitting..." : "Submit Review ✨"}
+          {submitting ? "Submitting..." : "Submit Review"}
         </button>
       </div>
     </div>

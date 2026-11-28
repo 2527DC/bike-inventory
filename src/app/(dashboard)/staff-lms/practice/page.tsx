@@ -7,17 +7,14 @@ import {
   MessageSquare,
   Star,
   TrendingUp,
-  AlertCircle,
   Lightbulb,
   Loader2,
-  Swords,
   User,
-  ShieldAlert,
-  Sparkles,
   Award,
   RotateCcw,
   CheckCircle,
 } from 'lucide-react';
+import { WorkbenchHeader } from '@/components/ui/workbench';
 import type { RoleplayMessage, AiFeedback } from '@/types/lms';
 
 interface Persona {
@@ -279,71 +276,78 @@ export default function PracticePage() {
   // ─── Screen 1: Scenario Selector ───
   if (!selectedPersona) {
     return (
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-xl lg:text-2xl font-bold text-slate-900 flex items-center gap-2">
-              <Swords className="h-6 w-6 text-purple-600" />
-              Sales Practice & Customer Scenarios
-            </h1>
-            <p className="text-xs lg:text-sm text-slate-500 mt-1">
-              Select a customer simulation to practice handling real-world objections, price pushbacks, and closing deals.
-            </p>
-          </div>
-        </div>
+      <div className="space-y-4">
+        <WorkbenchHeader
+          backHref="/staff-lms"
+          backLabel="Staff LMS"
+          eyebrow="AI Sales Coach"
+          title="Sales Practice & Scenarios"
+          subtitle="Select a customer simulation to practice handling real-world objections, price pushbacks, and closing deals"
+        />
 
         {/* Category Filter Pills */}
-        <div className="flex flex-wrap gap-2">
-          {[
-            { key: 'all', label: 'All Scenarios' },
-            { key: 'walk-in', label: '🚶 Walk-in Parents' },
-            { key: 'comparison', label: '⚖️ Online Comparers' },
-            { key: 'phone', label: '📞 Phone Inquiries' },
-            { key: 'repeat', label: '🔄 Service Upsell' },
-            { key: 'festival', label: '🎉 Festive Buyers' },
-          ].map((cat) => (
-            <button
-              key={cat.key}
-              onClick={() => setFilterType(cat.key)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                filterType === cat.key
-                  ? 'bg-purple-600 text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
+        <search className="rounded-lg border border-slate-200 bg-white p-2.5">
+          <div
+            role="tablist"
+            aria-label="Scenario categories"
+            className="flex gap-1.5 overflow-x-auto scrollbar-hide"
+          >
+            {[
+              { key: 'all', label: 'All Scenarios' },
+              { key: 'walk-in', label: 'Walk-in Parents' },
+              { key: 'comparison', label: 'Online Comparers' },
+              { key: 'phone', label: 'Phone Inquiries' },
+              { key: 'repeat', label: 'Service Upsell' },
+              { key: 'festival', label: 'Festive Buyers' },
+            ].map((cat) => {
+              const isSelected = filterType === cat.key;
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setFilterType(cat.key)}
+                  className={`shrink-0 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap focus-ring ${
+                    isSelected
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+        </search>
 
         {/* Personas Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {filteredPersonas.map((persona) => {
             const badge = DIFFICULTY_BADGES[persona.difficulty];
             return (
               <div
                 key={persona.id}
-                className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-purple-300 hover:shadow-md transition-all flex flex-col justify-between"
+                className="bg-white rounded-lg p-4 sm:p-5 border border-slate-200 hover:border-slate-400 transition-colors flex flex-col justify-between"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.04em]">
                       {persona.category}
                     </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.class}`}>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${badge.class}`}>
                       {badge.label}
                     </span>
                   </div>
 
                   <div>
-                    <h3 className="font-bold text-slate-900 text-base">{persona.name}</h3>
+                    <h2 className="font-bold text-slate-900 text-sm sm:text-base">{persona.name}</h2>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">{persona.description}</p>
                   </div>
 
-                  <div className="p-3 bg-purple-50/70 border border-purple-100 rounded-xl">
-                    <p className="text-[11px] font-bold text-purple-900 uppercase tracking-wider">Key Customer Objection</p>
-                    <p className="text-xs text-purple-950 mt-0.5 italic font-medium">
+                  <div className="p-3 bg-slate-50 border border-slate-200 border-l-4 border-l-red-700 rounded-md">
+                    <p className="text-[10px] font-bold text-red-800 uppercase tracking-wider">Key Customer Objection</p>
+                    <p className="text-xs text-slate-900 mt-0.5 italic font-medium">
                       &ldquo;{persona.objection}&rdquo;
                     </p>
                   </div>
@@ -351,10 +355,11 @@ export default function PracticePage() {
 
                 <div className="pt-4 mt-4 border-t border-slate-100">
                   <button
+                    type="button"
                     onClick={() => startSession(persona)}
-                    className="w-full py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+                    className="w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 focus-ring"
                   >
-                    <MessageSquare className="h-4 w-4" /> Start Simulation
+                    <MessageSquare className="h-4 w-4" aria-hidden="true" /> Start Simulation
                   </button>
                 </div>
               </div>
@@ -369,59 +374,62 @@ export default function PracticePage() {
   return (
     <div className="space-y-4">
       {/* Top Breadcrumb & Control Bar */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
+            type="button"
+            aria-label="Back to scenario selector"
             onClick={endSession}
-            className="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors shrink-0 focus-ring"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          <div>
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              {selectedPersona.name}
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${DIFFICULTY_BADGES[selectedPersona.difficulty].class}`}>
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
+              <span>{selectedPersona.name}</span>
+              <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${DIFFICULTY_BADGES[selectedPersona.difficulty].class}`}>
                 {DIFFICULTY_BADGES[selectedPersona.difficulty].label}
               </span>
-            </h2>
-            <p className="text-xs text-slate-500">{selectedPersona.category} &bull; Live Simulation</p>
+            </h1>
+            <p className="text-xs text-slate-500">{selectedPersona.category} · Live Simulation</p>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={endSession}
-          className="text-xs font-semibold text-slate-500 hover:text-slate-700 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50"
+          className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 shrink-0 focus-ring"
         >
           End Session
         </button>
       </div>
 
       {/* Main Two-Column Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         {/* Left Column: Customer Details & Sales Objectives */}
         <div className="space-y-4">
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
-            <h3 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-              <User className="h-4 w-4 text-purple-600" />
+          <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-200 space-y-3">
+            <h2 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+              <User className="h-4 w-4 text-slate-700" aria-hidden="true" />
               Customer Mindset
-            </h3>
+            </h2>
             <p className="text-xs text-slate-600 leading-relaxed">{selectedPersona.description}</p>
 
-            <div className="p-3 bg-amber-50 border border-amber-200/70 rounded-xl space-y-1">
-              <p className="text-[11px] font-bold text-amber-900 uppercase">Core Objection</p>
-              <p className="text-xs text-amber-950 font-medium italic">&ldquo;{selectedPersona.objection}&rdquo;</p>
+            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-1">
+              <p className="text-[10px] font-bold text-amber-900 uppercase tracking-wider">Core Objection</p>
+              <p className="text-xs text-slate-900 font-medium italic">&ldquo;{selectedPersona.objection}&rdquo;</p>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
-            <h3 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-              <CheckCircle className="h-4 w-4 text-emerald-600" />
+          <div className="bg-white rounded-lg p-4 sm:p-5 border border-slate-200 space-y-3">
+            <h2 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+              <CheckCircle className="h-4 w-4 text-green-600" aria-hidden="true" />
               Recommended Talking Points
-            </h3>
+            </h2>
             <div className="space-y-2">
               {selectedPersona.recommendedFocus.map((point, idx) => (
-                <div key={idx} className="flex items-start gap-2 text-xs text-slate-700 p-2 rounded-lg bg-slate-50">
-                  <span className="text-emerald-600 font-bold">&bull;</span>
+                <div key={idx} className="flex items-start gap-2 text-xs text-slate-700 p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                  <span className="text-green-700 font-bold" aria-hidden="true">•</span>
                   <span>{point}</span>
                 </div>
               ))}
@@ -430,15 +438,15 @@ export default function PracticePage() {
         </div>
 
         {/* Right Column: Chat Box & Evaluation Feedback */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[600px] overflow-hidden">
+        <div className="lg:col-span-2 bg-white rounded-lg border border-slate-200 flex flex-col h-[560px] sm:h-[600px] overflow-hidden">
           {/* Chat Messages */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-slate-50/50">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-slate-50/60">
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === 'salesperson' ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[80%] rounded-2xl px-4 py-3 text-xs leading-relaxed shadow-sm ${
+                  className={`max-w-[85%] sm:max-w-[80%] rounded-lg px-3.5 py-2.5 text-xs leading-relaxed ${
                     msg.role === 'salesperson'
-                      ? 'bg-blue-600 text-white rounded-br-none'
+                      ? 'bg-slate-900 text-white rounded-br-none'
                       : 'bg-white text-slate-800 border border-slate-200 rounded-bl-none'
                   }`}
                 >
@@ -452,8 +460,8 @@ export default function PracticePage() {
 
             {loading && (
               <div className="flex justify-start">
-                <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 rounded-bl-none shadow-sm flex items-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-purple-600" />
+                <div className="bg-white border border-slate-200 rounded-lg px-3.5 py-2.5 rounded-bl-none flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-700" aria-hidden="true" />
                   Customer is typing...
                 </div>
               </div>
@@ -461,26 +469,26 @@ export default function PracticePage() {
 
             {/* Scorecard / Evaluation Card */}
             {feedback && (
-              <div className="bg-white rounded-2xl border border-purple-200 p-6 shadow-md space-y-4 my-3">
+              <div className="bg-white rounded-lg border border-slate-200 border-l-4 border-l-slate-900 p-5 space-y-4 my-3">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
-                    <h4 className="font-bold text-slate-900 text-sm">Performance Evaluation</h4>
+                    <h3 className="font-bold text-slate-900 text-sm">Performance Evaluation</h3>
                     <p className="text-xs text-slate-500">AI Sales Coach Feedback</p>
                   </div>
-                  <div className="text-right">
-                    <span className="text-3xl font-black text-emerald-600">{feedback.overall_score}</span>
+                  <div className="text-right tabular-nums">
+                    <span className="text-3xl font-bold text-green-700">{feedback.overall_score}</span>
                     <span className="text-xs text-slate-400">/100</span>
                   </div>
                 </div>
 
                 {feedback.strengths.length > 0 && (
                   <div>
-                    <p className="text-xs font-bold text-emerald-700 flex items-center gap-1 mb-1.5">
-                      <Star className="h-3.5 w-3.5" /> Strengths
+                    <p className="text-xs font-bold text-green-700 flex items-center gap-1 mb-1.5">
+                      <Star className="h-3.5 w-3.5" aria-hidden="true" /> Strengths
                     </p>
                     <ul className="space-y-1">
                       {feedback.strengths.map((s, i) => (
-                        <li key={i} className="text-xs text-slate-700 pl-4 relative before:content-['✓'] before:absolute before:left-0 before:text-emerald-500 before:font-bold">
+                        <li key={i} className="text-xs text-slate-700 pl-4 relative before:content-['✓'] before:absolute before:left-0 before:text-green-600 before:font-bold">
                           {s}
                         </li>
                       ))}
@@ -491,11 +499,11 @@ export default function PracticePage() {
                 {feedback.improvements.length > 0 && (
                   <div>
                     <p className="text-xs font-bold text-amber-700 flex items-center gap-1 mb-1.5">
-                      <TrendingUp className="h-3.5 w-3.5" /> Areas to Improve
+                      <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> Areas to Improve
                     </p>
                     <ul className="space-y-1">
                       {feedback.improvements.map((imp, i) => (
-                        <li key={i} className="text-xs text-slate-700 pl-4 relative before:content-['•'] before:absolute before:left-0 before:text-amber-500 before:font-bold">
+                        <li key={i} className="text-xs text-slate-700 pl-4 relative before:content-['•'] before:absolute before:left-0 before:text-amber-600 before:font-bold">
                           {imp}
                         </li>
                       ))}
@@ -504,26 +512,28 @@ export default function PracticePage() {
                 )}
 
                 {feedback.tips.length > 0 && (
-                  <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-100">
-                    <p className="text-xs font-bold text-blue-900 flex items-center gap-1 mb-1">
-                      <Lightbulb className="h-3.5 w-3.5 text-blue-600" /> Pro Tip
+                  <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-xs font-bold text-slate-900 flex items-center gap-1 mb-1">
+                      <Lightbulb className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" /> Pro Tip
                     </p>
                     {feedback.tips.map((tip, i) => (
-                      <p key={i} className="text-xs text-blue-950">{tip}</p>
+                      <p key={i} className="text-xs text-slate-700">{tip}</p>
                     ))}
                   </div>
                 )}
 
-                <div className="pt-2 flex gap-3">
+                <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
                   <button
+                    type="button"
                     onClick={() => startSession(selectedPersona)}
-                    className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5"
+                    className="flex-1 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 focus-ring"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" /> Retry Scenario
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Retry Scenario
                   </button>
                   <button
+                    type="button"
                     onClick={endSession}
-                    className="flex-1 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5"
+                    className="flex-1 min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 focus-ring"
                   >
                     Choose Other Persona
                   </button>
@@ -536,21 +546,22 @@ export default function PracticePage() {
 
           {/* Bottom Chat Bar */}
           {!feedback && (
-            <div className="p-4 bg-white border-t border-slate-200 space-y-3">
+            <div className="p-3.5 bg-white border-t border-slate-200 space-y-2.5">
               {messages.length >= 2 && !feedback && (
-                <div className="flex justify-between items-center">
-                  <span className="text-[11px] text-slate-400">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[11px] text-slate-500 tabular-nums">
                     {messages.filter((m) => m.role === 'salesperson').length} responses recorded
                   </span>
                   <button
+                    type="button"
                     onClick={getFeedback}
                     disabled={gettingFeedback}
-                    className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors"
+                    className="min-h-[38px] px-3 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors focus-ring"
                   >
                     {gettingFeedback ? (
-                      <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Evaluating...</>
+                      <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Evaluating...</>
                     ) : (
-                      <><Award className="h-3.5 w-3.5" /> Finish & Evaluate</>
+                      <><Award className="h-3.5 w-3.5" aria-hidden="true" /> Finish &amp; Evaluate</>
                     )}
                   </button>
                 </div>
@@ -564,14 +575,16 @@ export default function PracticePage() {
                   onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
                   placeholder="Type your sales response to the customer..."
                   disabled={loading || !!feedback}
-                  className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all disabled:opacity-50"
+                  className="flex-1 min-h-[44px] px-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 focus:bg-white transition-colors disabled:opacity-50"
                 />
                 <button
+                  type="button"
+                  aria-label="Send response"
                   onClick={sendMessage}
                   disabled={!input.trim() || loading || !!feedback}
-                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold disabled:opacity-40 transition-colors flex items-center gap-1 shadow-sm"
+                  className="min-h-[44px] min-w-[44px] px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center focus-ring"
                 >
-                  <Send className="h-3.5 w-3.5" />
+                  <Send className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>

@@ -40,7 +40,7 @@ interface Submitted {
 }
 
 const PINCODE_RE = /^\d{6}$/;
-const inputBase = "w-full border rounded-lg p-3 text-sm focus:ring-2";
+const inputBase = "w-full min-h-[44px] border rounded-lg px-3 py-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-1";
 
 export default function CustomerSelfFillPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
@@ -227,32 +227,45 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
   }
 
   const isOutside = deliveryType === "OUTSIDE";
-  const ring = isOutside ? "focus:ring-amber-400" : "focus:ring-blue-500 focus:border-blue-500";
+  const ring = isOutside
+    ? "focus:ring-amber-600 focus:border-amber-600"
+    : "focus:ring-slate-900 focus:border-slate-900";
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 pb-10">
       <div className="max-w-md mx-auto space-y-4">
         {/* Store Header */}
-        <div className="text-center py-4">
-          <h1 className="text-lg font-bold text-slate-900">Bharath Cycle Hub</h1>
-          <p className="text-sm text-slate-500">Delivery Details Form</p>
+        <div className="text-center py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+            BCH Dispatch
+          </p>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 mt-0.5">
+            Bharath Cycle Hub
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Delivery Details Form</p>
         </div>
 
         {/* Order Summary */}
-        <Card>
+        <Card className="border-l-4 border-l-slate-900">
           <CardContent className="p-4">
-            <p className="text-xs text-slate-500 mb-1">Invoice</p>
-            <p className="text-sm font-semibold text-slate-900 break-all">{data.invoiceNo}</p>
-            <p className="text-sm text-slate-600 mt-1">{data.customerName}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-400 mb-0.5">
+              Invoice
+            </p>
+            <p className="text-sm font-bold font-mono text-slate-900 tabular-nums break-all">
+              {data.invoiceNo}
+            </p>
+            <p className="text-sm font-medium text-slate-700 mt-1">{data.customerName}</p>
             {data.lineItems && data.lineItems.length > 0 && (
-              <div className="mt-2 space-y-0.5">
+              <div className="mt-2 pt-2 border-t border-slate-100 space-y-0.5">
                 {data.lineItems.slice(0, 3).map((item, i) => (
-                  <p key={i} className="text-xs text-slate-500">
+                  <p key={i} className="text-xs text-slate-600 tabular-nums">
                     {item.name} ×{item.quantity}
                   </p>
                 ))}
                 {data.lineItems.length > 3 && (
-                  <p className="text-xs text-slate-400">+{data.lineItems.length - 3} more</p>
+                  <p className="text-xs text-slate-400 tabular-nums">
+                    +{data.lineItems.length - 3} more
+                  </p>
                 )}
               </div>
             )}
@@ -261,7 +274,7 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
 
         {/* Error Banner */}
         {error && (
-          <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700">
+          <div role="alert" className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 rounded-lg p-3 text-sm text-red-700">
             {error}
           </div>
         )}
@@ -272,22 +285,26 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
             <p className="text-sm font-bold text-slate-900 mb-3">Where should we deliver?</p>
             <div className="grid grid-cols-2 gap-2">
               <button
+                type="button"
                 onClick={() => chooseType("BANGALORE")}
-                className={`py-4 rounded-xl text-sm font-semibold border-2 transition-all ${
+                className={`min-h-[52px] px-3 py-3 rounded-lg text-sm font-semibold border transition-colors focus-ring ${
                   deliveryType === "BANGALORE"
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "bg-white text-slate-700 border-slate-200"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                 }`}
               >
-                🏙️ Inside Bangalore
+                Inside Bangalore
               </button>
               <button
+                type="button"
                 onClick={() => chooseType("OUTSIDE")}
-                className={`py-4 rounded-xl text-sm font-semibold border-2 transition-all ${
-                  isOutside ? "bg-amber-600 text-white border-amber-600" : "bg-white text-slate-700 border-slate-200"
+                className={`min-h-[52px] px-3 py-3 rounded-lg text-sm font-semibold border transition-colors focus-ring ${
+                  isOutside
+                    ? "bg-amber-700 text-white border-amber-700"
+                    : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                 }`}
               >
-                🚚 Outside Bangalore
+                Outside Bangalore
               </button>
             </div>
           </CardContent>
@@ -299,21 +316,26 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
             <Card>
               <CardContent className="p-4 space-y-4">
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <MapPin className={`h-4 w-4 ${isOutside ? "text-amber-500" : "text-blue-500"}`} /> Delivery Address
+                  <MapPin
+                    className={`h-4 w-4 ${isOutside ? "text-amber-600" : "text-slate-700"}`}
+                    aria-hidden="true"
+                  />{" "}
+                  Delivery Address
                 </h2>
 
                 <div>
-                  <label htmlFor="address" className="text-xs font-medium text-slate-600 block mb-1">
+                  <label htmlFor="address" className="text-xs font-semibold text-slate-700 block mb-1">
                     {isOutside ? "Full Address (with city, state)" : "Full Address"}{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-red-600">*</span>
                   </label>
                   <textarea
                     id="address"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     maxLength={500}
+                    autoComplete="street-address"
                     placeholder={isOutside ? "House no, street, area, city, state..." : "House no, street, landmark..."}
-                    className={`${inputBase} border-slate-200 ${ring} resize-none ${
+                    className={`${inputBase} border-slate-300 ${ring} ${
                       isOutside ? "min-h-[88px]" : "min-h-[72px]"
                     }`}
                   />
@@ -322,7 +344,7 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
                 <div className={isOutside ? "" : "grid grid-cols-2 gap-3"}>
                   {!isOutside && (
                     <div>
-                      <label htmlFor="area" className="text-xs font-medium text-slate-600 block mb-1">
+                      <label htmlFor="area" className="text-xs font-semibold text-slate-700 block mb-1">
                         Area
                       </label>
                       <input
@@ -332,13 +354,13 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
                         onChange={(e) => setArea(e.target.value)}
                         maxLength={100}
                         placeholder="e.g. Jayanagar"
-                        className={`${inputBase} border-slate-200 ${ring}`}
+                        className={`${inputBase} border-slate-300 ${ring}`}
                       />
                     </div>
                   )}
                   <div>
-                    <label htmlFor="pincode" className="text-xs font-medium text-slate-600 block mb-1">
-                      Pincode <span className="text-red-500">*</span>
+                    <label htmlFor="pincode" className="text-xs font-semibold text-slate-700 block mb-1">
+                      Pincode <span className="text-red-600">*</span>
                     </label>
                     <input
                       id="pincode"
@@ -348,8 +370,12 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
                       placeholder={isOutside ? "6-digit pincode" : "560011"}
                       maxLength={6}
                       inputMode="numeric"
-                      className={`${inputBase} ${ring} ${
-                        pincode && !pincodeValid ? "border-red-300 bg-red-50" : "border-slate-200"
+                      autoComplete="postal-code"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className={`${inputBase} tabular-nums ${ring} ${
+                        pincode && !pincodeValid ? "border-red-400 bg-red-50" : "border-slate-300"
                       }`}
                     />
                   </div>
@@ -357,7 +383,7 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
 
                 {!isOutside && (
                   <div>
-                    <label htmlFor="maps-link" className="text-xs font-medium text-slate-600 block mb-1">
+                    <label htmlFor="maps-link" className="text-xs font-semibold text-slate-700 block mb-1">
                       Google Maps Location Link{" "}
                       <span className="text-slate-400 font-normal">(optional — share later if needed)</span>
                     </label>
@@ -368,10 +394,13 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
                       onChange={(e) => setMapsLink(e.target.value)}
                       maxLength={500}
                       placeholder="https://maps.app.goo.gl/..."
-                      className={`${inputBase} border-slate-200 ${ring}`}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className={`${inputBase} border-slate-300 ${ring}`}
                       inputMode="url"
                     />
-                    <p className="text-[11px] text-slate-400 mt-1">
+                    <p className="text-[11px] text-slate-500 mt-1">
                       Open Google Maps → tap &apos;Share&apos; → paste the link here
                     </p>
                   </div>
@@ -391,7 +420,7 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
             <Card>
               <CardContent className="p-4">
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
-                  <Navigation className="h-4 w-4 text-orange-500" />{" "}
+                  <Navigation className="h-4 w-4 text-slate-600" aria-hidden="true" />{" "}
                   {isOutside ? "Courier Instructions" : "Delivery Instructions"}
                 </h2>
                 <textarea
@@ -404,7 +433,7 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
                       ? "Any packing instructions, fragile items, assembly notes..."
                       : "Call before delivery, gate code, building number..."
                   }
-                  className={`${inputBase} border-slate-200 ${ring} min-h-[60px] resize-none`}
+                  className={`${inputBase} border-slate-300 ${ring} min-h-[68px]`}
                 />
               </CardContent>
             </Card>
@@ -433,26 +462,27 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
 
             {/* Submit */}
             <button
+              type="button"
               onClick={handleSubmit}
               disabled={saving || !canSubmit}
-              className={`w-full py-4 rounded-xl text-base font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 text-white ${
-                isOutside ? "bg-amber-600 active:bg-amber-700" : "bg-blue-600 active:bg-blue-700"
+              className={`w-full min-h-[48px] py-3.5 rounded-lg text-sm sm:text-base font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 text-white focus-ring ${
+                isOutside ? "bg-amber-700 hover:bg-amber-800" : "bg-slate-900 hover:bg-slate-800"
               }`}
             >
               {saving ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Saving...
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Saving...
                 </>
               ) : (
                 <>
-                  <ChevronRight className="h-4 w-4" /> Submit Delivery Details
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" /> Submit Delivery Details
                 </>
               )}
             </button>
           </>
         )}
 
-        <p className="text-xs text-slate-400 text-center pb-4">Bharath Cycle Hub | Your details are secure</p>
+        <p className="text-xs text-slate-400 text-center pb-4">Bharath Cycle Hub · Your details are secure</p>
       </div>
     </div>
   );
