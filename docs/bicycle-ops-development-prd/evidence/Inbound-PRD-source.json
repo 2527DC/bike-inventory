@@ -1,0 +1,917 @@
+{
+  "title": "Receive Goods — Inbound PRD",
+  "date": "2026-11-28",
+  "version": "Review draft 2 — owner-settled Ignore, bin and count-first decisions",
+  "status": "Concrete design proposal; no application implementation approval",
+  "scope": {
+    "routes": [
+      "/inbound",
+      "/inbound/[id]"
+    ],
+    "related_surfaces": [
+      "Supplier-bill import preview",
+      "Home Bin Rules from /bins"
+    ],
+    "platforms": "Phone and web are equally important",
+    "audience": [
+      "Receiver with permitted view/edit actions",
+      "Supervisor with the relevant approval permission",
+      "Import reviewer with the relevant fetch/import permission",
+      "Bin manager with bins.view / bins.edit"
+    ],
+    "fictional_examples_only": true,
+    "production_screenshots_copied": false,
+    "production_records_copied": false,
+    "application_code_changes": false,
+    "git_changes": false,
+    "production_changes": false
+  },
+  "outcome": "Find the correct supplier shipment, explicitly confirm physical quantities per exact model/line, and submit one reviewable count version without changing stock. A supervisor approves the actual receipt before approved quantities are added once. Keep test import documents excluded until an authorized Restore, with Home Bin Rules preserved.",
+  "confirmed_direction": [
+    {
+      "id": "C01",
+      "requirement": "Identify shipments using supplier, product name and total physical quantity.",
+      "boundary": "Show true supplier only when authoritative data is available; missing supplier is not the brand name."
+    },
+    {
+      "id": "C02",
+      "requirement": "Record counted quantities per model; phone and web must both support the complete task.",
+      "boundary": "Retain bill-line/product/SKU identity, applicable required fields and validation."
+    },
+    {
+      "id": "C03",
+      "requirement": "Show all shipments for the selected store.",
+      "boundary": "Selected-store attribution and query/count authorization do not exist in the inspected shipment header/list contract; this is not a label-only change."
+    },
+    {
+      "id": "C04",
+      "requirement": "Remove the visible All tab and start on Not approved.",
+      "boundary": "In the planned flow, Not approved is the parent not-yet-receipt-approved queue with Needs counting and Waiting for supervisor substates. This differs from the current invoice-approval filter and needs functional state/query work."
+    },
+    {
+      "id": "C05",
+      "requirement": "Ignore invoice persists across future inventory pulls until an authorized user explicitly restores it; it stays separate from Send back / Reject.",
+      "boundary": "Durable exclusion and authorized restoration need new storage/identity/authorization. Restore returns the document to permitted import review; it does not import it, post stock or undo historical effects automatically."
+    },
+    {
+      "id": "C06",
+      "requirement": "Offer Receive all eligible items when the shipment was unloaded together.",
+      "boundary": "No current batch receive endpoint exists. Eligibility, posting stage and failure/transaction policy require explicit review."
+    },
+    {
+      "id": "C07",
+      "requirement": "Apply a shared bin only to eligible unmatched lines. Home Bin Rule bins remain locked; refresh the Home Bin Rules UI.",
+      "boundary": "This preserves the existing unmatched-line helper and rule locks. No new rule override or override permission is part of the chosen design."
+    },
+    {
+      "id": "C08",
+      "requirement": "Use strong semantic colours, numbers, icons, simple English and a predictable scan hierarchy.",
+      "boundary": "Colour must reinforce words and quantities, never be the only signal."
+    },
+    {
+      "id": "C09",
+      "requirement": "Confirmed final design: staff count first, submit for supervisor review with no stock change, then supervisor-approved actual quantities are added once. Receiving 8 of 10 adds 8 after approval and retains shortage 2. Extra actual counts are flagged for supervisor and do not post automatically.",
+      "boundary": "This replaces the earlier open sequence choice. The current approve-before-receive/full-line-only source remains the migration baseline, not the target design. Owner design direction is not authorization to implement functional changes."
+    }
+  ],
+  "current_source_contract": [
+    {
+      "id": "S01",
+      "finding": "Shipment approval happens before receiving. Approval unlocks receiving; receiving then posts stock immediately.",
+      "evidence": [
+        "Source-contract.json — Current approval gate",
+        "src/lib/approvals/actions/inbound.ts:27",
+        "src/app/api/inbound/[id]/route.ts:159"
+      ]
+    },
+    {
+      "id": "S02",
+      "finding": "A receive call handles one full billed line. Positive deliveredQty must equal billed quantity; partial 8-of-10 on one line is rejected.",
+      "evidence": [
+        "src/lib/validations.ts:811",
+        "src/app/api/inbound/[id]/route.ts:177"
+      ]
+    },
+    {
+      "id": "S03",
+      "finding": "totalItems is bill-line count, not physical units. Initial import preview may contain no line details.",
+      "evidence": [
+        "src/app/api/inbound/route.ts:255",
+        "src/app/api/zoho/trigger-pull/route.ts:384"
+      ]
+    },
+    {
+      "id": "S04",
+      "finding": "The regular shipment list does not expose true supplier or pre-receipt destination-store attribution. List loads at most 50 per request; chip counts differ from search/date matching totals.",
+      "evidence": [
+        "src/app/api/inbound/route.ts:58",
+        "src/app/api/inbound/route.ts:143",
+        "prisma/schema.prisma:2428"
+      ]
+    },
+    {
+      "id": "S05",
+      "finding": "Deselect is local. Reject marks a preview in this pull; a later fetch deletes reviewed preview rows and recreates eligible source bills. No durable ignore capability was found.",
+      "evidence": [
+        "Source-steering-addendum.json — SC-A02 / SC-A03",
+        "src/app/api/zoho/pull-review/approve/route.ts:134",
+        "src/app/api/zoho/trigger-pull/route.ts:360"
+      ]
+    },
+    {
+      "id": "S06",
+      "finding": "Returned is a shipment sent back for correction before approval. It is not an ignored supplier import document or a physical return to a supplier.",
+      "evidence": [
+        "src/lib/inbound/filters.ts:48",
+        "Source-steering-addendum.json — SC-A04"
+      ]
+    },
+    {
+      "id": "S07",
+      "finding": "One active bin is required per received line. Matched Home Bin Rule bins are server-locked; editable product-default suggestions are different.",
+      "evidence": [
+        "src/app/api/inbound/[id]/route.ts:203",
+        "src/app/api/inbound/[id]/route.ts:278"
+      ]
+    },
+    {
+      "id": "S08",
+      "finding": "Home Bin Rules already support a warehouse, one brand, multiple active leaf categories and one bin. Save upserts selected brand/category pairs; it changes placement rules and bin-audit membership, not existing stock location.",
+      "evidence": [
+        "src/app/api/bins/home-rules/route.ts:100",
+        "src/app/api/bins/home-rules/route.ts:185",
+        "src/lib/bins/rule-products.ts:10"
+      ]
+    },
+    {
+      "id": "S09",
+      "finding": "Current per-line receipt has an atomic once-only claim. It creates stock/units/ledger/bin movement and can trigger prebooking, completion and accounting/notification work.",
+      "evidence": [
+        "src/app/api/inbound/[id]/route.ts:245",
+        "src/app/api/inbound/[id]/route.ts:310",
+        "src/lib/inbound/complete-shipment.ts:138"
+      ]
+    }
+  ],
+  "classification_legend": [
+    {
+      "code": "UI",
+      "name": "Presentation only",
+      "meaning": "Layout, labels, visual hierarchy, icons, colours, responsive structure and accessible feedback while the existing data/action contract stays the same."
+    },
+    {
+      "code": "FRONTEND",
+      "name": "Frontend behaviour / orchestration",
+      "meaning": "Default filter, navigation, selection or multiple existing calls. This can change what the user does; mutation orchestration is not automatically a harmless visual change."
+    },
+    {
+      "code": "FUNCTIONAL",
+      "name": "Functional / data / authorization change",
+      "meaning": "New persistence, query scope, identity, approval order, partial quantities, transaction guarantee, rule policy or downstream effect. Explain the concrete change before any implementation."
+    }
+  ],
+  "requirements": [
+    {
+      "id": "R01",
+      "title": "Start in Not approved with honest receipt-count substates",
+      "classification": [
+        "UI",
+        "FRONTEND",
+        "FUNCTIONAL"
+      ],
+      "decision": "Owner-confirmed target; new status/query semantics required",
+      "design": "Remove All from the quick tabs and filter sheet. A fresh visit and reset start on Not approved: the parent queue of shipments not yet receipt-approved. Within it, distinguish Needs counting (uncounted/draft) from Waiting for supervisor (a submitted count version). Only the latter is approvable. Keep permitted correction, partial, completed and established history access reachable.",
+      "preserve": "The current not_approved query reflects invoice/shipment approvedAt, not this new receipt-count lifecycle. Do not relabel old fields, call a draft submitted, or reuse old counts as the new queue. Define migration, role scope and query/count semantics explicitly; retain historical evidence and unrelated API callers.",
+      "source": "SC-A05 / Current source S01–S04; target changed by settled Q03"
+    },
+    {
+      "id": "R02",
+      "title": "Supplier → product/model → physical quantity",
+      "classification": [
+        "UI",
+        "FUNCTIONAL"
+      ],
+      "decision": "Confirmed hierarchy; read-contract gaps remain",
+      "design": "A list row/card leads with the real supplier, then product names or an honest model summary, followed by physical units and a separate line/model count. Bill number, date and status support identification. Keep the next action in a consistent position.",
+      "preserve": "Never substitute brand for missing supplier. Before import, if line details are unavailable, show Quantity not loaded rather than a guessed total. Showing supplier/model search or extra preview fields requires the corresponding read contract.",
+      "source": "S03 / S04 / SC-A01 / RX-A15"
+    },
+    {
+      "id": "R03",
+      "title": "Make the scope and amount being counted explicit",
+      "classification": [
+        "UI",
+        "FRONTEND",
+        "FUNCTIONAL"
+      ],
+      "decision": "Selected-store intent confirmed; attribution open",
+      "design": "Keep the selected store visible. Apply the same authorized scope to list, filters, search, count chips, detail and every action. Distinguish loaded rows, matching shipments, bill lines and physical units. Offer pagination or Load more for all matching records.",
+      "preserve": "Do not show global statistics below a store label or call the first 50 rows All shipments. Missing destination history needs a documented attribution/unassigned policy, not a guessed store.",
+      "source": "S04 / Source-contract — Selected-store scope"
+    },
+    {
+      "id": "R04",
+      "title": "Ignore is an import decision, not a returned shipment",
+      "classification": [
+        "UI",
+        "FUNCTIONAL"
+      ],
+      "decision": "Owner-confirmed: durable until authorized Restore; not implemented",
+      "design": "Place Ignore invoice beside the specific supplier-bill preview, separated from Import selected. State that it stays ignored in inventory import until an authorized Restore. After authoritative success, keep it out of future active import candidates and their counts. Provide an authorized, auditable Ignored invoices / Restore route without mixing it into Returned.",
+      "preserve": "No automatic expiry or current-pull-only interpretation. Current deselect/reject is not the required persistence. Ignore must create no shipment, vendor bill, product, stock movement or Returned entry. Restore only makes the exact source document eligible for permitted import review again; it does not auto-import, send a supplier rejection or reverse existing records.",
+      "source": "SC-A02 / SC-A03 / RX-A03 / RX-A04"
+    },
+    {
+      "id": "R05",
+      "title": "Give durable ignore a stable source identity",
+      "classification": [
+        "FUNCTIONAL"
+      ],
+      "decision": "Durable policy confirmed; identity and authorization implementation required",
+      "design": "For the confirmed durable ignore, persist a key built from source provider, source organization, entity kind, immutable source document ID and the agreed exclusion target (for example inventory import). Enforce uniqueness of that exclusion identity and record actor, time, reason and restoration history. Enforce the exclusion before import creation and when fetching later pulls; define how a concurrent Ignore versus Import is resolved without creating an ignored document accidentally.",
+      "preserve": "Bill number, vendor display name, pullId and temporary preview ID are insufficient alone. Ignoring an inventory import must not silently suppress the same financial document from Accounts. Source organization must be authoritative and snapshotted; it is not presently a preview column.",
+      "source": "SC-A03 / SR-A02 / SR-A03"
+    },
+    {
+      "id": "R06",
+      "title": "Already-imported test records need a separate correction path",
+      "classification": [
+        "UI",
+        "FUNCTIONAL"
+      ],
+      "decision": "Correction policy not approved",
+      "design": "If a document already has a shipment/bill/receipt, show that existing record and its actual status. Keep import-ignore from pretending to remove it. Evaluate existing approval-time changes, cost changes and accounting/downstream effects as applicable even when stock has not posted; then use a separately reviewed correction workflow.",
+      "preserve": "No stock posted does not mean no effect occurred or that cleanup is safe. No silent delete, reversal, invoice rewrite, cost rollback or stock removal. Historical receiving, approval, cost and accounting evidence must remain traceable, with details shown only to authorized reviewers. This design audit performs no cleanup.",
+      "source": "SC-A04 / RX-A05"
+    },
+    {
+      "id": "R07",
+      "title": "Count the physical quantity per exact model/line",
+      "classification": [
+        "UI",
+        "FRONTEND",
+        "FUNCTIONAL"
+      ],
+      "decision": "Count UX confirmed; persisted count contract proposed",
+      "design": "Show exact model/product/SKU identity and billed quantity. Permit one explicit batch physical confirmation of the displayed expected quantities, with optional per-model exceptions, so staff need not repeat a confirmation tap for every model. Before that confirmation, label displayed values Expected / To confirm, never factual Counted. Individual actual entries remain available with direct number entry and large minus/plus alternatives. Keep each line identity even when grouping rows under one model.",
+      "preserve": "Displayed bill quantities are proposed confirmation values, not evidence of a physical count by themselves. They become Counted only after explicit staff confirmation for the clearly stated batch or explicit individual actual entry; neither event means Saved or Posted. When no explicit batch/individual confirmation exists, blank/unknown stays distinct from an explicit counted 0. Duplicate model names, variants or repeated bill lines cannot be merged or allocated automatically without an agreed mapping. A saved draft is a new contract, not the existing receive mutation.",
+      "source": "S02 / Source-contract — Product/model identity / RX-01 / RX-07"
+    },
+    {
+      "id": "R08",
+      "title": "Keep expected, counted, approved and posted quantities distinct",
+      "classification": [
+        "UI",
+        "FUNCTIONAL"
+      ],
+      "decision": "Owner-confirmed partial receipt and supervisor flagging; damage/extra posting policy remains open",
+      "design": "For fictional Sample Model A billed 10 and counted 8, show Expected 10, Counted 8 and Short 2. Submitting this count changes no stock. Once the supervisor approves that actual receipt and the server commits it, Posted 8 and Outstanding 2 remain visible; replaying submission/approval adds nothing again. A later receipt is a new version/operation showing Previous posted 8 and Remaining 2. Counts above billed/remaining quantity are flagged Extra for supervisor and must not post automatically.",
+      "preserve": "Reporting a shortage is not receiving the smaller quantity. Do not post the original 10 or append the already posted 8 again, silently rewrite the bill/payable, or turn an extra count into available stock by default. Damage is not automatically missing stock; Q04 remains open. Extra quantity/disposition requires an explicit further decision before posting.",
+      "source": "RX-03 / Source-contract — Shortage and other issue reporting"
+    },
+    {
+      "id": "R09",
+      "title": "Count first; supervisor approves actual quantities before stock",
+      "classification": [
+        "UI",
+        "FUNCTIONAL"
+      ],
+      "decision": "Owner-confirmed final design direction; functional change not implemented or authorized",
+      "design": "Use one planned sequence: staff explicitly confirm physical quantities, submit one count version without stock movement, then an authorized supervisor reviews the actual model/line quantities, bin identities and differences. Only supervisor-approved actual quantities may be committed to stock once. The 8-of-10 example adds 8 only after this approval and keeps 2 outstanding.",
+      "preserve": "Retain approve-before-receive/full-line-only behavior as current-source evidence for migration, not an alternative still awaiting the owner. Do not reinterpret historical approvedAt as receipt-count approval. Not approved needs new lifecycle/query semantics. Extras never post automatically; damage disposition remains undecided.",
+      "source": "S01 / RX-01 / RX-02 / RX-A14"
+    },
+    {
+      "id": "R10",
+      "title": "One explicit batch count; one submission for supervisor review",
+      "classification": [
+        "UI",
+        "FRONTEND",
+        "FUNCTIONAL"
+      ],
+      "decision": "Bulk convenience and count-first target confirmed; posting transaction policy still needs implementation review",
+      "design": "Let staff physically confirm the clearly disclosed batch quantities once, after editing any per-model exceptions; no separate confirmation tap on every model is required. Submit that count version for supervisor review without receiving stock. Show exact model/line identities, quantities, resolved/locked bins and any issues. Supervisor approval is a separate authorized action over that submitted version.",
+      "preserve": "Before explicit physical confirmation, displayed bill values remain Expected / To confirm, not factual Counted. Submit count is not the old receive mutation. Do not include an undisclosed set, physically unarrived goods or ineligible records. Disclose operation scope beyond the current view; flag extras for supervisor and do not post them automatically. All eventual posting requires valid model/bin identity and the selected server transaction policy.",
+      "source": "SC-A06 / RX-A06 / RX-A07"
+    },
+    {
+      "id": "R11",
+      "title": "Batch retry must not repeat stock effects",
+      "classification": [
+        "FRONTEND",
+        "FUNCTIONAL"
+      ],
+      "decision": "Count submission and approved posting must be repeat-safe; multi-line transaction policy needs implementation review",
+      "design": "Keep count submission separate from stock posting. For approved posting, choose/document per-line orchestration with honest partial outcomes or a new atomic batch transaction. Revalidate action permission, submitted count version, exact model/line quantity and bin rules at commit. Use stable operation identity and server-side once-only claims. After interruption, reconcile authoritative results and retry only unposted work.",
+      "preserve": "Current source is atomic per full line, not across a new partial multi-line approved receipt. Do not announce all posted from a started loop or approval click. Preserve once-only stock/unit/ledger/bin effects and guarded downstream completion; do not claim transport delivery itself is exactly once. R17 separately governs duplicate count submission and review invalidation.",
+      "source": "S09 / SC-A06 / RX-A07"
+    },
+    {
+      "id": "R12",
+      "title": "Shared bin helps unmatched lines; saved rules remain visible",
+      "classification": [
+        "UI",
+        "FRONTEND",
+        "FUNCTIONAL"
+      ],
+      "decision": "Owner-confirmed: unmatched only; Home Bin Rules remain locked",
+      "design": "Label the existing helper Apply bin to unmatched lines, with clear scope. It fills only eligible unmatched local selections; matched Home Bin Rule bins remain locked and labelled Saved bin rule. Keep each resolved bin and actual receiving warehouse visible; editable product-default suggestions remain distinguishable. Show actual applied/kept outcomes only when known.",
+      "preserve": "No authorized override branch is part of this design. Applying a local shared selection makes no stock change. Do not overwrite locked rules, use inactive/wrong-warehouse bins, split a line between bins or create new permission. Every eventual posted model/line needs a valid bin. A bin or identity change after submission requires a new reviewed version under R17.",
+      "source": "SC-A07 / RX-A08 / settled Q02"
+    },
+    {
+      "id": "R13",
+      "title": "Refresh Home Bin Rules without inventing rule features",
+      "classification": [
+        "UI",
+        "FRONTEND",
+        "FUNCTIONAL"
+      ],
+      "decision": "UI refresh requested; policy semantics preserved",
+      "design": "Use a full-height phone sheet and a readable web editor with warehouse scope, one brand, searchable multi-select exact leaf categories and one bin with available directions. Show the sentence In this warehouse, [Brand] products in [Categories] go to [Bin]. Keep saved mappings and current choice readable together.",
+      "preserve": "Brand AND selected exact category must match. Multiple categories already work. Do not invent an active toggle, custom priority, live match totals or physical-stock movement. Keep bins.view / bins.edit authoritative.",
+      "source": "SC-A08 / SC-A09"
+    },
+    {
+      "id": "R14",
+      "title": "Explain rule edits and category grouping honestly",
+      "classification": [
+        "UI",
+        "FUNCTIONAL"
+      ],
+      "decision": "Existing upsert can be clarified; grouped removal semantics open",
+      "design": "Before saving, show the affected warehouse/brand/category mapping and destination bin where the response makes them known. Explain that placement rules and bin-audit product membership may change; existing cycles are not moved. Confirm success only from the save response.",
+      "preserve": "Current POST upserts selected category pairs; it does not necessarily delete previously saved but now-unselected pairs. Do not present deselection as removal unless explicit authorized delete/group-edit semantics exist. Legacy incomplete/conflicting rows require reviewed cleanup, not automatic deletion.",
+      "source": "SC-A09 / SR-A04"
+    },
+    {
+      "id": "R15",
+      "title": "Use one warehouse consistently for suggestion and enforcement",
+      "classification": [
+        "FUNCTIONAL"
+      ],
+      "decision": "Source-only risk; attribution decision needed",
+      "design": "Resolve authoritative receiving store/warehouse before suggesting or validating a Home Bin Rule, and use that same scope through selection and posting. Show an honest unresolved destination state until it is known.",
+      "preserve": "Current unscoped putaway suggestion may choose among warehouse rules while receive enforces within the chosen bin warehouse. This is a source consistency risk, not a live-reproduced defect or a problem a colour change can solve.",
+      "source": "SR-A01 / RX-A09"
+    },
+    {
+      "id": "R16",
+      "title": "Evidence and money stay tied to their actual records",
+      "classification": [
+        "UI",
+        "FUNCTIONAL"
+      ],
+      "decision": "Preserve existing capability; extensions not assumed",
+      "design": "Keep bill identity, available bill evidence and issue context reachable without obscuring counts. Any supported upload action says Upload with an icon and uses verified file rules and retrieval. Keep cost fields behind existing permission.",
+      "preserve": "Do not invent mandatory photos, accepted file types, size limits, carrier tracking or bank/accounting integrations. Count/ignore/shortage by itself is not an invoice adjustment, payment or completed accounting post. Opening a message composer is not a sent message.",
+      "source": "Source-contract — Bill/evidence attachment capability / Completion and accounting side effects"
+    },
+    {
+      "id": "R17",
+      "title": "Submit one count version; changed identity or bin needs fresh review",
+      "classification": [
+        "FRONTEND",
+        "FUNCTIONAL"
+      ],
+      "decision": "Required by confirmed count-first design; not implemented",
+      "design": "A submitted count is an immutable review snapshot of shipment/source identity, exact model/line IDs, quantities, bin/warehouse IDs and applicable issues. Give the submission a stable operation key scoped to that shipment and count version. Duplicate clicks or a timeout retry return/reconcile the same submitted record instead of adding another pending count. After submission, changing model mapping, quantities or bin/warehouse creates a new revision that invalidates the old approval opportunity and requires supervisor review again.",
+      "preserve": "Client disabling is feedback, not the duplicate-prevention guarantee. Never silently edit an already-submitted snapshot or approve/post an outdated revision. A failed/unknown submission is not Saved; reconcile its server state before resubmitting. No count submission allocates units or changes stock.",
+      "source": "New required receipt/count persistence contract; Source-contract RX-01/RX-02; current per-line claim is not this submission contract."
+    }
+  ],
+  "quantities_and_identity": [
+    {
+      "term": "Bill lines",
+      "definition": "Source lineItems.length / totalItems. This is not physical units and is not necessarily the number of distinct models."
+    },
+    {
+      "term": "Models",
+      "definition": "Distinct exact product/model identities only when that mapping is known. Retain bill-line IDs even if several lines share a model heading."
+    },
+    {
+      "term": "Expected units",
+      "definition": "Sum of original billed quantities for the stated shipment/selected scope; do not sum currentStock, invoice money or line count."
+    },
+    {
+      "term": "Counted units",
+      "definition": "Physical quantity explicitly recorded by staff through individual actual entry or a single physical confirmation of the clearly displayed batch quantities, including any model exceptions. Unconfirmed expected values remain To confirm; blank/unknown is not counted and explicit 0 means counted none. Counted, Saved and Posted remain separate."
+    },
+    {
+      "term": "Approved quantity",
+      "definition": "Actual quantity authorized by the supervisor for the specific immutable submitted count version in the confirmed planned workflow; never inferred from historical invoice approvedAt."
+    },
+    {
+      "term": "Posted units",
+      "definition": "Quantity confirmed committed to stock by the server, with receipt/operation references. It is never inferred from a click, optimistic count or queued request."
+    },
+    {
+      "term": "Outstanding / shortage / extra",
+      "definition": "Show comparison basis and receipt version. First count 8 of billed 10 posts 8 once only after supervisor approval and leaves 2 outstanding; later receipts compare with the remaining balance. Extra physical counts are flagged for supervisor and do not post or adjust the bill automatically."
+    }
+  ],
+  "workflow_branches": [
+    {
+      "id": "W-CURRENT",
+      "name": "Current-source baseline — migration evidence only",
+      "status": "Observed source contract; not the owner-chosen target workflow",
+      "steps": [
+        "Open the current Not approved filter (current source defaults to All)",
+        "Open supplier shipment and inspect required identity",
+        "Authorized shipment/invoice approval",
+        "Choose valid line bin under current Home Bin Rules",
+        "Receive each eligible full billed line",
+        "Show server-confirmed receipt/stock result"
+      ],
+      "condition": "Retain this evidence to plan migration/backward compatibility. The final design is count-first, not this existing approval-before-full-line-receipt order."
+    },
+    {
+      "id": "W-PROPOSED",
+      "name": "Confirmed target — count → supervisor approval → actual stock",
+      "status": "Owner-confirmed design direction; functional contracts not implemented or authorized",
+      "steps": [
+        "Not approved parent queue: Needs counting or Waiting for supervisor",
+        "Staff review displayed expected quantities, edit model exceptions and explicitly confirm the disclosed batch once",
+        "Submit one immutable count version; no stock or unit-code changes",
+        "Authorized supervisor reviews actuals, exact model/bin identities, shortage/extra/damage evidence",
+        "Approved actual quantities post once under the agreed transaction policy; extra quantities never auto-post",
+        "Show committed posted amount and remaining shortage; new model/bin/quantity changes require a new review"
+      ],
+      "condition": "An 8-of-10 approved receipt adds 8 once and keeps 2 outstanding. Duplicate submission/retry must not create another count or stock effect. Damaged-goods disposition remains open in Q04."
+    },
+    {
+      "id": "W-IMPORT",
+      "name": "Supplier-bill import decision",
+      "status": "Owner-confirmed durable Ignore until authorized Restore; implementation required",
+      "steps": [
+        "Read the exact source supplier-bill preview",
+        "Review identity and selected inventory-import scope",
+        "Import selected OR Ignore invoice",
+        "Ignored source identity persists across future pulls without creating Inward or Returned",
+        "Authorized Restore makes that exact document eligible for permitted import review; no automatic import/stock reversal"
+      ],
+      "condition": "Existing imported or received records require an impact/correction review including approval, cost and accounting effects, even when stock is unposted."
+    }
+  ],
+  "buttons_and_copy": [
+    {
+      "label": "Receive goods",
+      "purpose": "Names the physical task in familiar language.",
+      "action": "Open the selected-store receiving worklist.",
+      "boundary": "Scope must be real, not a store label above global data."
+    },
+    {
+      "label": "Not approved",
+      "purpose": "Starts at the owner-requested not-yet-receipt-approved parent queue.",
+      "action": "Show explicit Needs counting versus Waiting for supervisor substates.",
+      "boundary": "Only submitted immutable versions are approvable. This is new status/query meaning, not a cosmetic reuse of the existing invoice approvedAt filter."
+    },
+    {
+      "label": "Returned · Needs correction",
+      "purpose": "Explains why existing records are here.",
+      "action": "Open the shipment and its correction reason.",
+      "boundary": "Not ignored imports or physical supplier returns."
+    },
+    {
+      "label": "Open / Continue",
+      "purpose": "One obvious path from a row to the exact shipment.",
+      "action": "Keep record identity and current filter/context.",
+      "boundary": "A tap is navigation, not approval/receiving."
+    },
+    {
+      "label": "Import selected",
+      "purpose": "Makes the set being imported explicit.",
+      "action": "Show selected document count and the existing authorized import operation.",
+      "boundary": "Selection is not durable ignore. The prototype proposes starting with none selected instead of the source all-selected default; this is a disclosed frontend selection change, not a stock/approval change."
+    },
+    {
+      "label": "Ignore invoice",
+      "purpose": "Separates test/irrelevant import documents from actual correction work.",
+      "action": "Persist the exact supplier source document as ignored in inventory import until an authorized Restore.",
+      "boundary": "Current preview Reject is insufficient. No automatic expiry, Inward/Returned creation, Accounts suppression, import or reversal."
+    },
+    {
+      "label": "Restore invoice",
+      "purpose": "Lets an authorized reviewer end an explicit durable import exclusion.",
+      "action": "Record authorized restoration of the exact provider/org/entity/source-ID exclusion and make it eligible for permitted inventory-import review again.",
+      "boundary": "No auto-expiry or automatic import, posting, deletion, reversal or loss of Ignore/Restore audit history."
+    },
+    {
+      "label": "Send back for correction",
+      "purpose": "Names an existing reasoned review outcome.",
+      "action": "Authorized reviewer records the correction reason and sends the shipment back.",
+      "boundary": "No deletion, supplier message or stock reversal implied."
+    },
+    {
+      "label": "Counted",
+      "purpose": "Distinguishes observed goods from billed quantity.",
+      "action": "Record actual quantity per exact model/line, either individually or through one explicit physical confirmation of the displayed batch with optional model exceptions.",
+      "boundary": "Unconfirmed displayed values are Expected / To confirm, not factual Counted. Blank/unknown remains distinct from explicit 0; a batch check does not save or post by itself."
+    },
+    {
+      "label": "Save count / Submit count",
+      "purpose": "Names a count-draft event in the proposed count-first branch.",
+      "action": "Save or submit the confirmed actual count using the new acknowledged count contract and stable version/submission identity.",
+      "boundary": "Submitting changes no stock; only a submitted immutable version can be supervisor-approved. Duplicate submission reconciles to the same record."
+    },
+    {
+      "label": "Confirm batch / Submit count for approval",
+      "purpose": "Lets staff handle one unloading together without repeated per-model confirmation taps.",
+      "action": "Explicitly confirm the displayed quantities with model exceptions, then submit the exact count version for supervisor approval.",
+      "boundary": "This is not immediate stock receiving. Only supervisor-approved actuals post later; 8 of 10 adds 8 once, with 2 short; extras do not auto-post."
+    },
+    {
+      "label": "Apply bin to unmatched lines",
+      "purpose": "Speeds repeated bin selection without hiding rule exceptions.",
+      "action": "Fill eligible local selections, preserving locked rule bins.",
+      "boundary": "Preserves all Home Bin Rule locks and makes no stock change. Changes after count submission need a new reviewed version."
+    },
+    {
+      "label": "Home Bin Rules",
+      "purpose": "Lets authorized users understand/change the saved placement mapping.",
+      "action": "Open warehouse-scoped rule editor.",
+      "boundary": "Does not grant edit rights or move existing cycles."
+    },
+    {
+      "label": "Save rules",
+      "purpose": "Confirms a mapping change after the server accepts it.",
+      "action": "Use current authorized upsert semantics, or an explicitly reviewed new group-edit contract.",
+      "boundary": "Do not imply removed categories were deleted or that all matching stock moved."
+    },
+    {
+      "label": "Upload bill / Upload evidence",
+      "purpose": "Keeps an upload recognizable to low-literacy staff.",
+      "action": "Use icon plus Upload text only for supported, persisted and retrievable uploads.",
+      "boundary": "No invented photo requirement or unverified file constraints."
+    },
+    {
+      "label": "Not saved / Saved / Posted",
+      "purpose": "Distinguishes local entry, saved/submitted count, supervisor review and committed stock.",
+      "action": "Use actual server acknowledgement for each version and commit; keep Needs counting and Waiting for supervisor distinct.",
+      "boundary": "Never turn an optimistic UI state into a receipt/accounting success claim."
+    }
+  ],
+  "field_and_state_coverage": [
+    {
+      "id": "F01",
+      "surface": "Inward list — default/filter/search/history",
+      "fields": "Selected store; real supplier; bill reference/date; exact model/line summary where loaded; units versus lines; not-yet-receipt-approved parent status with Needs counting / Waiting for supervisor substate; loaded/matching totals.",
+      "phone": "One scannable card per shipment; identity first, quantity/status next, one named next action.",
+      "web": "Readable aligned rows; quantities and next action visible without opening a side panel.",
+      "states": "Needs counting (including uncounted/draft); Waiting for supervisor (submitted immutable version only); permitted correction/partial/completed history; loading/empty/error/denied; missing supplier/destination; more pages.",
+      "status": "Not approved default and substates are owner-confirmed target. New status/query, selected-store and supplier/read semantics need functional implementation; current invoice filter remains source baseline."
+    },
+    {
+      "id": "F02",
+      "surface": "Supplier-bill import review",
+      "fields": "Provider/org/entity/source ID internally; supplier bill number/name/date/amount; selection; available line details; scope/duration of ignore.",
+      "phone": "Preview identity and row actions in a sheet/card with clear selected state.",
+      "web": "Compare selected candidates and exclusion action without mixing accounts or customer invoices.",
+      "states": "Details not loaded; selected/deselected; import pending/result/error; durable Ignore confirmation/result; ignored across repeated pulls; authorized Restore result/history.",
+      "status": "Durable Ignore until authorized Restore is settled. Identity/storage/permission and optional line-detail reads remain unimplemented functional work."
+    },
+    {
+      "id": "F03",
+      "surface": "Already-imported/received test invoice",
+      "fields": "Existing shipment/bill/receipt links; approval-time changes, cost/accounting effects where authorized; real posting status; proposed correction owner.",
+      "phone": "Clear existing-record notice and route to its details.",
+      "web": "Evidence of existing effects alongside the record.",
+      "states": "Imported but stock unposted with possible approval/cost/accounting effects; partially/fully posted; correction required.",
+      "status": "No silent delete/reversal/cost rollback; stock-unposted is not proof of safe ignore/cleanup. Separate effect review and correction policy required."
+    },
+    {
+      "id": "F04",
+      "surface": "Shipment detail / model count",
+      "fields": "Supplier vs brand; bill identity; lineId/productId/SKU; variant if supplied; displayed expected/to-confirm values; one batch physical confirmation with optional model exceptions; actual/extra/short quantities; receiving warehouse/bin; applicable issue notes.",
+      "phone": "Scan the batch/model quantities and edit exceptions as needed; allow one physical confirmation of the stated batch instead of a separate confirmation tap per model. Preserve direct number entry and access to every row.",
+      "web": "Keep batch identity, expected/to-confirm quantities, model exceptions and bin differences readable together; one explicit physical confirmation can cover the disclosed batch.",
+      "states": "Expected / To confirm; batch/individual confirmed Counted; blank/unknown versus explicit 0; edited/not saved; submitted immutable snapshot; changed model/quantity/bin requiring new review; duplicate/ambiguous identity; missing/locked bin; extra/short/damage flags.",
+      "status": "Per-model visual design now; persisted counts/partial receipt/extra policy are proposed."
+    },
+    {
+      "id": "F05",
+      "surface": "Batch quantity confirmation and count submission",
+      "fields": "Explicit disclosed model/line set and physical quantities; model exceptions; bin/warehouse identities; count version/submission key; issues; acknowledged count record.",
+      "phone": "One batch physical check and named Submit count for approval action; retain per-model exceptions and critical context.",
+      "web": "Compare disclosed model quantities and bin exceptions together; no per-model confirmation-tap requirement.",
+      "states": "Not physically confirmed; confirmed draft; submitting; acknowledged immutable submitted count; timeout/unknown outcome requiring reconciliation; duplicate retry of same version; superseded count needing new review.",
+      "status": "Submission has no stock effect. Stable count/version persistence and server deduplication are new functional work; no completed-screen count claimed."
+    },
+    {
+      "id": "F06",
+      "surface": "Supervisor receipt review",
+      "fields": "Submitted immutable count ID/version; counter/time; exact model/line and bin/warehouse identities; expected/counted/differences; allowed actual quantities; approval and posted references.",
+      "phone": "Differences first; exact quantities/bin and action consequence visible before approval.",
+      "web": "Compare original bill, physical count and proposed stock effect.",
+      "states": "Waiting for supervisor; correction/new revision needed; stale snapshot; authorized approval processing; actual stock-posted confirmation; partial/failed outcome only according to agreed transaction policy.",
+      "status": "Count-first supervisor approval before stock is settled design direction, not implemented code. Current invoice approval remains historical/source evidence. Only submitted current versions are approvable."
+    },
+    {
+      "id": "F07",
+      "surface": "Shared-bin selection",
+      "fields": "Authoritative receiving warehouse; active bin; editable unmatched lines; locked rule bins; local applied/kept counts when available.",
+      "phone": "Simple picker with affected rows and exceptions visible.",
+      "web": "Common picker beside row-level bin resolution.",
+      "states": "No warehouse; no active bin; suggested vs rule-locked; local choice changed; conflict.",
+      "status": "Shared bin only for eligible unmatched rows; Home Bin Rules locked. No override branch. Actual warehouse consistency and new review after submitted-bin change require implementation checks."
+    },
+    {
+      "id": "F08",
+      "surface": "Home Bin Rules list/editor",
+      "fields": "Warehouse; one brand; multiple exact leaf category paths; active bin/directions; existing mapping; saved response.",
+      "phone": "Full-height accessible sheet; selections and Save stay usable with keyboard.",
+      "web": "Readable rule list and edit form; category groups clearly attached to their brand/bin.",
+      "states": "Load/error/empty/denied; incomplete legacy mapping; dirty form; saving/failure; created/unchanged/moved response; deletion only via existing authority.",
+      "status": "UI refresh can preserve current contract. No active toggle, manual priority, fabricated match total or unapproved group-removal semantics."
+    },
+    {
+      "id": "F09",
+      "surface": "Shortage/extra/damage follow-up",
+      "fields": "Original line/bill; expected and physical observed quantities; issue type/quantity/notes; actual posted amount; pending owner/outcome.",
+      "phone": "One clear issue statement and next permitted follow-up action.",
+      "web": "Compare issue with receipt and source evidence.",
+      "states": "Open; pending supervisor; corrected/reviewed; balance still outstanding; chosen damage disposition.",
+      "status": "Existing issue report is not numeric partial receipt; damage/extra posting policies remain open."
+    }
+  ],
+  "visual_and_responsive_contract": {
+    "scan_order": [
+      "1. What: supplier and shipment/bill identity",
+      "2. What arrived: exact product/model and labelled physical numbers",
+      "3. What needs attention: uncounted, shortage, extra, missing bin, correction or server error",
+      "4. What to do next: one named permitted action; its consequence beside consequential actions",
+      "5. Supporting evidence/details: dates, bill files, history and cost only when permitted"
+    ],
+    "semantic_colours": [
+      {
+        "meaning": "Active choice / ready permitted action",
+        "colour": "Blue",
+        "noncolour": "Action label, selected outline and appropriate icon"
+      },
+      {
+        "meaning": "Waiting / needs attention / review / shortage or extra unresolved",
+        "colour": "Amber",
+        "noncolour": "Explicit status text, compared quantities and reason"
+      },
+      {
+        "meaning": "Server-confirmed received/posted outcome",
+        "colour": "Green",
+        "noncolour": "Received/Posted label and actual quantity/reference"
+      },
+      {
+        "meaning": "Input/network failure, unresolved blocking conflict or explicit destructive action",
+        "colour": "Red",
+        "noncolour": "Specific error/recovery text or destructive action name"
+      },
+      {
+        "meaning": "History / proposed ignored record / secondary metadata",
+        "colour": "Neutral grey",
+        "noncolour": "History/Ignored wording and source identity"
+      }
+    ],
+    "platform_rules": [
+      "Phone and web expose the same required information and authorized outcomes; do not hide critical quantities in desktop overflow or mobile hover.",
+      "Phone uses readable single-column groups and direct numeric entry; web uses width for comparison without duplicating unrelated dashboards.",
+      "No gesture-only consequential actions. Keep tap and keyboard equivalents; no swipe required to approve or receive.",
+      "Every input has a persistent label. Upload uses icon plus Upload text. Status is readable without colour.",
+      "Project target: 48px primary touch controls with comfortable spacing; treat this as a product choice, not the exact WCAG minimum.",
+      "Do not invent metrics, stock freshness, timestamps, online indicators, scan requirements, deadlines or rule match totals. Unknown data stays unknown."
+    ],
+    "research": [
+      {
+        "source": "NNGroup — The Layer-Cake Pattern of Scanning Content on the Web",
+        "url": "https://www.nngroup.com/articles/layer-cake-pattern-scanning/",
+        "application": "Use descriptive section headings and consistent spacing so staff can scan to the right shipment, quantity and next action. This is a design inference from the research, not a guarantee of staff performance."
+      },
+      {
+        "source": "W3C — WCAG 2.2",
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "application": "Pair colour with text/icons; target 4.5:1 normal-text contrast and 3:1 large-text and meaningful non-text contrast. Preserve keyboard access, visible focus, input labels and understandable status/error messages. Conformance still requires testing the full process."
+      }
+    ]
+  },
+  "open_decisions": [
+    {
+      "id": "Q04",
+      "priority": "Owner / supervisor before posting design is finalized",
+      "question": "When damaged goods physically arrive, what quantities/condition should be recorded and what approved disposition follows?",
+      "options": [
+        "Policy to be supplied; no automatic stock or supplier-return disposition assumed"
+      ],
+      "why": "Damage is not automatically shortage. Existing issue reporting does not define a new received/held/refunded stock state."
+    },
+    {
+      "id": "I01",
+      "priority": "Implementation review",
+      "question": "Which authorized roles, exact provider/org/entity/module target, audit fields and restoration controls implement durable Ignore until authorized Restore?",
+      "why": "Durability is settled. Implement its identity/authority without suppressing unrelated Accounts documents or relying on display bill number."
+    },
+    {
+      "id": "I02",
+      "priority": "Implementation review",
+      "question": "How does supervisor-approved multi-line stock posting handle a transaction/failure boundary: repeat-safe per-line outcomes or a new all-or-nothing transaction?",
+      "why": "Count submission never posts stock. The eventual approved posting contract must make partial outcomes or atomic guarantees explicit; no new batch endpoint is present."
+    },
+    {
+      "id": "I03",
+      "priority": "Implementation review",
+      "question": "How is pre-receipt store/warehouse assigned, including old, missing or multi-store documents?",
+      "why": "Current shipment header does not supply this scope; suggestion, authorization and counts must agree."
+    },
+    {
+      "id": "I04",
+      "priority": "Implementation review",
+      "question": "What further approved disposition governs extra quantities, repeat partial receipts and final shortage closure without rewriting the original financial evidence?",
+      "why": "8-of-10 partial receipt and supervisor approval before stock are settled. Extras remain flagged and must not automatically post; their stock/accounting disposition is still undecided."
+    },
+    {
+      "id": "I05",
+      "priority": "Implementation review",
+      "question": "How are repeated bill lines for one exact model allocated while preserving line identity, cost and bins?",
+      "why": "Per-model presentation must not silently merge monetary or quantity contracts."
+    },
+    {
+      "id": "I06",
+      "priority": "Implementation review",
+      "question": "Should removing a category in a grouped rule editor delete an existing saved pair, and through what explicit authorized contract?",
+      "why": "Current save upserts selected pairs; unselected pairs are not necessarily removed."
+    },
+    {
+      "id": "I07",
+      "priority": "Implementation review",
+      "question": "Which real upload/read capabilities, fields, file constraints and evidence retrieval are available?",
+      "why": "No new mandatory photo, carrier tracking or unsupported format/limit is inferred."
+    },
+    {
+      "id": "I08",
+      "priority": "Implementation review",
+      "question": "How will historical invoice approvals, existing partial/received records and old links map into the new not-yet-receipt-approved parent queue and count substates?",
+      "why": "The target lifecycle is settled, but the current invoice approvedAt filter is not a receipt-count state. Preserve history, callback/navigation and source identity without labelling drafts submitted."
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "A01",
+      "test": "Open /inbound without a filter and reset filters.",
+      "expected": "Not approved is the planned not-yet-receipt-approved parent queue with explicit Needs counting versus Waiting for supervisor substates. Only submitted immutable versions can be approved. No visible All tab; valid history remains. New state/query semantics are tested, not faked with old invoice approvedAt."
+    },
+    {
+      "id": "A02",
+      "test": "Review one fictional shipment with two bill lines of quantities 3 and 7.",
+      "expected": "10 physical units and 2 bill lines are labelled separately. Do not call them 2 models unless two distinct model identities are established."
+    },
+    {
+      "id": "A03",
+      "test": "Load more than 50 matching shipments and apply store/search/history filters.",
+      "expected": "Loaded rows and matching totals remain distinct, pagination reaches the entire authorized set, and scope labels match actual queries."
+    },
+    {
+      "id": "A04",
+      "test": "Open an import preview with no line details and a shipment with missing vendor association.",
+      "expected": "Quantity not loaded / Supplier not recorded is shown honestly; brand is not fabricated into supplier."
+    },
+    {
+      "id": "A05",
+      "test": "Ignore a fictional supplier source bill, fetch it in a new pull, then use an authorized Restore.",
+      "expected": "Ignore survives future pulls until authorized Restore and creates no shipment/bill/product/Returned record. Restore is audited and only returns that exact identity to permitted import review; it does not auto-import or change stock."
+    },
+    {
+      "id": "A06",
+      "test": "Two providers/organizations use the same display bill number, and Accounts also needs the source financial bill.",
+      "expected": "Durable exclusion targets only the correct compound identity and agreed module/entity scope; no cross-org or Accounts suppression."
+    },
+    {
+      "id": "A07",
+      "test": "Attempt import-ignore/cleanup for fictional records that are already imported but stock unposted, and for a record already received.",
+      "expected": "Evaluate any existing approval-time, cost, accounting and downstream effects before choosing a correction path. No stock posted is not treated as proof of no effects. No silent delete, reversal, cost rollback or historical rewrite; existing records and their separately reviewed correction paths remain visible."
+    },
+    {
+      "id": "A08",
+      "test": "Display expected quantities for a batch without confirming them; leave one value unknown and explicitly enter 0 for another. Then review a batch with model exceptions and perform one explicit physical confirmation.",
+      "expected": "Before confirmation, displayed bill values are Expected / To confirm, not Counted. Blank/unknown and counted-none remain distinct. One explicit batch check may confirm the disclosed model quantities and exceptions without requiring a separate tap on each model. Confirmation alone never means the draft was saved or stock was posted."
+    },
+    {
+      "id": "A09",
+      "test": "Count 8 against billed 10 in the proposed partial branch.",
+      "expected": "Submission records Counted 8 / Short 2 with no stock change. Supervisor approval of that actual count adds 8 once and keeps 2 outstanding. Repeat Submit/Approve and a later remaining-2 receipt cannot re-add the earlier 8 or rewrite the original bill/payable."
+    },
+    {
+      "id": "A10",
+      "test": "Count more than billed and report damage on physically present units.",
+      "expected": "Extra is visibly flagged for supervisor and does not post automatically. Damage policy remains Q04; no automatic missing-stock, held-stock, refund or supplier-return disposition is invented."
+    },
+    {
+      "id": "A11",
+      "test": "Run the confirmed count-first lifecycle and compare its state meanings with the old source contract.",
+      "expected": "Counted/submitted remains stock-free. Only a current immutable submitted version is supervisor-approvable; approved actual quantities then post once. Historical invoice approval is not relabelled as count approval, and parent/substate queries reflect the new lifecycle."
+    },
+    {
+      "id": "A12",
+      "test": "Batch-confirm and submit disclosed model quantities with an exception, an already-posted line, a missing bin and a locked-rule conflict.",
+      "expected": "One batch confirmation is possible without a per-model confirmation tap. The submitted version preserves exact identities and exceptions with no stock effect. Invalid/unresolved placement cannot become an unreviewed stock post; already-posted quantities are not added again."
+    },
+    {
+      "id": "A13",
+      "test": "Interrupt/retry a chosen batch policy and repeat a successful request.",
+      "expected": "Reconcile authoritative results; retry only outstanding work. Stock/units/ledger/bin/downstream effects occur once. Partial outcomes or atomic failure match the expressly chosen policy."
+    },
+    {
+      "id": "A14",
+      "test": "Apply a shared bin to unmatched rows alongside a saved-rule row.",
+      "expected": "The shared local picker changes only eligible unmatched rows, keeps Home Bin Rule bins locked and does not move stock. No override control appears. A bin change after submission requires a new reviewed count version."
+    },
+    {
+      "id": "A15",
+      "test": "Use an inactive or wrong-warehouse bin, or change a rule while receiving is pending.",
+      "expected": "Server revalidation prevents invalid placement; retained count data and conflict recovery remain clear. The authoritative warehouse is consistent for suggestion and enforcement."
+    },
+    {
+      "id": "A16",
+      "test": "Create/save a Home Bin Rule using one brand, two exact leaf categories and one valid bin in a warehouse.",
+      "expected": "Both category mappings persist with brand AND category semantics. No custom priority/active switch or invented match totals appear."
+    },
+    {
+      "id": "A17",
+      "test": "Edit a grouped rule and unselect a previously saved category.",
+      "expected": "The UI does not claim deletion unless an explicit supported removal operation occurs; success follows actual save/delete results and permissions."
+    },
+    {
+      "id": "A18",
+      "test": "Save a changed rule mapping.",
+      "expected": "Explain inbound-placement and bin-audit membership effects without claiming existing cycles moved. Preserve incomplete/duplicate legacy records until separately reviewed."
+    },
+    {
+      "id": "A19",
+      "test": "Simulate timeout, validation error, denied permission and stale data.",
+      "expected": "Entered work remains recoverable; no unknown count becomes zero; no false Saved/Received/Posted/Message sent success is displayed."
+    },
+    {
+      "id": "A20",
+      "test": "Review permitted view, edit/count, approve, fetch/import, bin-edit, delete and cost-view users.",
+      "expected": "Actual backend rights govern actions and sensitive fields. Role names, shortcut visibility and cost-view permission grant no broader action authority."
+    },
+    {
+      "id": "A21",
+      "test": "Review phone and web at 320, 390, 768, 1024 and 1440 CSS pixels, including numeric keyboard use.",
+      "expected": "Critical identity, quantities, bins and next actions stay usable without whole-page horizontal scrolling or hover dependence. No platform loses required workflow capability."
+    },
+    {
+      "id": "A22",
+      "test": "Review the same status without colour and with keyboard/screen-reader navigation.",
+      "expected": "Words, numbers and accessible names carry meaning; focus and error recovery are clear. Check target contrast and the complete process before claiming accessibility conformance."
+    },
+    {
+      "id": "A23",
+      "test": "Review upload/evidence and accounting-related states.",
+      "expected": "Only real supported uploads appear with Upload text plus icon, verified constraints and retrievable evidence. Physical count/shortage/ignore is not an accounting adjustment or automatic communication."
+    },
+    {
+      "id": "A24",
+      "test": "Double-click Submit count, time out after sending it and retry the same count version.",
+      "expected": "Frontend pending feedback plus server-side stable submission identity reconcile to one submitted count and one review opportunity. No duplicate count, unit allocation or stock movement occurs; unknown acknowledgement is not falsely called saved."
+    },
+    {
+      "id": "A25",
+      "test": "Change a model mapping, quantity or bin/warehouse after count submission while a supervisor has the older version open.",
+      "expected": "A new revision invalidates the prior approval opportunity. The old snapshot cannot be approved or posted silently. The changed identity/bin/quantity needs fresh supervisor review; already-posted receipts are not rewritten."
+    }
+  ],
+  "approval_and_delivery": {
+    "design_can_proceed": "The three owner decisions are settled: durable Ignore until authorized Restore, unmatched-only shared bin with Home Bin Rules locked, and count-first supervisor approval before actual stock posting. Review phone/web hierarchy and these explicit count substates now; damage remains open and implementation contracts still need review.",
+    "before_any_application_change": "Design direction is not code authorization. Present exact files/contracts affected and explain durable exclusion/restore identity, new receipt-count states/query semantics, partial actual quantities, submitted-version dedup/review invalidation and approved posting/transaction behavior before implementation. Do not perform migration, production cleanup, stock/cost/accounting reversal or permission changes on design feedback alone.",
+    "not_yet_verified": [
+      "Complete deployed-source parity",
+      "Implementation of any requested functional change",
+      "All state/field/permission parity",
+      "Staff usability acceptance on real authorized workflows",
+      "Production stock/accounting reconciliation"
+    ],
+    "artifacts": [
+      "Source-contract.json",
+      "Source-steering-addendum.json",
+      "Functional-changes-before-implementation.csv",
+      "Functional-steering-changes-before-implementation.csv",
+      "Inbound-PRD.json"
+    ]
+  },
+  "resolved_decisions": [
+    {
+      "id": "Q01",
+      "decision": "Ignore persists until an authorized Restore",
+      "effect": "Use durable provider/org/entity/source-ID inventory-import exclusion with audit history; no automatic expiry or current-pull-only skip interpretation. Restore makes the document eligible for review, not auto-imported.",
+      "implementation_status": "Owner direction settled; storage/identity/permission implementation not authorized or done."
+    },
+    {
+      "id": "Q02",
+      "decision": "Shared bin only for unmatched lines; Home Bin Rules stay locked",
+      "effect": "Keep the existing unmatched-selection convenience and explicit rule exceptions. Do not offer a new override permission or silently replace matched bin rules.",
+      "implementation_status": "Owner direction settled; UI refresh may preserve current helper semantics; other contract corrections remain separate."
+    },
+    {
+      "id": "Q03",
+      "decision": "Count first → supervisor approval → actual quantities added to stock",
+      "effect": "Submit an immutable count without stock change; authorized supervisor reviews it, then approved actuals post once. An approved 8-of-10 adds 8 and leaves 2 short. Extras are flagged, not automatically posted.",
+      "implementation_status": "Owner direction settled; new receipt states, query meaning, partial quantities, submission dedup and stock contracts require explicit implementation review."
+    }
+  ]
+}

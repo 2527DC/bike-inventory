@@ -1,0 +1,247 @@
+[
+  {
+    "file": "Anti-Gravity-Handoff.md",
+    "bytes": 3441,
+    "sha256": "7f50641c2c8261679e7bbcdd6fd067df999c5e1f2fac0f97bef0b4ef26837c3d"
+  },
+  {
+    "file": "Bicycle-Ops-Phased-Development-PRD.md",
+    "bytes": 95854,
+    "sha256": "4f1047c795ae75908119737cb4d761716fc8b57eaf60aaf5370f568ca4062325"
+  },
+  {
+    "file": "Feature-Capability-Disposition.md",
+    "bytes": 13922,
+    "sha256": "deaff46f501bd19f9bbfdf1135aef24fb8023c8fecadacd8d0a9adc1c870b4a6"
+  },
+  {
+    "file": "Feature-capability-disposition.json",
+    "bytes": 118589,
+    "sha256": "0e7ee5c7ca53ab4c61e6f5552657f5ad708743c7b7fe067f3e2a3cab3b78b2d1"
+  },
+  {
+    "file": "Learning-Access-and-Cross-App-Appendix.md",
+    "bytes": 51336,
+    "sha256": "07ece6bf9d921763d0c2eba4e5d755f77ee03cf9d0e1cac8425f453097b23d87"
+  },
+  {
+    "file": "Package-QA.json",
+    "bytes": 3009,
+    "sha256": "7ad9f7fe97148702d0883c3649774ae63b5ce4ee1e04a9c728d4ffcaaa3a34ce"
+  },
+  {
+    "file": "Package-QA.md",
+    "bytes": 1007,
+    "sha256": "4c230dc640f5d8e74882252fe1f2201f57344ed7c6650a8eb6e8a114535d28f4"
+  },
+  {
+    "file": "Phase-Tracker.md",
+    "bytes": 5259,
+    "sha256": "8a4c9d3e4b580362c4ac6b87b87fadd232ec3df27452bb7fa01f97bc93dab2c6"
+  },
+  {
+    "file": "Phase-tracker.json",
+    "bytes": 23537,
+    "sha256": "f081629ac8650365654c1c17e65d299a19d588e5d46c4f8b7833d0d952bf6e91"
+  },
+  {
+    "file": "README.md",
+    "bytes": 774,
+    "sha256": "456c4e3824d8a9c872ce4a854fa7bc34ff2b260cd3b28ecf3e01c5339c42d06c"
+  },
+  {
+    "file": "Retained-Requirements.md",
+    "bytes": 59192,
+    "sha256": "0778ae03e76a7ccbb2e8613548469c328e33d874247d25df2fabf63e81c8db3e"
+  },
+  {
+    "file": "Route-Phase-Coverage.csv",
+    "bytes": 300161,
+    "sha256": "7546a5f5fd561dcb067d40c21fcafc4d92f6cc6a66905b6f4ebc56a2227c5b28"
+  },
+  {
+    "file": "Route-Phase-Coverage.json",
+    "bytes": 554895,
+    "sha256": "31796f1962933c1a5767b6f7b5e4dcb4e6c60a4d126707d327f48a8291c37abe"
+  },
+  {
+    "file": "Route-Phase-Coverage.md",
+    "bytes": 10085,
+    "sha256": "556b8e72c6bb529440393e70d697091843fdd0e9f9239bafae226ad39b2924d4"
+  },
+  {
+    "file": "Ticket-Disposition.md",
+    "bytes": 8987,
+    "sha256": "fcef8165d1eaf9b6ec4750bb44bc2cebcde27669ba3c3d4db9e5dcd05e0965d4"
+  },
+  {
+    "file": "Ticket-disposition-register.json",
+    "bytes": 102169,
+    "sha256": "0405eb55b7b3587e25e7e09228d92781f6167402152fe04b7bf6d526c71e23d5"
+  },
+  {
+    "file": "Work-item-register.json",
+    "bytes": 172283,
+    "sha256": "adaa7c7c41c28833557092daa544044fd1e49e5439b457ec762e8c614f48554a"
+  },
+  {
+    "file": "Workflow-Diagrams.md",
+    "bytes": 3837,
+    "sha256": "3011a804adf1d226aa9716718a32a8eaa0dc3eb8a4f7fe936b2ac3e936e78ace"
+  },
+  {
+    "file": "evidence/Cross-app-feature-source.csv",
+    "bytes": 51900,
+    "sha256": "e035f78e45def04a5365100ebee5c07d4c679199ae3ee14ffd7e4a1db106dfbb"
+  },
+  {
+    "file": "evidence/Cross-app-route-source.csv",
+    "bytes": 3865,
+    "sha256": "bf2cfe4bef745726e4cbc0cbd491236e64dd00b4b9d007b7d3bcc4f0aa2863ff"
+  },
+  {
+    "file": "evidence/Feature-capability-source.csv",
+    "bytes": 77508,
+    "sha256": "439d85e7a9acf642a2582b6c089d90259c86db5f407d306950d890d0c6eaa3ee"
+  },
+  {
+    "file": "evidence/Inbound-PRD-source.json",
+    "bytes": 63205,
+    "sha256": "bf51fc6ca45eb58ff58a2f40a76ebe52457373ae21328c274918674ebfa74d91"
+  },
+  {
+    "file": "evidence/LMS-confirmed-decisions.json",
+    "bytes": 847,
+    "sha256": "b902d6c27f0ad9415043fc7c1c10fea0e0b62c9831127bf182ea5aad7c5d945f"
+  },
+  {
+    "file": "evidence/Meeting-requirements-source.json",
+    "bytes": 68625,
+    "sha256": "819e1389762ab8c92ed206abdfb9994db5b05e7e7418a4855738d26e94bed60c"
+  },
+  {
+    "file": "evidence/Organizational-role-templates.csv",
+    "bytes": 38255,
+    "sha256": "2fd601ebeb5d7c0743f8078638ee10b2da2517a5aa9068e28f40b501558e2ac0"
+  },
+  {
+    "file": "evidence/Role-access-source.csv",
+    "bytes": 7951,
+    "sha256": "d2b2c2e2d8c4c9d89c805f406d5c19d0ad6f9a4c685d1964522879e6082f379c"
+  },
+  {
+    "file": "evidence/Screen-purpose-source.csv",
+    "bytes": 322795,
+    "sha256": "609c10299e52666fe5a3a13d4a6f01bb52260af99b7e6aa026dc82240d67b267"
+  },
+  {
+    "file": "evidence/Source-Index.md",
+    "bytes": 3132,
+    "sha256": "2b299687cc8984c43dc8e5718d74dc76cf6c0ba8a88c5bdefbb726f001d3ba00"
+  },
+  {
+    "file": "evidence/Ticket-crosswalk-source.csv",
+    "bytes": 57983,
+    "sha256": "a1fd0713c688947ef6e5052f6ae740219460cb443c1283b9ec998f9d9e86624f"
+  },
+  {
+    "file": "phases/01-baseline-reconciliation-and-delivery-register.md",
+    "bytes": 7451,
+    "sha256": "52a60006740d5d0e54ff534587694835bf595048ced948ca7b06dc08e3c30085"
+  },
+  {
+    "file": "phases/02-shared-responsive-ui-login-and-navigation.md",
+    "bytes": 8397,
+    "sha256": "15b88b13fc03c8bcd25b843ce36d5c6f1fcf3dfce0323e0ec2cf642de0da69f9"
+  },
+  {
+    "file": "phases/03-roles-responsibilities-and-data-scopes.md",
+    "bytes": 8642,
+    "sha256": "3a2f6ed5c1feaa40d6c6d1393fcca5187b3ab0ac10c37d7836f748cfb3446dc8"
+  },
+  {
+    "file": "phases/04-my-work-approvals-and-notifications.md",
+    "bytes": 9835,
+    "sha256": "c19ad72a007bd209fc5ab5323c71ebc437b7bdaf843ff25345cba166e040fd30"
+  },
+  {
+    "file": "phases/05-catalog-stock-locations-bins-and-barcodes.md",
+    "bytes": 13081,
+    "sha256": "2ef7eb7fbc911bcaac4ee3948be6c723222f745c59683f95c856c7b937804112"
+  },
+  {
+    "file": "phases/06-purchasing-replenishment-and-vendors.md",
+    "bytes": 10790,
+    "sha256": "fa1308beae032a3de3efff009fda3f6b99925352c83db0c78dc2c0a130df26cd"
+  },
+  {
+    "file": "phases/07-inbound-and-physical-receipt.md",
+    "bytes": 12205,
+    "sha256": "9f66a70638f7373a0e312299d718ad2d1623c76bde7e40cdabbe19bf1ba1ff98"
+  },
+  {
+    "file": "phases/08-stock-transfers-and-movement-documents.md",
+    "bytes": 10470,
+    "sha256": "32ef3149a2e3aaa7b0f251a33c7b47d1a37c7d3a80a211830706a2c0501dd5e4"
+  },
+  {
+    "file": "phases/09-stock-audit-and-reconciliation.md",
+    "bytes": 9451,
+    "sha256": "b2b8668b247c366c8c426a90854719ec147db54682fde78aedcf30a64871c7ce"
+  },
+  {
+    "file": "phases/10-assembly-and-vendor-issues.md",
+    "bytes": 8484,
+    "sha256": "013217e4036213adca14c7844ff217d289018bafef94f5216bb5d847d7abb94d"
+  },
+  {
+    "file": "phases/11-outbound-prebooking-and-deliveries.md",
+    "bytes": 16235,
+    "sha256": "2ce5903ba9853d8a5bd249930af15b8309a6e8d5bef36282923fa73dfb970fd8"
+  },
+  {
+    "file": "phases/12-returns-secondhand-stock-and-complaints.md",
+    "bytes": 8159,
+    "sha256": "242c792f7751f46696bd975a10539270bf3a7d64dc0f4ecc454bda52c3c7c130"
+  },
+  {
+    "file": "phases/13-expenses.md",
+    "bytes": 7058,
+    "sha256": "0b1b6b22b83ff9a068be492ab18dc1d1255f969a8217908334edfbe61c8fa69a"
+  },
+  {
+    "file": "phases/14-vendor-finance-ledgers-discounts-credits-and-payments.md",
+    "bytes": 12538,
+    "sha256": "623f2260ef71a72334d6ddbb7b09ba0fa6ae6f0d1f6f8c6e41a4c16ec1307942"
+  },
+  {
+    "file": "phases/15-bank-pos-cash-and-customer-receivables.md",
+    "bytes": 10956,
+    "sha256": "b03f89634a8c34744c0c4ce2d008e09ed851646116a993298e0bff74d2836654"
+  },
+  {
+    "file": "phases/16-unified-learning-and-lms.md",
+    "bytes": 16101,
+    "sha256": "91b8cae37fed3182841c529163331902f4dbd62d7b9d4ba5c3763a6fd4f49ead"
+  },
+  {
+    "file": "phases/17-workshop-service-operations.md",
+    "bytes": 12156,
+    "sha256": "c18d65aec223b263d21d0b8ca28edce96d74ab1032ce9a9ac6e6e2674e20e27f"
+  },
+  {
+    "file": "phases/18-reports-forecasting-and-sheets-review.md",
+    "bytes": 11805,
+    "sha256": "1cea3ebf5d69d8ba95c74ec3d5086d0347fdf2fa58e99774b128cabfaa836c5a"
+  },
+  {
+    "file": "phases/19-integrations-central-users-settings-and-utilities.md",
+    "bytes": 11281,
+    "sha256": "b37c3ac29177f7fc4163198f9d7fb1159e3c94517259c42d7d0c4e404f66c9fb"
+  },
+  {
+    "file": "phases/20-end-to-end-acceptance-and-controlled-release.md",
+    "bytes": 8407,
+    "sha256": "fbee6f518ab42d3201364ff6ff71c9357d35bae5be6f27f9ba4bcd9cfe02dc7d"
+  }
+]
