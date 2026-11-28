@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
         select: {
           id: true, name: true, code: true, city: true, phone: true,
           whatsappNumber: true, isActive: true, paymentTermDays: true,
-          cdTermsDays: true, cdPercentage: true,
+          cdTermsDays: true, cdPercentage: true, zohoVendorId: true,
           // Carried-forward balance as of 1 Apr 2026. The detail route returns it because it
           // uses `include`; this `select` silently dropped it, so /vendors showed blank.
           openingBalance: true,
