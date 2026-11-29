@@ -13,6 +13,9 @@ import {
   X,
   ExternalLink,
   Building,
+  Search,
+  Check,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +55,12 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
     zohoBillNumber: string | null;
     zohoBillId: string | null;
   } | null>(null);
+
+  // Product search state per line item
+  const [activeSearchLineId, setActiveSearchLineId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [searchResults, setSearchResults] = useState<Array<{ id: string; name: string; sku: string }>>([]);
+  const [searchingProduct, setSearchingProduct] = useState(false);
 
   // Calculations
   const subTotal = lineItems.reduce((acc, li) => acc + (li.rate || 0) * (li.quantity || 0), 0);
@@ -137,8 +146,60 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
       gstPercent: 5,
       taxAmount: 0,
       total: 0,
+      matchedProductId: null,
+      matchedProductName: null,
+      matchedProductSku: null,
     };
     setLineItems((prev) => [...prev, newItem]);
+  };
+
+  const handleOpenProductSearch = (lineId: string, currentName: string) => {
+    setActiveSearchLineId(lineId);
+    setSearchQuery(currentName.slice(0, 25));
+    setSearchResults([]);
+    void triggerProductSearch(currentName.slice(0, 25));
+  };
+
+  const triggerProductSearch = async (query: string) => {
+    if (!query || query.trim().length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    setSearchingProduct(true);
+    try {
+      const res = await fetch(`/api/products/search?q=${encodeURIComponent(query.trim())}`);
+      const json = await res.json();
+      if (json.data && Array.isArray(json.data)) {
+        setSearchResults(
+          json.data.map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            sku: p.sku,
+          }))
+        );
+      }
+    } catch {
+      setSearchResults([]);
+    } finally {
+      setSearchingProduct(false);
+    }
+  };
+
+  const selectMatchedProduct = (lineId: string, product: { id: string; name: string; sku: string } | null) => {
+    if (!product) {
+      updateLineItem(lineId, {
+        matchedProductId: null,
+        matchedProductName: null,
+        matchedProductSku: null,
+      });
+    } else {
+      updateLineItem(lineId, {
+        matchedProductId: product.id,
+        matchedProductName: product.name,
+        matchedProductSku: product.sku,
+      });
+    }
+    setActiveSearchLineId(null);
   };
 
   const handleSaveAndPush = async () => {
@@ -491,31 +552,120 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                       <table className="w-full text-xs text-left">
                         <thead className="bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300 uppercase tracking-wider font-semibold border-b border-gray-200 dark:border-gray-700">
                           <tr>
-                            <th className="py-2.5 px-3">Item Description</th>
+                            <th className="py-2.5 px-3 min-w-[260px]">Item Description & DB Product Match</th>
                             <th className="py-2.5 px-2 w-24">HSN</th>
-                            <th className="py-2.5 px-2 w-20 text-right">Qty</th>
-                            <th className="py-2.5 px-2 w-28 text-right">Unit Rate (₹)</th>
+                            <th className="py-2.5 px-2 w-16 text-right">Qty</th>
+                            <th className="py-2.5 px-2 w-24 text-right">Unit Rate (₹)</th>
                             <th className="py-2.5 px-2 w-20 text-right">GST %</th>
                             <th className="py-2.5 px-2 w-24 text-right">Tax (₹)</th>
-                            <th className="py-2.5 px-3 w-28 text-right">Total (₹)</th>
+                            <th className="py-2.5 px-3 w-24 text-right">Total (₹)</th>
                             <th className="py-2.5 px-2 w-10 text-center"></th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200 dark:divide-gray-800 font-medium">
-                          {lineItems.map((li) => (
-                            <tr key={li.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/40">
-                              <td className="p-2">
-                                <Input
-                                  value={li.name}
-                                  onChange={(e) => updateLineItem(li.id!, { name: e.target.value })}
-                                  className="h-7 text-xs font-medium"
-                                />
-                                {li.matchedProductName && (
-                                  <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 truncate max-w-xs">
-                                    Catalog: {li.matchedProductName}
+                          {lineItems.map((li) => {
+                            const isSearchOpen = activeSearchLineId === li.id;
+
+                            return (
+                              <tr key={li.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/40">
+                                <td className="p-2 align-top">
+                                  <Input
+                                    value={li.name}
+                                    onChange={(e) => updateLineItem(li.id!, { name: e.target.value })}
+                                    className="h-7 text-xs font-medium"
+                                  />
+
+                                  {/* Matched Product Badge & Re-match Button */}
+                                  <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                    {li.matchedProductId ? (
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                        <Check className="h-3 w-3" />
+                                        <span className="font-mono font-semibold">{li.matchedProductSku || "SKU"}</span>:{" "}
+                                        <span className="truncate max-w-[140px]">{li.matchedProductName}</span>
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                        <Tag className="h-3 w-3" />
+                                        New Product (Auto-creates)
+                                      </span>
+                                    )}
+
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        isSearchOpen
+                                          ? setActiveSearchLineId(null)
+                                          : handleOpenProductSearch(li.id!, li.name)
+                                      }
+                                      className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 ml-1"
+                                    >
+                                      <Search className="h-2.5 w-2.5" />
+                                      {li.matchedProductId ? "Change match" : "Match to existing"}
+                                    </button>
                                   </div>
-                                )}
-                              </td>
+
+                                  {/* Inline Search Dropdown */}
+                                  {isSearchOpen && (
+                                    <div className="mt-2 p-2 bg-white dark:bg-gray-900 border border-blue-200 dark:border-blue-800 rounded shadow-md text-xs space-y-2">
+                                      <div className="flex items-center gap-1">
+                                        <Input
+                                          value={searchQuery}
+                                          onChange={(e) => {
+                                            setSearchQuery(e.target.value);
+                                            void triggerProductSearch(e.target.value);
+                                          }}
+                                          placeholder="Type SKU or product name..."
+                                          className="h-6 text-xs"
+                                          autoFocus
+                                        />
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => setActiveSearchLineId(null)}
+                                          className="h-6 w-6 p-0"
+                                        >
+                                          <X className="h-3 w-3" />
+                                        </Button>
+                                      </div>
+
+                                      {searchingProduct ? (
+                                        <div className="py-2 text-center text-gray-400 flex items-center justify-center gap-1">
+                                          <Loader2 className="h-3 w-3 animate-spin" />
+                                          <span>Searching catalog...</span>
+                                        </div>
+                                      ) : searchResults.length > 0 ? (
+                                        <div className="max-h-36 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
+                                          {searchResults.map((p) => (
+                                            <button
+                                              key={p.id}
+                                              type="button"
+                                              onClick={() => selectMatchedProduct(li.id!, p)}
+                                              className="w-full text-left p-1.5 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded flex items-center justify-between gap-2"
+                                            >
+                                              <span className="truncate">{p.name}</span>
+                                              <span className="font-mono text-[10px] text-gray-500">{p.sku}</span>
+                                            </button>
+                                          ))}
+                                        </div>
+                                      ) : searchQuery.length >= 2 ? (
+                                        <div className="py-1 text-center text-gray-400">
+                                          No matching products found
+                                        </div>
+                                      ) : null}
+
+                                      <div className="pt-1 border-t border-gray-100 dark:border-gray-800 flex justify-between items-center">
+                                        <button
+                                          type="button"
+                                          onClick={() => selectMatchedProduct(li.id!, null)}
+                                          className="text-[10px] text-amber-600 hover:underline"
+                                        >
+                                          Unlink (Treat as new product)
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </td>
                               <td className="p-2">
                                 <Input
                                   value={li.hsn || ""}
@@ -573,7 +723,8 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                                 </Button>
                               </td>
                             </tr>
-                          ))}
+                          );
+                        })}
                         </tbody>
                       </table>
                     </div>

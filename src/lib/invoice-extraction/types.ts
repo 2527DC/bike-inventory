@@ -9,6 +9,7 @@ export interface ExtractedInvoiceLineItem {
   total: number;
   matchedProductId?: string | null;
   matchedProductName?: string | null;
+  matchedProductSku?: string | null;
 }
 
 export interface ExtractedVendorInvoice {
