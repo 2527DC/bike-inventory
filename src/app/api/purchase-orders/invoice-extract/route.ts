@@ -8,6 +8,7 @@ import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { createLogger } from "@/lib/logger";
 import { toAiErrorResponse, aiErrorKind } from "@/lib/ai";
 import { parseVendorInvoiceWithAI } from "@/lib/invoice-extraction/parse";
+import { matchLineItemsToProducts } from "@/lib/invoice-extraction/match-products";
 
 const log = createLogger("purchase-orders:invoice-extract");
 
@@ -70,33 +71,17 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. Try matching line items with existing catalog products
-    const productNames = extracted.lineItems.map((li) => li.name).filter(Boolean);
-    const existingProducts = productNames.length > 0 ? await prisma.product.findMany({
-      where: {
-        OR: [
-          ...productNames.map((name) => ({ name: { contains: name.slice(0, 15), mode: "insensitive" as const } })),
-          ...extracted.lineItems
-            .map((li) => li.name.split(" ")[0])
-            .filter((firstWord) => firstWord.length > 3)
-            .map((word) => ({ name: { contains: word, mode: "insensitive" as const } })),
-        ],
-      },
-      select: { id: true, name: true, sku: true },
-      take: 50,
-    }) : [];
+    // 2. Match line items to existing catalog products (rules + AI semantic matching)
+    const productNames = extracted.lineItems.map((li) => li.name || "");
+    const matchResults = await matchLineItemsToProducts(productNames, matchedVendor?.id);
 
-    const enrichedLineItems = extracted.lineItems.map((li) => {
-      const match = existingProducts.find((p) => {
-        const pName = p.name.toLowerCase();
-        const liName = li.name.toLowerCase();
-        return pName === liName || liName.includes(pName) || pName.includes(liName);
-      });
-
+    const enrichedLineItems = extracted.lineItems.map((li, idx) => {
+      const match = matchResults[idx];
       return {
         ...li,
-        matchedProductId: match ? match.id : null,
-        matchedProductName: match ? match.name : null,
+        matchedProductId: match?.matchedProductId || null,
+        matchedProductName: match?.matchedProductName || null,
+        matchedProductSku: match?.matchedProductSku || null,
       };
     });
 

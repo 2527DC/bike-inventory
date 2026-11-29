@@ -167,9 +167,25 @@ export async function POST(req: NextRequest) {
               );
               const color = colorMatch ? colorMatch[1].toUpperCase() : undefined;
 
+              // Check if SKU already exists locally before inserting
+              const proposedSku = matchedZoho.sku || extractedSku;
+              if (proposedSku) {
+                const existingBySku = await prisma.product.findUnique({
+                  where: { sku: proposedSku },
+                  select: { id: true, zohoItemId: true },
+                });
+                if (existingBySku) {
+                  return {
+                    ...li,
+                    matchedProductId: existingBySku.id,
+                    zohoItemId: existingBySku.zohoItemId || zohoItemId,
+                  };
+                }
+              }
+
               const createdProduct = await prisma.product.create({
                 data: {
-                  sku: matchedZoho.sku || extractedSku || `SKU-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                  sku: proposedSku || `SKU-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
                   name: matchedZoho.name || li.name.trim(),
                   zohoItemId: matchedZoho.item_id,
                   costPrice: li.rate || matchedZoho.purchase_rate || 0,
