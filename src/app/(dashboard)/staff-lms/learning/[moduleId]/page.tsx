@@ -27,7 +27,7 @@ export default async function ModulePage({ params }: { params: Promise<{ moduleI
     },
   });
 
-  if (!mod) redirect('/learn');
+  if (!mod) redirect('/staff-lms/learning');
 
   const prog = mod.progress[0];
   const currentIdx = mod.level.lessons.findIndex((m) => m.id === moduleId);
@@ -66,7 +66,7 @@ export default async function ModulePage({ params }: { params: Promise<{ moduleI
     }
   }
 
-  if (!isUnlocked) redirect('/learn');
+  if (!isUnlocked) redirect('/staff-lms/learning');
 
   const data = {
     id: mod.id,
@@ -80,7 +80,6 @@ export default async function ModulePage({ params }: { params: Promise<{ moduleI
       id: q.id,
       question: q.question,
       options: q.options as string[],
-      correct_index: q.correctIndex,
       explanation: q.explanation,
     })),
     progress: prog ? {

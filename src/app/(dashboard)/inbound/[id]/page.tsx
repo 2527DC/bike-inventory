@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { WorkbenchHeader } from "@/components/ui/workbench";
+import { SupervisorHelpButton } from "@/components/ui/supervisor-help-button";
 import { usePermissions } from "@/lib/use-permissions";
 import { useWarehouses } from "@/hooks/use-sites";
 import { apiTry } from "@/lib/api-client";
@@ -525,6 +526,14 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
           <span className="tabular-nums">
             Vendor Bill: <span className="font-mono font-medium text-slate-700">{shipment.billNo}</span>
           </span>
+        }
+        actions={
+          <SupervisorHelpButton
+            moduleKey="inbound"
+            recordId={shipment.id}
+            recordRef={shipment.shipmentNo}
+            onResolved={() => { void refreshShipment(); }}
+          />
         }
       />
 

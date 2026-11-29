@@ -11,7 +11,6 @@ type Question = {
   id: string;
   question: string;
   options: string[];
-  correct_index: number;
   explanation: string | null;
 };
 
@@ -54,13 +53,13 @@ export function WeeklyTestClient({ test }: { test: TestData }) {
     if (answers.some((a) => a === null)) return;
     setSaving(true);
     try {
-      const res = await apiFetch('/api/staff-lms/weekly-tests', {
+      const res = await apiFetch(`/api/staff-lms/learning/weekly-tests/${test.id}/attempts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'submit', test_id: test.id, answers }),
+        body: JSON.stringify({ answers }),
       });
-      const data = await res.json();
-      setResult(data);
+      const json = await res.json();
+      setResult(json?.data ?? json);
     } catch (e: any) {
       setError(e.message);
     }
@@ -79,7 +78,7 @@ export function WeeklyTestClient({ test }: { test: TestData }) {
     return (
       <div className="space-y-4">
         <ErrorToast message={error} onClose={() => setError(null)} />
-        <Link href="/learn" className="inline-flex items-center gap-1 text-sm text-gray-500">
+        <Link href="/staff-lms/learn" className="inline-flex items-center gap-1 text-sm text-gray-500">
           <ArrowLeft size={16} /> Back to Course
         </Link>
 
@@ -181,7 +180,7 @@ export function WeeklyTestClient({ test }: { test: TestData }) {
               <RotateCcw size={16} /> Retry
             </button>
           )}
-          <Link href="/learn" className="flex-1 py-3 bg-blue-600 text-white rounded-2xl font-semibold text-sm flex items-center justify-center gap-2">
+          <Link href="/staff-lms/learn" className="flex-1 py-3 bg-blue-600 text-white rounded-2xl font-semibold text-sm flex items-center justify-center gap-2">
             Back to Course <ChevronRight size={16} />
           </Link>
         </div>

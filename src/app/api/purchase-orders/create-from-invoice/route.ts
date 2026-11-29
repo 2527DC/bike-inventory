@@ -4,7 +4,7 @@ export const maxDuration = 60;
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
-import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { requireAnyFeature, AuthError } from "@/lib/auth-helpers";
 import { createLogger } from "@/lib/logger";
 import { getBooks } from "@/lib/integrations";
 import { createPurchaseOrder } from "@/lib/purchase-orders/create";
@@ -42,7 +42,10 @@ interface RequestBody {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireFeature("purchase_orders", "create");
+    const user = await requireAnyFeature([
+      { module: "purchase_orders", action: "create" },
+      { module: "inbound", action: "create" },
+    ]);
     const body = (await req.json()) as RequestBody;
 
     const {
@@ -72,83 +75,124 @@ export async function POST(req: NextRequest) {
     });
     if (!vendor) return errorResponse("Selected vendor not found in database", 404);
 
+    // Prevent duplicate PO/VendorBill creation on retry for the same vendor + invoice number.
+    const existingBill = await prisma.vendorBill.findUnique({
+      where: {
+        vendorId_billNo: {
+          vendorId: vendor.id,
+          billNo: invoiceNumber.trim(),
+        },
+      },
+      select: { id: true, purchaseOrderId: true, amount: true, notes: true },
+    });
+    if (existingBill) {
+      if (Math.abs(existingBill.amount - totals.grandTotal) > 1) {
+        return errorResponse(
+          `Invoice "${invoiceNumber.trim()}" already exists for ${vendor.name} with amount ₹${existingBill.amount.toFixed(2)} (incoming ₹${totals.grandTotal.toFixed(2)}).`,
+          409
+        );
+      }
+      if (existingBill.purchaseOrderId) {
+        const existingPo = await prisma.purchaseOrder.findUnique({
+          where: { id: existingBill.purchaseOrderId },
+          select: { id: true, poNumber: true },
+        });
+        if (existingPo) {
+          return successResponse({
+            purchaseOrderId: existingPo.id,
+            poNumber: existingPo.poNumber,
+            vendorBillId: existingBill.id,
+            zohoBillId: null,
+            zohoBillNumber: null,
+            notice: `Invoice "${invoiceNumber.trim()}" was already imported to PO ${existingPo.poNumber}.`,
+          });
+        }
+      }
+    }
+
     let zohoBillId: string | null = null;
     let zohoBillNumber: string | null = null;
     let zohoNotice: string | null = null;
     let activeZohoVendorId = vendor.zohoVendorId;
 
-    // ─── 0. Resolve or Auto-Create Products in Local DB ─────────────────────────
+    // ─── 0. Resolve Local Products & Match Zoho SKUs (prioritise SKU -> item_id) ────
     const zoho = await getBooks();
     const defaultCat = await prisma.category.findFirst({ where: { isActive: true } });
     const defaultBrand = await prisma.brand.findFirst({ where: { isActive: true } });
 
     const processedLineItems = await Promise.all(
       lineItems.map(async (li) => {
-        let productId = li.matchedProductId;
-        let zohoItemId: string | undefined;
-
-        // Try extracting SKU from item description (e.g. "10190", "10223" or similar code)
         const skuMatch = li.name.match(/\b(10\d{3})\b/) || li.name.match(/\b([A-Z0-9]{4,10})\b/);
         const extractedSku = skuMatch ? skuMatch[1] : undefined;
 
-        if (productId) {
-          const existing = await prisma.product.findUnique({
-            where: { id: productId },
-            select: { id: true, zohoItemId: true },
-          });
-          if (existing) {
-            return {
-              ...li,
-              matchedProductId: existing.id,
-              zohoItemId: existing.zohoItemId || undefined,
-            };
-          }
-        }
-
-        // Search local product by SKU or name
-        let product = extractedSku
-          ? await prisma.product.findFirst({
-              where: { sku: extractedSku },
-              select: { id: true, zohoItemId: true },
+        let localProduct = li.matchedProductId
+          ? await prisma.product.findUnique({
+              where: { id: li.matchedProductId },
+              select: { id: true, sku: true, name: true, zohoItemId: true },
             })
           : null;
 
-        if (!product) {
-          product = await prisma.product.findFirst({
+        if (!localProduct && extractedSku) {
+          localProduct = await prisma.product.findFirst({
+            where: { sku: { equals: extractedSku, mode: "insensitive" } },
+            select: { id: true, sku: true, name: true, zohoItemId: true },
+          });
+        }
+        if (!localProduct) {
+          localProduct = await prisma.product.findFirst({
             where: { name: { equals: li.name.trim(), mode: "insensitive" } },
-            select: { id: true, zohoItemId: true },
+            select: { id: true, sku: true, name: true, zohoItemId: true },
           });
         }
 
-        if (product) {
+        if (localProduct?.zohoItemId) {
           return {
             ...li,
-            matchedProductId: product.id,
-            zohoItemId: product.zohoItemId || undefined,
+            matchedProductId: localProduct.id,
+            zohoItemId: localProduct.zohoItemId,
           };
         }
 
-        // Product not in local DB: Search in Zoho Books items catalog
+        // Resolve Zoho SKU/item_id even when localProduct exists without zohoItemId yet
+        const skuNeedle = (localProduct?.sku || extractedSku)?.trim();
+        let resolvedZohoItemId: string | undefined;
+
         if (zoho) {
           try {
-            const searchText = extractedSku || li.name.trim();
-            const zRes = await (zoho as any).apiCall(
-              "GET",
-              `/items?search_text=${encodeURIComponent(searchText)}&per_page=5`,
-              undefined,
-              "items.list"
-            );
-            const zItems = zRes?.items || [];
-            const matchedZoho = zItems.find(
-              (it: any) =>
-                (extractedSku && it.sku === extractedSku) ||
-                it.name.trim().toLowerCase() === li.name.trim().toLowerCase()
-            ) || zItems[0];
+            const zItems = await zoho.searchItems({
+              sku: skuNeedle,
+              searchText: localProduct?.name || li.name.trim(),
+            });
+            const skuLower = skuNeedle?.toLowerCase();
+            const nameLower = (localProduct?.name || li.name).trim().toLowerCase();
+            const matchedZoho =
+              (skuLower ? zItems.find((it) => (it.sku || "").trim().toLowerCase() === skuLower) : undefined) ||
+              zItems.find((it) => it.name.trim().toLowerCase() === nameLower) ||
+              zItems[0];
 
             if (matchedZoho) {
-              zohoItemId = matchedZoho.item_id;
+              resolvedZohoItemId = matchedZoho.item_id;
 
-              // Check if already linked locally by zohoItemId
+              if (localProduct) {
+                await prisma.product
+                  .update({
+                    where: { id: localProduct.id },
+                    data: { zohoItemId: resolvedZohoItemId },
+                  })
+                  .catch((err) => {
+                    log.warn("failed saving resolved zohoItemId onto local product", {
+                      productId: localProduct!.id,
+                      zohoItemId: resolvedZohoItemId,
+                      error: err instanceof Error ? err.message : String(err),
+                    });
+                  });
+                return {
+                  ...li,
+                  matchedProductId: localProduct.id,
+                  zohoItemId: resolvedZohoItemId,
+                };
+              }
+
               const existingByZoho = await prisma.product.findFirst({
                 where: { zohoItemId: matchedZoho.item_id },
                 select: { id: true },
@@ -157,11 +201,10 @@ export async function POST(req: NextRequest) {
                 return {
                   ...li,
                   matchedProductId: existingByZoho.id,
-                  zohoItemId,
+                  zohoItemId: resolvedZohoItemId,
                 };
               }
 
-              // Extract color if present in name (e.g. RED, GRN, BLK, WHT, BLU)
               const colorMatch = (matchedZoho.name || li.name).match(
                 /\b(RED|GREEN|GRN|BLACK|BLK|WHITE|WHT|BLUE|BLU|GREY|YELLOW|ORANGE)\b/i
               );
@@ -173,7 +216,7 @@ export async function POST(req: NextRequest) {
                   name: matchedZoho.name || li.name.trim(),
                   zohoItemId: matchedZoho.item_id,
                   costPrice: li.rate || matchedZoho.purchase_rate || 0,
-                  sellingPrice: matchedZoho.rate || (li.rate * 1.3),
+                  sellingPrice: matchedZoho.rate || li.rate * 1.3,
                   hsnCode: li.hsn || matchedZoho.hsn_or_sac || "87116090",
                   categoryId: defaultCat?.id || "cmupdcntw002albmepjpxnwy2",
                   brandId: defaultBrand?.id || "br10998253bc9a1ab9f6296",
@@ -191,7 +234,7 @@ export async function POST(req: NextRequest) {
               return {
                 ...li,
                 matchedProductId: createdProduct.id,
-                zohoItemId,
+                zohoItemId: resolvedZohoItemId,
               };
             }
           } catch (itemErr) {
@@ -202,7 +245,11 @@ export async function POST(req: NextRequest) {
           }
         }
 
-        return { ...li, matchedProductId: null, zohoItemId: undefined };
+        return {
+          ...li,
+          matchedProductId: localProduct?.id ?? null,
+          zohoItemId: resolvedZohoItemId,
+        };
       })
     );
 
@@ -333,23 +380,33 @@ export async function POST(req: NextRequest) {
         });
         const msg = zohoErr instanceof Error ? zohoErr.message : "Zoho Books API error";
 
-        // If bill already exists in Zoho Books, attempt to look it up and link it
+        // If bill already exists in Zoho Books, verify BOTH vendor_id and total before linking
         if ((/already exists/i.test(msg) || /already been created/i.test(msg) || /already created/i.test(msg)) && zoho) {
           try {
-            log.info("bill already exists in Zoho Books; finding existing bill to link", {
+            log.info("bill already exists in Zoho Books; finding matching bill for vendor", {
               billNo: invoiceNumber.trim(),
+              vendorId: activeZohoVendorId,
             });
-            const zBills = await (zoho as any).apiCall(
-              "GET",
-              `/bills?bill_number=${encodeURIComponent(invoiceNumber.trim())}`,
-              undefined,
-              "bills.list"
-            );
+            const zBills = await zoho.searchBills({
+              billNumber: invoiceNumber.trim(),
+              vendorId: activeZohoVendorId ?? undefined,
+            });
             const existingZohoBill = (zBills?.bills || []).find(
-              (b: any) => b.bill_number?.trim().toLowerCase() === invoiceNumber.trim().toLowerCase()
-            ) || zBills?.bills?.[0];
+              (b) =>
+                b.bill_number?.trim().toLowerCase() === invoiceNumber.trim().toLowerCase() &&
+                (!b.vendor_id || b.vendor_id === activeZohoVendorId)
+            );
 
             if (existingZohoBill?.bill_id) {
+              if (
+                existingZohoBill.total !== undefined &&
+                Math.abs(Number(existingZohoBill.total) - totals.grandTotal) > 1
+              ) {
+                return errorResponse(
+                  `Bill "${invoiceNumber.trim()}" exists in Zoho Books for this vendor with total ₹${Number(existingZohoBill.total).toFixed(2)} vs uploaded ₹${totals.grandTotal.toFixed(2)}. Resolve mismatch before linking.`,
+                  409
+                );
+              }
               zohoBillId = existingZohoBill.bill_id;
               zohoBillNumber = existingZohoBill.bill_number;
               zohoNotice = `Bill "${zohoBillNumber}" already exists in Zoho Books and was linked.`;
@@ -394,15 +451,6 @@ export async function POST(req: NextRequest) {
       calculatedDueDate = new Date(invoiceDate);
       calculatedDueDate.setDate(calculatedDueDate.getDate() + (vendor.paymentTermDays || 30));
     }
-
-    const existingBill = await prisma.vendorBill.findUnique({
-      where: {
-        vendorId_billNo: {
-          vendorId: vendor.id,
-          billNo: invoiceNumber.trim(),
-        },
-      },
-    });
 
     let vendorBill;
     if (existingBill) {

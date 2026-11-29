@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { userCan } from "@/lib/rbac";
 import { getInventory } from "@/lib/integrations";
 import type { ZohoItem } from "@/lib/integrations/inventory";
 import { getTodayIST } from "@/lib/services/timezone";
@@ -34,7 +35,7 @@ export interface StockPreviewItem {
   categoryStatus: "existing" | "new";
   status: "new" | "update";
   zohoStatus: "active" | "inactive";
-  costPrice: number;
+  costPrice?: number;
   sellingPrice: number;
   gstRate: number;
   hsnCode?: string;
@@ -307,7 +308,8 @@ async function getZohoActiveCatalog(requestedSyncMode: "cache" | "delta" | "full
  */
 export async function GET(req: NextRequest) {
   try {
-    await requireFeature("stock", "fetch");
+    const authUser = await requireFeature("stock", "fetch");
+    const canSeeCost = await userCan(authUser.id, "cost_price", "view");
 
     const { searchParams } = new URL(req.url);
 
@@ -445,7 +447,7 @@ export async function GET(req: NextRequest) {
           categoryStatus,
           status,
           zohoStatus,
-          costPrice: item.purchase_rate ?? 0,
+          ...(canSeeCost ? { costPrice: item.purchase_rate ?? 0 } : {}),
           sellingPrice: item.rate ?? 0,
           gstRate: (item.tax_percentage && item.tax_percentage > 0 ? item.tax_percentage : prefGst) ?? 18,
           hsnCode: item.hsn_or_sac?.trim() || undefined,
@@ -587,7 +589,7 @@ export async function GET(req: NextRequest) {
         categoryStatus,
         status,
         zohoStatus: "active",
-        costPrice: item.purchase_rate ?? 0,
+        ...(canSeeCost ? { costPrice: item.purchase_rate ?? 0 } : {}),
         sellingPrice: item.rate ?? 0,
         gstRate: (item.tax_percentage && item.tax_percentage > 0 ? item.tax_percentage : prefGst) ?? 18,
         hsnCode: item.hsn_or_sac?.trim() || undefined,

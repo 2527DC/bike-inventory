@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, Share2, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -311,9 +312,17 @@ function InwardsEODReport() {
 }
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { data: session } = useSession();
   const { role, can, loading: permsLoading } = usePermissions();
   const userName = session?.user?.name || "User";
+
+  useEffect(() => {
+    if (permsLoading) return;
+    if (!can("dashboard", "view") && can("work", "view")) {
+      router.replace("/work");
+    }
+  }, [permsLoading, can, router]);
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);

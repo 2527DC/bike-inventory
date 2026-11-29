@@ -57,13 +57,31 @@ export async function POST(req: NextRequest) {
     const result = await prisma.$transaction(async (tx) => {
       const cdDiscount = data.cdDiscountAmount || 0;
 
-      // Validate all bill balances BEFORE creating payments
+      if (allocations.length > 0) {
+        const allocatedSum = allocations.reduce((sum, a) => sum + a.amount, 0);
+        if (Math.abs(allocatedSum - data.amount) > 0.01) {
+          throw new Error(
+            `Payment amount ₹${data.amount.toFixed(2)} must equal sum of bill allocations (₹${allocatedSum.toFixed(2)})`
+          );
+        }
+        if (allocations.length > 1 && cdDiscount > 0) {
+          throw new Error("Cash discount can only be applied on single-bill payments");
+        }
+      }
+
+      // Validate all bill ownership & balances BEFORE creating payments
       for (const alloc of allocations) {
         const bill = await tx.vendorBill.findUnique({ where: { id: alloc.billId } });
         if (!bill) throw new Error(`Bill not found: ${alloc.billId}`);
+        if (bill.vendorId !== data.vendorId) {
+          throw new Error(`Bill ${bill.billNo} does not belong to the selected vendor`);
+        }
         const remaining = bill.amount - bill.paidAmount;
-        if (alloc.amount > remaining + 0.01) {
-          throw new Error(`Payment ₹${alloc.amount} exceeds bill ${bill.billNo} remaining ₹${remaining}`);
+        const allocCd = allocations.length === 1 ? cdDiscount : 0;
+        if (alloc.amount + allocCd > remaining + 0.01) {
+          throw new Error(
+            `Payment + CD (₹${(alloc.amount + allocCd).toFixed(2)}) exceeds bill ${bill.billNo} remaining ₹${remaining.toFixed(2)}`
+          );
         }
       }
 
@@ -71,8 +89,11 @@ export async function POST(req: NextRequest) {
       if (data.creditId) {
         const credit = await tx.vendorCredit.findUnique({ where: { id: data.creditId } });
         if (!credit) throw new Error("Credit not found");
+        if (credit.vendorId !== data.vendorId) {
+          throw new Error("Credit note does not belong to the selected vendor");
+        }
         const creditRemaining = credit.amount - credit.usedAmount;
-        if (data.amount > creditRemaining) {
+        if (data.amount > creditRemaining + 0.01) {
           throw new Error(`Exceeds credit balance. Available: ${creditRemaining}`);
         }
       }

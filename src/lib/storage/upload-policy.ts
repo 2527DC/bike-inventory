@@ -24,6 +24,8 @@ export const ALLOWED_PREFIXES = [
   // server-side today by src/lib/brand-ledger/uploads.ts, which bypasses this allowlist; the
   // entry is here so a later presigned path stays consistent with it — see PREFIX_TYPES.
   "ledger/",
+  // Supervisor help attachments (Q6): screen capture + voice audio note recorded on Transfer/Audit.
+  "supervisor-help/",
 ];
 
 /** Videos are compressed client-side; this is a hard backstop, not the expected size. */
@@ -73,6 +75,7 @@ const PREFIX_TYPES: Record<string, (contentType: string) => boolean> = {
     t === "application/vnd.ms-excel" ||
     t === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
     t === "application/json",
+  "supervisor-help/": (t) => t.startsWith("image/") || t.startsWith("audio/"),
 };
 
 /**

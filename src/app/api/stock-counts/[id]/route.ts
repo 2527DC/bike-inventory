@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
 import { stockCountUpdateSchema } from "@/lib/validations";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
-import { userCan } from "@/lib/rbac";
+import { userCan, assertApprovalHierarchy } from "@/lib/rbac";
 import { logActivity } from "@/lib/activity-log";
 import { recordApprovalEvent } from "@/lib/approvals/events";
 import { syncBinStock } from "@/lib/units";
@@ -190,20 +190,17 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       if (!canApprove) {
         return errorResponse("You do not have permission to approve or reject stock counts", 403);
       }
-      // ─── THE SELF-APPROVAL BLOCK IS GONE (plan 1709, R23, Q15) ────────────────────────
-      //
-      // It used to refuse here: "You cannot approve or reject your own stock count."
-      // Separation of duties is a good instinct and the wrong rule for this shop. The owner's
-      // answer to Q15 is that ANYONE whose role holds `approve` may approve, INCLUDING their
-      // own record — a store with two people on shift cannot wait for a third to sign off a
-      // count that is already done, and the practical effect of the block was audits sitting
-      // COMPLETED for days, which is worse evidence than one signed by its counter.
-      //
-      // What did NOT change: `approve` is still a grant an admin decides who holds, applying
-      // the counts to live stock still needs `stock_correction.approve` below, and every
-      // approval writes an ApprovalEvent naming the approver — so a person signing off their
-      // own work is recorded as having done exactly that, and the approver-error rate (R26)
-      // counts corrections against them like anybody else's.
+      if (isAssignee) {
+        log.warn("stock audit self-approval blocked", { stockCountId: id, userId: user.id });
+        return errorResponse(
+          "Self-approval is blocked: you cannot approve or reject a stock audit assigned to you.",
+          403
+        );
+      }
+      const tierCheck = await assertApprovalHierarchy(user.id, existing.assignedToId);
+      if (!tierCheck.ok) {
+        return errorResponse(tierCheck.error, 403);
+      }
     } else if (!isAssignee) {
       // Starting, counting and completing belong to the person doing the counting — an
       // approver reaching in would overwrite the counter's numbers under their name.
@@ -274,6 +271,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // overwrote every other bin's stock with this bin's count.
     let correctionTarget: CorrectionTarget | null = null;
     if (applyToStock) {
+      const adjustmentReason = (data.notes ?? existing.notes ?? "").trim();
+      if (!adjustmentReason) {
+        return errorResponse(
+          "Provide an adjustment reason in notes before applying count corrections to live stock.",
+          400
+        );
+      }
       if (!existing.binId || !existing.warehouseId) {
         log.warn("apply to stock refused: audit has no bin", {
           stockCountId: id,

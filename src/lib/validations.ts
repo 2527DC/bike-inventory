@@ -395,6 +395,7 @@ export const roleCreateSchema = z.object({
     .regex(/^[A-Za-z][A-Za-z0-9_ -]*$/, "Key must start with a letter"),
   name: z.string().min(1, "Name is required").max(60),
   description: z.string().max(300).optional(),
+  hierarchyLevel: z.number().int().min(1).max(3).optional(),
   permissionIds: z.array(z.string()).optional(),
 });
 
@@ -402,6 +403,7 @@ export const roleUpdateSchema = z.object({
   name: z.string().min(1).max(60).optional(),
   description: z.string().max(300).nullable().optional(),
   isActive: z.boolean().optional(),
+  hierarchyLevel: z.number().int().min(1).max(3).optional(),
   // The complete desired grant set. Omit to leave grants untouched.
   permissionIds: z.array(z.string()).optional(),
 });
@@ -1240,6 +1242,12 @@ export const storeSchema = z.object({
   stateCode: z
     .string()
     .regex(/^[0-9]{2}$/, "State code is the first two digits of the GSTIN, e.g. 29")
+    .optional()
+    .or(z.literal("")),
+  zohoOrganizationId: z
+    .string()
+    .trim()
+    .max(40, "Zoho Organization ID is too long")
     .optional()
     .or(z.literal("")),
 });

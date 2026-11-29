@@ -6,28 +6,29 @@ import { SkeletonList } from "@/components/ui/skeleton";
 import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 
 interface StockValueData {
+  canSeeCost?: boolean;
   totalItems: number;
   totalProducts: number;
-  totalCostValue: number;
+  totalCostValue: number | null;
   totalSellingValue: number;
   totalMrpValue: number;
   totalInTransitQty: number;
-  totalInTransitValue: number;
+  totalInTransitValue: number | null;
   totalOutwardQty: number;
-  totalOutwardValue: number;
-  effectiveCostValue: number;
+  totalOutwardValue: number | null;
+  effectiveCostValue: number | null;
   effectiveQty: number;
   breakdown: Array<{
     name: string;
     count: number;
     qty: number;
-    costValue: number;
+    costValue: number | null;
     sellingValue: number;
     mrpValue: number;
     inTransitQty: number;
-    inTransitValue: number;
+    inTransitValue: number | null;
     outwardQty: number;
-    outwardValue: number;
+    outwardValue: number | null;
   }>;
 }
 
@@ -72,43 +73,47 @@ export default function StockValuePage() {
 
       {data && (
         <div className="space-y-3">
-          {/* Effective Stock Value Hero */}
-          <div className="rounded-lg border border-slate-200 border-l-4 border-l-slate-900 bg-white p-4 sm:p-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">
-              Effective Stock Value
-            </p>
-            <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums tracking-tight mt-1">
-              {fmt(data.effectiveCostValue)}
-            </p>
-            <p className="text-xs text-slate-500 mt-1 tabular-nums">
-              {data.effectiveQty.toLocaleString("en-IN")} units (current + in-transit − outward pending)
-            </p>
-          </div>
+          {data.effectiveCostValue !== null && (
+            <>
+              {/* Effective Stock Value Hero */}
+              <div className="rounded-lg border border-slate-200 border-l-4 border-l-slate-900 bg-white p-4 sm:p-5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">
+                  Effective Stock Value
+                </p>
+                <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums tracking-tight mt-1">
+                  {fmt(data.effectiveCostValue)}
+                </p>
+                <p className="text-xs text-slate-500 mt-1 tabular-nums">
+                  {data.effectiveQty.toLocaleString("en-IN")} units (current + in-transit − outward pending)
+                </p>
+              </div>
 
-          {/* Formula Breakdown & Selling / MRP */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <KpiTile
-              label="Current Stock"
-              value={fmt(data.totalCostValue)}
-              hint={`${data.totalItems.toLocaleString("en-IN")} units`}
-              tone="info"
-              icon={<Package className="h-4 w-4" />}
-            />
-            <KpiTile
-              label="+ In Transit (Inbound)"
-              value={`+ ${fmt(data.totalInTransitValue)}`}
-              hint={`${data.totalInTransitQty.toLocaleString("en-IN")} units arriving`}
-              tone="warning"
-              icon={<TrendingUp className="h-4 w-4" />}
-            />
-            <KpiTile
-              label="− Outward Pending"
-              value={`− ${fmt(data.totalOutwardValue)}`}
-              hint={`${data.totalOutwardQty.toLocaleString("en-IN")} units to dispatch`}
-              tone="danger"
-              icon={<TrendingDown className="h-4 w-4" />}
-            />
-          </div>
+              {/* Formula Breakdown & Selling / MRP */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <KpiTile
+                  label="Current Stock"
+                  value={fmt(data.totalCostValue ?? 0)}
+                  hint={`${data.totalItems.toLocaleString("en-IN")} units`}
+                  tone="info"
+                  icon={<Package className="h-4 w-4" />}
+                />
+                <KpiTile
+                  label="+ In Transit (Inbound)"
+                  value={`+ ${fmt(data.totalInTransitValue ?? 0)}`}
+                  hint={`${data.totalInTransitQty.toLocaleString("en-IN")} units arriving`}
+                  tone="warning"
+                  icon={<TrendingUp className="h-4 w-4" />}
+                />
+                <KpiTile
+                  label="− Outward Pending"
+                  value={`− ${fmt(data.totalOutwardValue ?? 0)}`}
+                  hint={`${data.totalOutwardQty.toLocaleString("en-IN")} units to dispatch`}
+                  tone="danger"
+                  icon={<TrendingDown className="h-4 w-4" />}
+                />
+              </div>
+            </>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <KpiTile
@@ -170,9 +175,11 @@ export default function StockValuePage() {
                 </span>
               </div>
               <div className="flex flex-wrap gap-4 text-xs font-medium">
-                <span className="text-slate-800 tabular-nums">
-                  Cost: <strong>{fmt(group.costValue)}</strong>
-                </span>
+                {group.costValue !== null && (
+                  <span className="text-slate-800 tabular-nums">
+                    Cost: <strong>{fmt(group.costValue)}</strong>
+                  </span>
+                )}
                 <span className="text-green-700 tabular-nums">
                   Sell: <strong>{fmt(group.sellingValue)}</strong>
                 </span>

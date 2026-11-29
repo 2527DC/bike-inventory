@@ -68,7 +68,7 @@ export default function PriceCorrectionPage() {
     // Wait for the grants before deciding. Redirecting while permsLoading is true bounces
     // every user off the page on first paint, including those who may open it.
     if (permsLoading) return;
-    if (!canView("stock")) {
+    if (!canView("stock") || !canView("cost_price")) {
       router.replace("/more");
       return;
     }
@@ -135,7 +135,7 @@ export default function PriceCorrectionPage() {
     : items;
 
   if (permsLoading) return null;
-  if (!canView("stock")) return null;
+  if (!canView("stock") || !canView("cost_price")) return null;
 
   return (
     <div className="space-y-4 pb-8">

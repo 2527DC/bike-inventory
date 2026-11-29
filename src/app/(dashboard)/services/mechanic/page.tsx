@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { useSession } from "next-auth/react";
 import { Search, RefreshCw, Loader2, Wrench } from "lucide-react";
 import JobCard from "@/components/services/JobCard";
 import StatusFilter from "@/components/services/StatusFilter";
@@ -34,10 +35,12 @@ type Job = {
 };
 
 export default function MechanicPage() {
+  const { data: session, status: sessionStatus } = useSession();
+  const mechId = (session?.user as { userId?: string; id?: string } | undefined)?.userId ??
+    (session?.user as { id?: string } | undefined)?.id ?? null;
   const [jobs, setJobs] = useState<Job[]>([]);
   const [filter, setFilter] = useState<string | null>("RECEIVED");
   const [loading, setLoading] = useState(true);
-  const [mechId, setMechId] = useState<string | null>(null);
   const [partsJobId, setPartsJobId] = useState<string | null>(null);
   const [partsInitialAmount, setPartsInitialAmount] = useState<number | null>(null);
   const [isHoldAction, setIsHoldAction] = useState(false);
@@ -45,21 +48,11 @@ export default function MechanicPage() {
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<Job[] | null>(null);
 
-  // Fetch current user once
-  useEffect(() => {
-    fetch("/api/auth/me").then(async (res) => {
-      if (res.ok) {
-        const data = await res.json();
-        if (data.user) setMechId(data.user.id);
-      } else {
-        const err = await res.json().catch(() => ({ error: "Failed to load user" }));
-        setError(err.error || `Failed to load user (${res.status})`);
-      }
-    }).catch((e) => setError(`Network error: ${errorMessage(e)}`));
-  }, []);
-
   const fetchJobs = useCallback(async () => {
-    if (!mechId) return;
+    if (!mechId) {
+      if (sessionStatus !== "loading") setLoading(false);
+      return;
+    }
     try {
       const res = await fetch(`/api/services/jobs?includeDelivered=false&mechanicId=${mechId}`);
       if (res.ok) {
@@ -73,7 +66,7 @@ export default function MechanicPage() {
     } finally {
       setLoading(false);
     }
-  }, [mechId]);
+  }, [mechId, sessionStatus]);
 
   // Loads once on mount. The auto-refresh interval was removed along with the
   // scheduled jobs — use the refresh control instead.

@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       });
       const totalMatched = allMatches.reduce((s, m) => s + m.matchedAmount, 0);
       const unmatched = settlement.grandTotal - totalMatched;
-      const allModesMatched = totalMatched >= settlement.grandTotal * 0.95; // 95% threshold
+      const allModesMatched = totalMatched >= settlement.grandTotal - 0.01;
 
       await tx.dailySettlement.update({
         where: { id },

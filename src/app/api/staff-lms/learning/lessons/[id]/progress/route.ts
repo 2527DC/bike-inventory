@@ -92,9 +92,21 @@ export const POST = guarded(
       videoWatched: progress.videoWatched,
       quizScore,
       quizTotal,
+      percentage: quizTotal && quizScore !== null ? Math.round((quizScore / quizTotal) * 100) : null,
       quizPassed,
+      passed: quizPassed,
       completed: isComplete || progress.completed,
       xpEarned,
+      xp_earned: xpEarned,
+      results: body.answers
+        ? lesson.questions.map((q, i) => ({
+            id: q.id,
+            selected: body.answers![i],
+            correct: body.answers![i] === q.correctIndex,
+            correct_index: q.correctIndex,
+            explanation: q.explanation,
+          }))
+        : undefined,
     });
   }
 );

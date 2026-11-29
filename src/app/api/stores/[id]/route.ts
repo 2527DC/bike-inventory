@@ -42,6 +42,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         // pass the browser but fail the schema's uppercase-only regex on the next edit.
         ...(data.gstin !== undefined ? { gstin: data.gstin.trim().toUpperCase() || null } : {}),
         ...(data.stateCode !== undefined ? { stateCode: data.stateCode.trim() || null } : {}),
+        ...(data.zohoOrganizationId !== undefined
+          ? { zohoOrganizationId: data.zohoOrganizationId.trim() || null }
+          : {}),
       },
       // The retired Store.invoicePrefix column is not echoed back (plan 1609, T1).
       omit: { invoicePrefix: true },

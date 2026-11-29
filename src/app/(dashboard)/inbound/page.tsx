@@ -141,7 +141,7 @@ function InboundScreen() {
   // 1 Inbound › Fetch — the tick the pull routes check for `module: "inbound"` (plan
   // 1410-per-module-fetch-permissions). One tick fetches and imports.
   const canFetchBills = canFetch("inbound");
-  const canUploadVendorInvoice = canCreate("purchase_orders");
+  const canUploadVendorInvoice = canCreate("purchase_orders") || canCreate("inbound");
   const [vendors, setVendors] = useState<VendorOption[]>([]);
 
   useEffect(() => {

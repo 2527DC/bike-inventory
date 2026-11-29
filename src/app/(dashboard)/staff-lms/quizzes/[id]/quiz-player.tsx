@@ -1,60 +1,76 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeft, Check, X, Trophy, RotateCcw, Zap } from 'lucide-react';
+import { ArrowLeft, Check, X, RotateCcw, Zap } from 'lucide-react';
 import Link from 'next/link';
-import type { Quiz, QuizQuestion } from '@/types';
+import { apiTry } from '@/lib/api-client';
+import type { Quiz } from '@/types';
 
-export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQuestion[] }) {
+type QuizQuestionClient = {
+  id: string;
+  quiz_id: string;
+  question: string;
+  options: string[];
+  explanation: string | null;
+  sort_order: number;
+};
+
+type QuizAttemptResult = {
+  score: number;
+  total: number;
+  percentage: number;
+  passed: boolean;
+  xpEarned: number;
+  results: Array<{
+    id: string;
+    selected: number;
+    correct: boolean;
+    correct_index: number;
+    explanation: string | null;
+  }>;
+};
+
+export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQuestionClient[] }) {
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
-  const [showExplanation, setShowExplanation] = useState(false);
-  const [finished, setFinished] = useState(false);
-  const [xpEarned, setXpEarned] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [attemptResult, setAttemptResult] = useState<QuizAttemptResult | null>(null);
 
   const question = questions[current];
-  const isCorrect = selectedOption === question?.correct_index;
-  const score = answers.reduce((acc, ans, i) => acc + (ans === questions[i]?.correct_index ? 1 : 0), 0);
   const total = questions.length;
-  const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
-  const passed = percentage >= quiz.passing_score;
 
   function selectOption(index: number) {
-    if (selectedOption !== null) return;
+    if (submitting || attemptResult) return;
     setSelectedOption(index);
-    setShowExplanation(true);
   }
 
-  function nextQuestion() {
-    const newAnswers = [...answers, selectedOption!];
-    setAnswers(newAnswers);
-    setSelectedOption(null);
-    setShowExplanation(false);
+  async function nextQuestion() {
+    if (selectedOption === null || submitting) return;
+    const newAnswers = [...answers, selectedOption];
+    setSubmitError(null);
 
     if (current + 1 >= questions.length) {
-      // Calculate final score
-      const finalScore = newAnswers.reduce((acc, ans, i) => acc + (ans === questions[i]?.correct_index ? 1 : 0), 0);
-      const finalPercentage = Math.round((finalScore / total) * 100);
-      const isPassed = finalPercentage >= quiz.passing_score;
-      const isPerfect = finalScore === total;
-      const xp = isPassed ? (isPerfect ? quiz.xp_reward * 2 : quiz.xp_reward) : 0;
-      setXpEarned(xp);
-      setFinished(true);
-
-      // Submit result
-      fetch('/api/staff-lms/quiz-attempts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quizId: quiz.id,
-          score: finalScore,
-          total,
-          passed: isPassed,
-          answers: newAnswers,
-        }),
-      });
+      setSubmitting(true);
+      const { data, error } = await apiTry<QuizAttemptResult>(
+        `/api/staff-lms/learning/quizzes/${quiz.id}/attempts`,
+        {
+          method: 'POST',
+          json: { answers: newAnswers },
+        }
+      );
+      setSubmitting(false);
+      if (error || !data) {
+        setSubmitError(error || 'Failed to submit quiz attempt. Please try again.');
+        return;
+      }
+      setAnswers(newAnswers);
+      setSelectedOption(null);
+      setAttemptResult(data);
     } else {
+      setAnswers(newAnswers);
+      setSelectedOption(null);
       setCurrent(current + 1);
     }
   }
@@ -63,25 +79,25 @@ export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQue
     setCurrent(0);
     setAnswers([]);
     setSelectedOption(null);
-    setShowExplanation(false);
-    setFinished(false);
-    setXpEarned(0);
+    setSubmitError(null);
+    setAttemptResult(null);
   }
 
   if (questions.length === 0) {
     return (
       <div className="text-center py-16">
         <p className="text-gray-500">This quiz has no questions yet.</p>
-        <Link href="/quizzes" className="text-blue-600 text-sm mt-2 inline-block">Back to Quizzes</Link>
+        <Link href="/staff-lms/quizzes" className="text-blue-600 text-sm mt-2 inline-block">Back to Quizzes</Link>
       </div>
     );
   }
 
-  // Results Screen
-  if (finished) {
+  // Results Screen (server-graded)
+  if (attemptResult) {
+    const { score, percentage, passed, xpEarned, results } = attemptResult;
     return (
       <div className="space-y-6 pb-4">
-        <Link href="/quizzes" className="inline-flex items-center gap-1 text-sm text-gray-500">
+        <Link href="/staff-lms/quizzes" className="inline-flex items-center gap-1 text-sm text-gray-500">
           <ArrowLeft size={16} /> Back
         </Link>
 
@@ -102,7 +118,8 @@ export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQue
         {/* Answer Summary */}
         <div className="space-y-2">
           {questions.map((q, i) => {
-            const correct = answers[i] === q.correct_index;
+            const row = results?.[i];
+            const correct = row?.correct ?? false;
             return (
               <div key={q.id} className={`flex items-start gap-3 p-3 rounded-xl ${correct ? 'bg-green-50' : 'bg-red-50'}`}>
                 {correct ? (
@@ -112,8 +129,11 @@ export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQue
                 )}
                 <div>
                   <p className="text-sm text-gray-800">{q.question}</p>
-                  {!correct && (
-                    <p className="text-xs text-green-600 mt-1">Correct: {q.options[q.correct_index]}</p>
+                  {!correct && row && (
+                    <p className="text-xs text-green-600 mt-1">Correct: {q.options[row.correct_index]}</p>
+                  )}
+                  {(row?.explanation || q.explanation) && (
+                    <p className="text-xs text-slate-600 mt-1">{row?.explanation || q.explanation}</p>
                   )}
                 </div>
               </div>
@@ -125,7 +145,7 @@ export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQue
           <button onClick={retry} className="flex-1 py-3 bg-gray-100 rounded-xl font-medium text-sm text-gray-700 flex items-center justify-center gap-2">
             <RotateCcw size={16} /> Retry
           </button>
-          <Link href="/quizzes" className="flex-1 py-3 bg-blue-600 text-white rounded-xl font-medium text-sm text-center">
+          <Link href="/staff-lms/quizzes" className="flex-1 py-3 bg-blue-600 text-white rounded-xl font-medium text-sm text-center">
             All Quizzes
           </Link>
         </div>
@@ -138,7 +158,7 @@ export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQue
     <div className="space-y-5">
       {/* Progress */}
       <div className="flex items-center gap-3">
-        <Link href="/quizzes" className="text-gray-400"><ArrowLeft size={20} /></Link>
+        <Link href="/staff-lms/quizzes" className="text-gray-400"><ArrowLeft size={20} /></Link>
         <div className="flex-1">
           <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
             <div
@@ -150,6 +170,12 @@ export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQue
         <span className="text-sm text-gray-500 font-medium">{current + 1}/{total}</span>
       </div>
 
+      {submitError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          {submitError}
+        </div>
+      )}
+
       {/* Question */}
       <div className="bg-white rounded-2xl p-5 shadow-sm">
         <h2 className="font-bold text-gray-900">{question.question}</h2>
@@ -158,34 +184,21 @@ export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQue
       {/* Options */}
       <div className="space-y-2">
         {question.options.map((option: string, i: number) => {
-          let style = 'bg-white border-gray-200';
-          if (selectedOption !== null) {
-            if (i === question.correct_index) style = 'bg-green-50 border-green-400';
-            else if (i === selectedOption) style = 'bg-red-50 border-red-400';
-          }
-
+          const isSelected = selectedOption === i;
           return (
             <button
               key={i}
               onClick={() => selectOption(i)}
-              disabled={selectedOption !== null}
-              className={`w-full text-left p-4 rounded-xl border-2 transition-all text-sm ${style}`}
+              disabled={submitting}
+              className={`w-full text-left p-4 rounded-xl border-2 transition-all text-sm ${
+                isSelected ? 'bg-[#edf4ff] border-[#185ad8]' : 'bg-white border-gray-200 hover:border-gray-300'
+              }`}
             >
               <div className="flex items-center gap-3">
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
-                  selectedOption !== null && i === question.correct_index
-                    ? 'bg-green-500 text-white'
-                    : selectedOption === i && i !== question.correct_index
-                    ? 'bg-red-500 text-white'
-                    : 'bg-gray-100 text-gray-600'
+                  isSelected ? 'bg-[#185ad8] text-white' : 'bg-gray-100 text-gray-600'
                 }`}>
-                  {selectedOption !== null && i === question.correct_index ? (
-                    <Check size={14} />
-                  ) : selectedOption === i && i !== question.correct_index ? (
-                    <X size={14} />
-                  ) : (
-                    String.fromCharCode(65 + i)
-                  )}
+                  {String.fromCharCode(65 + i)}
                 </div>
                 <span className="text-gray-800">{option}</span>
               </div>
@@ -194,23 +207,14 @@ export function QuizPlayer({ quiz, questions }: { quiz: Quiz; questions: QuizQue
         })}
       </div>
 
-      {/* Explanation */}
-      {showExplanation && question.explanation && (
-        <div className={`rounded-xl p-4 ${isCorrect ? 'bg-green-50' : 'bg-orange-50'}`}>
-          <p className={`text-sm font-medium ${isCorrect ? 'text-green-700' : 'text-orange-700'}`}>
-            {isCorrect ? 'Correct!' : 'Not quite.'}
-          </p>
-          <p className="text-sm text-gray-600 mt-1">{question.explanation}</p>
-        </div>
-      )}
-
-      {/* Next Button */}
+      {/* Next / Submit Button */}
       {selectedOption !== null && (
         <button
           onClick={nextQuestion}
-          className="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold text-sm active:bg-blue-700"
+          disabled={submitting}
+          className="w-full py-4 bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-2xl font-bold text-sm disabled:opacity-50"
         >
-          {current + 1 >= total ? 'See Results' : 'Next Question'}
+          {submitting ? 'Submitting...' : current + 1 >= total ? 'Submit & See Results' : 'Next Question'}
         </button>
       )}
     </div>

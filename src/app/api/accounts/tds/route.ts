@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
-import { requireAuth, AuthError } from "@/lib/auth-helpers";
+import { requireFeature, requireAnyFeature, AuthError } from "@/lib/auth-helpers";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("api:accounts:tds");
@@ -65,7 +65,10 @@ function safeParse<T>(s: string | null): T | null {
 
 export async function GET(req: NextRequest) {
   try {
-    await requireAuth();
+    await requireAnyFeature([
+      { module: "accounts", action: "view" },
+      { module: "bills", action: "view" },
+    ]);
     const { searchParams } = new URL(req.url);
     const periodFilter = searchParams.get("period") || "ALL";
     const sectionFilter = searchParams.get("section") || "ALL";
@@ -187,7 +190,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireAuth();
+    const user = await requireFeature("bills", "edit");
     const body = (await req.json()) as Record<string, unknown>;
     const action = String(body.action || "");
 

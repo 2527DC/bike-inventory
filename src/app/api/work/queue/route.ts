@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
             status: { in: ["IN_TRANSIT", "PARTIALLY_DELIVERED"] },
           },
           orderBy: { expectedDeliveryDate: "asc" },
-          take: 5,
+          take: 50,
           select: {
             id: true,
             shipmentNo: true,
@@ -90,9 +90,10 @@ export async function GET(req: NextRequest) {
             approvedAt: null,
             rejectedAt: null,
             status: "IN_TRANSIT",
+            createdById: { not: user.id },
           },
           orderBy: { createdAt: "asc" },
-          take: 3,
+          take: 50,
           select: {
             id: true,
             shipmentNo: true,
@@ -133,7 +134,7 @@ export async function GET(req: NextRequest) {
             : {}),
         },
         orderBy: { updatedAt: "desc" },
-        take: 5,
+        take: 50,
         select: {
           id: true,
           orderNo: true,
@@ -171,7 +172,7 @@ export async function GET(req: NextRequest) {
           ...(storeId ? { storeId } : {}),
         },
         orderBy: { updatedAt: "desc" },
-        take: 4,
+        take: 50,
         select: {
           id: true,
           invoiceNo: true,
@@ -203,11 +204,11 @@ export async function GET(req: NextRequest) {
           ...(storeId ? { storeId } : {}),
           OR: [
             { assignedToId: user.id, status: { in: ["PENDING", "IN_PROGRESS"] } },
-            ...(canApproveAudit ? [{ status: "COMPLETED" }] : []),
+            ...(canApproveAudit ? [{ status: "COMPLETED", assignedToId: { not: user.id } }] : []),
           ],
         },
         orderBy: { dueDate: "asc" },
-        take: 4,
+        take: 50,
         select: {
           id: true,
           countNo: true,
@@ -236,7 +237,15 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return successResponse({ items: items.slice(0, 12) });
+    const toneOrder: Record<WorkQueueItem["statusTone"], number> = {
+      red: 0,
+      amber: 1,
+      blue: 2,
+      green: 3,
+    };
+    items.sort((a, b) => toneOrder[a.statusTone] - toneOrder[b.statusTone]);
+
+    return successResponse({ items, totalCount: items.length });
   } catch (err) {
     log.error("work queue failed", {
       message: err instanceof Error ? err.message : String(err),

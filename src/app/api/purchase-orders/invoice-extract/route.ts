@@ -4,7 +4,7 @@ export const maxDuration = 60;
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
-import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { requireAnyFeature, AuthError } from "@/lib/auth-helpers";
 import { createLogger } from "@/lib/logger";
 import { toAiErrorResponse, aiErrorKind } from "@/lib/ai";
 import { parseVendorInvoiceWithAI } from "@/lib/invoice-extraction/parse";
@@ -13,7 +13,10 @@ const log = createLogger("purchase-orders:invoice-extract");
 
 export async function POST(req: NextRequest) {
   try {
-    await requireFeature("purchase_orders", "create");
+    await requireAnyFeature([
+      { module: "purchase_orders", action: "create" },
+      { module: "inbound", action: "create" },
+    ]);
 
     const formData = await req.formData();
     const file = formData.get("file");
@@ -70,11 +73,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. Try matching line items with existing catalog products
+    // 2. Try matching line items with existing catalog products (exact SKU first, then name)
     const productNames = extracted.lineItems.map((li) => li.name).filter(Boolean);
-    const existingProducts = productNames.length > 0 ? await prisma.product.findMany({
+    const extractedSkus = extracted.lineItems
+      .map((li) => {
+        const m = li.name.match(/\b(10\d{3})\b/) || li.name.match(/\b([A-Z0-9]{4,10})\b/);
+        return m ? m[1] : null;
+      })
+      .filter((s): s is string => Boolean(s));
+
+    const existingProducts = productNames.length > 0 || extractedSkus.length > 0 ? await prisma.product.findMany({
       where: {
         OR: [
+          ...(extractedSkus.length > 0 ? [{ sku: { in: extractedSkus } }] : []),
           ...productNames.map((name) => ({ name: { contains: name.slice(0, 15), mode: "insensitive" as const } })),
           ...extracted.lineItems
             .map((li) => li.name.split(" ")[0])
@@ -83,15 +94,19 @@ export async function POST(req: NextRequest) {
         ],
       },
       select: { id: true, name: true, sku: true },
-      take: 50,
+      take: 80,
     }) : [];
 
     const enrichedLineItems = extracted.lineItems.map((li) => {
-      const match = existingProducts.find((p) => {
-        const pName = p.name.toLowerCase();
-        const liName = li.name.toLowerCase();
-        return pName === liName || liName.includes(pName) || pName.includes(liName);
-      });
+      const skuMatch = li.name.match(/\b(10\d{3})\b/) || li.name.match(/\b([A-Z0-9]{4,10})\b/);
+      const liSku = skuMatch ? skuMatch[1].toLowerCase() : null;
+      const match =
+        (liSku ? existingProducts.find((p) => p.sku.trim().toLowerCase() === liSku) : undefined) ||
+        existingProducts.find((p) => {
+          const pName = p.name.toLowerCase();
+          const liName = li.name.toLowerCase();
+          return pName === liName || liName.includes(pName) || pName.includes(liName);
+        });
 
       return {
         ...li,

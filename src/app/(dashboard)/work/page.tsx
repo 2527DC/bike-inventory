@@ -19,6 +19,7 @@ import {
 import { apiTry } from "@/lib/api-client";
 import { usePermissions } from "@/lib/use-permissions";
 import { useStockLocations } from "../stock/_components/use-stock-locations";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import type { WorkQueueItem } from "@/app/api/work/queue/route";
 
 function SwipeTaskCard({ item }: { item: WorkQueueItem }) {
@@ -160,20 +161,28 @@ export default function MyWorkPage() {
   const [selectedStoreId, setSelectedStoreId] = useState("");
   const [queue, setQueue] = useState<WorkQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setError(null);
     const qs = selectedStoreId ? `?storeId=${encodeURIComponent(selectedStoreId)}` : "";
-    apiTry<{ items: WorkQueueItem[] }>(`/api/work/queue${qs}`).then(({ data }) => {
+    apiTry<{ items: WorkQueueItem[] }>(`/api/work/queue${qs}`).then(({ data, error: err }) => {
       if (cancelled) return;
-      setQueue(data?.items ?? []);
+      if (err) {
+        setError(err);
+        setQueue([]);
+      } else {
+        setQueue(data?.items ?? []);
+      }
       setLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [selectedStoreId]);
+  }, [selectedStoreId, reloadTick]);
 
   const tasks = [
     {
@@ -295,6 +304,11 @@ export default function MyWorkPage() {
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             <span>Checking pending tasks…</span>
           </div>
+        ) : error ? (
+          <ErrorBanner
+            message={error}
+            onRetry={() => setReloadTick((n) => n + 1)}
+          />
         ) : queue.length === 0 ? (
           <div className="py-10 px-4 text-center rounded-xl border border-slate-200 bg-white space-y-1">
             <p className="text-sm font-semibold text-slate-800">All caught up</p>

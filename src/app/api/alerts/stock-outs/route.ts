@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
-import { requireAuth, AuthError } from "@/lib/auth-helpers";
+import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { logActivity } from "@/lib/activity-log";
 import { createLogger } from "@/lib/logger";
 
@@ -53,7 +53,7 @@ function classifyKind(categoryName: string, productName: string): "MODEL" | "ACC
 
 export async function GET(req: NextRequest) {
   try {
-    await requireAuth();
+    await requireFeature("stock", "view");
     const { searchParams } = new URL(req.url);
     const minVelocity30d = Math.max(0, Number(searchParams.get("minVelocity30d") ?? 0));
     const kindFilter = searchParams.get("kind") || "ALL"; // ALL | MODEL | ACCESSORY_SPARE
@@ -221,7 +221,7 @@ export async function GET(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const user = await requireAuth();
+    const user = await requireFeature("stock", "edit");
     const body = (await req.json()) as {
       productId?: string;
       watched?: boolean;

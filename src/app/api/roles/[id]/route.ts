@@ -25,6 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         description: true,
         isSystem: true,
         isActive: true,
+        hierarchyLevel: true,
         permissions: { select: { permissionId: true } },
         _count: { select: { users: true } },
       },
@@ -88,6 +89,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           ...(data.name !== undefined ? { name: data.name.trim() } : {}),
           ...(data.description !== undefined ? { description: data.description?.trim() || null } : {}),
           ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+          ...(!role.isSystem && data.hierarchyLevel !== undefined ? { hierarchyLevel: data.hierarchyLevel } : {}),
         },
       });
 

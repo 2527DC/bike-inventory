@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { Loader2, Package } from "lucide-react";
 import { DataTable, type Column } from "@/components/desktop/data-table";
 import { Badge } from "@/components/ui/badge";
+import { usePermissions } from "@/lib/use-permissions";
 
 interface Product {
   id: string;
   name: string;
   sku: string | null;
   currentStock: number;
-  costPrice: number;
+  costPrice?: number;
   sellingPrice: number;
   status: string;
   brand: { name: string } | null;
@@ -25,6 +26,8 @@ function formatINR(n: number) {
 
 export default function DesktopStockPage() {
   const router = useRouter();
+  const { canView } = usePermissions();
+  const canSeeCost = canView("cost_price");
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -88,14 +91,20 @@ export default function DesktopStockPage() {
         </span>
       ),
     },
-    {
-      key: "costPrice",
-      label: "Cost",
-      sortable: true,
-      className: "text-right",
-      sortValue: (r) => r.costPrice,
-      render: (r) => <span className="text-slate-600">{formatINR(r.costPrice)}</span>,
-    },
+    ...(canSeeCost
+      ? [
+          {
+            key: "costPrice",
+            label: "Cost",
+            sortable: true,
+            className: "text-right",
+            sortValue: (r: Product) => r.costPrice ?? 0,
+            render: (r: Product) => (
+              <span className="text-slate-600">{r.costPrice !== undefined ? formatINR(r.costPrice) : "—"}</span>
+            ),
+          } satisfies Column<Product>,
+        ]
+      : []),
     {
       key: "sellingPrice",
       label: "Selling",

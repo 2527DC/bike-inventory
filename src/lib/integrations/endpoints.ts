@@ -121,6 +121,14 @@ export const ENDPOINTS = {
     owner: "BooksClient.updateItem",
     purpose: "Push a corrected price back to Zoho (the price-check screen)",
   },
+  "items.search": {
+    key: "items.search",
+    method: "GET",
+    path: "/items?sku|search_text&per_page",
+    providers: BOOKS_ONLY,
+    owner: "BooksClient.searchItems",
+    purpose: "Lookup Zoho Books items by exact SKU or text during invoice/PO matching",
+  },
   "contacts.create": {
     key: "contacts.create",
     method: "POST",

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Truck, Package } from "lucide-react";
+import { CheckCircle2, Truck, Package, AlertTriangle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { usePermissions } from "@/lib/use-permissions";
 import { DeliveryData, StockShortLine, isOutstationDelivery } from "./types";
@@ -77,6 +77,16 @@ export function DetailActions({
 
   return (
     <div className="space-y-2">
+      {/* Non-blocking accessory / charger packing reminder before handover or dispatch (Q7) */}
+      {(data.status === "PENDING" || data.status === "VERIFIED" || data.status === "SCHEDULED" || data.status === "PACKED") && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" aria-hidden="true" />
+          <span>
+            <strong>Accessory Check:</strong> Verify charger, bell, stand, mudguards &amp; promised accessories are packed before dispatch/handover.
+          </span>
+        </div>
+      )}
+
       {/* Flag Banner + Flag button */}
       <FlagSection
         data={data}

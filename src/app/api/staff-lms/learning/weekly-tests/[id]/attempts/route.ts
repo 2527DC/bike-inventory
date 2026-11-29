@@ -59,6 +59,22 @@ export const POST = guarded(
 
     log.info("weekly test attempt recorded", { userId: user.id, testId, score, total, passed });
 
-    return successResponse({ testId, score, total, passed, xpEarned });
+    return successResponse({
+      testId,
+      score,
+      total,
+      percentage: total > 0 ? Math.round((score / total) * 100) : 0,
+      passed,
+      xpEarned,
+      xp_earned: xpEarned,
+      results: test.questions.map((q, i) => ({
+        question: q.question,
+        options: q.options as string[],
+        correct_index: q.correctIndex,
+        selected: body.answers[i],
+        correct: body.answers[i] === q.correctIndex,
+        explanation: q.explanation,
+      })),
+    });
   }
 );

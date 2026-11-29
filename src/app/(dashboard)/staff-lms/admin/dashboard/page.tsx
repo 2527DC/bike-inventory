@@ -1,13 +1,14 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { userCan } from '@/lib/rbac';
 import { getLevelTitle } from '@/lib/xp';
 import { Trophy, Users, Activity, Zap, CheckCircle2 } from 'lucide-react';
 import { WorkbenchHeader, KpiTile } from '@/components/ui/workbench';
 
 export default async function AdminDashboardPage() {
   const user = await getCurrentUser();
-  if (!user || user.role !== 'admin') redirect('/');
+  if (!user || !(await userCan(user.id, 'staff_lms', 'approve'))) redirect('/staff-lms');
 
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);

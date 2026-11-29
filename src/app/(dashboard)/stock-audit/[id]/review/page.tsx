@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
+import { SupervisorHelpButton } from "@/components/ui/supervisor-help-button";
 import { exportToExcel, type ExportColumn } from "@/lib/export";
 import { apiTry } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/utils";
@@ -133,6 +134,7 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
   // "apply" sets system stock to the counted quantities. Approve always goes through the
   // confirm sheet — nothing that overwrites stock fires on a single tap.
   const [mode, setMode] = useState<ApproveMode>("verify");
+  const [approvalNotes, setApprovalNotes] = useState("");
   const [showApproveSheet, setShowApproveSheet] = useState(false);
   const [approved, setApproved] = useState<{ mode: ApproveMode; applied: AppliedSummary | null } | null>(null);
 
@@ -191,10 +193,8 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
   // Where "set system stock" writes: the bin, and the warehouse by its difference (plan 2109,
   // R33). The whole-store choice of a surplus warehouse went with the whole-store apply (R36).
   const binScopeLabel = data.bin ? `bin ${data.bin.code} at ${data.scopeLabel}` : data.scopeLabel;
-  // `!isAssignee` dropped (plan 1709, R23, Q15): holding `approve` is what decides this, and it
-  // now includes your own audit — the API's self-block went with it. `currentUserId` is still
-  // waited for, because the "you counted this" note below reads it.
-  const mayApproveHere = data.status === "COMPLETED" && canApprove;
+  // Self-approval is strictly blocked (Q3): an assignee cannot sign off their own audit.
+  const mayApproveHere = data.status === "COMPLETED" && canApprove && !isAssignee;
 
   // What stock in the scope is NOW, per line. The items route sends `liveQty`; a response
   // without it (an older server) falls back to the snapshot so nothing renders undefined.
@@ -235,7 +235,10 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
     setActionLoading(true);
     setActionError("");
     const body: Record<string, unknown> = { status: "APPROVED" };
-    if (mode === "apply") body.applyToStock = true;
+    if (mode === "apply") {
+      body.applyToStock = true;
+      if (approvalNotes.trim()) body.notes = approvalNotes.trim();
+    }
     const { data: res, error } = await apiTry<{ applied: AppliedSummary | null }>(`/api/stock-counts/${id}`, {
       method: "PUT",
       json: body,
@@ -330,15 +333,25 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
           </div>
         }
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-[44px] sm:min-h-[38px]"
-            onClick={() => exportToExcel(exportData as unknown as Record<string, unknown>[], EXPORT_COLS, data.title)}
-          >
-            <Download className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" /> Export Excel
-          </Button>
+          <div className="flex items-center gap-2">
+            <SupervisorHelpButton
+              moduleKey="stock_audit"
+              recordId={data.id}
+              recordRef={data.countNo || data.title}
+              storeId={data.storeId}
+              warehouseId={data.warehouseId}
+              onResolved={() => { void load(); }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-[44px] sm:min-h-[38px]"
+              onClick={() => exportToExcel(exportData as unknown as Record<string, unknown>[], EXPORT_COLS, data.title)}
+            >
+              <Download className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" /> Export Excel
+            </Button>
+          </div>
         }
       />
 
@@ -419,9 +432,8 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
 
       {/* The approver's choice, then Approve / Reject */}
       {data.status === "COMPLETED" && canApprove && isAssignee && (
-        <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">
-          You counted this audit. You may approve it yourself — your name is recorded as both
-          counter and approver.
+        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+          You counted this audit, so self-approval is blocked. Another manager or administrator must review and approve it.
         </p>
       )}
       {mayApproveHere && (
@@ -629,12 +641,26 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
                 <p className="pt-1">System stock stays as it is. The differences remain on this audit for reference.</p>
               )}
             </div>
+            {mode === "apply" && (
+              <div className="mb-3">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Adjustment reason <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="Why live stock differs from count (required)"
+                  value={approvalNotes}
+                  onChange={(e) => setApprovalNotes(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+                />
+              </div>
+            )}
             <div className="flex gap-2">
               <button onClick={() => setShowApproveSheet(false)} disabled={actionLoading}
                 className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-600 disabled:opacity-50">
                 Cancel
               </button>
-              <button onClick={handleApprove} disabled={actionLoading}
+              <button onClick={handleApprove} disabled={actionLoading || (mode === "apply" && !approvalNotes.trim() && !(data.notes ?? "").trim())}
                 className={`flex-1 flex items-center justify-center gap-2 text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors ${mode === "apply" ? "bg-[#b32432] hover:bg-[#931d29]" : "bg-[#11633e] hover:bg-[#0d4f31]"}`}>
                 {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
                 {actionLoading ? "Approving…" : mode === "apply" ? "Set stock & approve" : "Approve"}

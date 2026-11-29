@@ -22,7 +22,7 @@ import type { ApprovalActivity } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 import { recordApprovalEvent } from "@/lib/approvals/events";
 import { logActivity } from "@/lib/activity-log";
-import { usersWithPermission } from "@/lib/rbac";
+import { usersWithPermission, assertApprovalHierarchy } from "@/lib/rbac";
 import { notify } from "@/lib/notify";
 import { APPROVAL_NOTIFICATION_ACTIONS } from "@/lib/approvals/notify-actions";
 import { createLogger } from "@/lib/logger";
@@ -203,6 +203,13 @@ export async function approveDelivery(
   note?: string | null
 ): Promise<DeliveryApprovalResult> {
   assertApprovable(delivery);
+  if (delivery.approvalRequestedById && delivery.approvalRequestedById === user.id) {
+    throw new DeliveryApprovalError("Self-approval is blocked: you cannot approve your own outward request.", 403);
+  }
+  const tierCheck = await assertApprovalHierarchy(user.id, delivery.approvalRequestedById);
+  if (!tierCheck.ok) {
+    throw new DeliveryApprovalError(tierCheck.error, 403);
+  }
   if (isDeliveryApproved(delivery)) {
     throw new DeliveryApprovalError("This outward is already approved.", 409);
   }
@@ -261,6 +268,9 @@ export async function rejectDelivery(
   note: string
 ): Promise<DeliveryApprovalResult> {
   assertApprovable(delivery);
+  if (delivery.approvalRequestedById && delivery.approvalRequestedById === user.id) {
+    throw new DeliveryApprovalError("You cannot return an outward request you submitted.", 403);
+  }
   const reason = note.trim();
   if (!reason) throw new DeliveryApprovalError("Say what needs correcting before returning it.", 400);
 

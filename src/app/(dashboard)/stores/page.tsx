@@ -42,6 +42,7 @@ interface StoreRow {
   name: string;
   address: string | null;
   phone: string | null;
+  zohoOrganizationId?: string | null;
   sortOrder: number;
   warehouses: WarehouseRow[];
 }
@@ -57,7 +58,7 @@ interface DeleteOutcome {
 // of the same name on Warehouse. The column is carried as `warehouseKind` in this state so
 // the two never collide; the API field is still `kind`.
 type Draft =
-  | { kind: "store"; id: string | null; code: string; name: string; address: string; phone: string }
+  | { kind: "store"; id: string | null; code: string; name: string; address: string; phone: string; zohoOrganizationId: string }
   | {
       kind: "warehouse"; id: string | null; storeId: string; code: string; name: string; warehouseKind: WarehouseKind;
       // FLOOR-only. Kept in the draft while the kind is toggled so flipping Godown → Floor does
@@ -218,6 +219,7 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
         const body = {
           code: draft.code, name: draft.name,
           address: draft.address || undefined, phone: draft.phone || undefined,
+          zohoOrganizationId: draft.zohoOrganizationId,
         };
         if (draft.id) await apiFetch(`/api/stores/${draft.id}`, { method: "PUT", json: body });
         else await apiFetch("/api/stores", { method: "POST", json: body });
@@ -281,7 +283,7 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
             size="sm"
             variant="primary"
             className="min-h-[44px] sm:min-h-[38px]"
-            onClick={() => { setSaveError(null); setDraft({ kind: "store", id: null, code: "", name: "", address: "", phone: "" }); }}
+            onClick={() => { setSaveError(null); setDraft({ kind: "store", id: null, code: "", name: "", address: "", phone: "", zohoOrganizationId: "" }); }}
           >
             <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />New store
           </Button>
@@ -358,6 +360,15 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
                     value={draft.phone}
                     onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
                     className={inputCls}
+                  />
+                  <Input
+                    placeholder="Zoho Organization ID (optional, e.g. 60025709765)"
+                    aria-label="Zoho Organization ID"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={draft.zohoOrganizationId}
+                    onChange={(e) => setDraft({ ...draft, zohoOrganizationId: e.target.value })}
+                    className={`${inputCls} font-mono sm:col-span-2`}
                   />
                 </>
               )}
@@ -461,9 +472,9 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
                           {s.warehouses.length} warehouse{s.warehouses.length === 1 ? "" : "s"}
                         </Badge>
                       </div>
-                      {(s.address || s.phone) && (
+                      {(s.address || s.phone || s.zohoOrganizationId) && (
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          {[s.address, s.phone].filter(Boolean).join(" · ")}
+                          {[s.address, s.phone, s.zohoOrganizationId ? `Zoho Org: ${s.zohoOrganizationId}` : null].filter(Boolean).join(" · ")}
                         </p>
                       )}
                     </div>
@@ -476,6 +487,7 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
                             setDraft({
                               kind: "store", id: s.id, code: s.code, name: s.name,
                               address: s.address ?? "", phone: s.phone ?? "",
+                              zohoOrganizationId: s.zohoOrganizationId ?? "",
                             });
                           }}
                         >

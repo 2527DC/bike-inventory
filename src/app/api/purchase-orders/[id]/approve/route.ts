@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { assertApprovalHierarchy } from "@/lib/rbac";
 import { logActivity } from "@/lib/activity-log";
 import { createLogger } from "@/lib/logger";
 
@@ -54,9 +55,13 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       return errorResponse(`This purchase order cannot be approved. ${hint}`, 400);
     }
 
-    const selfApproved = po.createdById === user.id;
-    if (selfApproved) {
-      log.warn("po self-approved", { poId: id, poNumber: po.poNumber, userId: user.id });
+    if (po.createdById === user.id) {
+      log.warn("po self-approval blocked", { poId: id, poNumber: po.poNumber, userId: user.id });
+      return errorResponse("Self-approval is blocked: you cannot approve a purchase order you created.", 403);
+    }
+    const tierCheck = await assertApprovalHierarchy(user.id, po.createdById);
+    if (!tierCheck.ok) {
+      return errorResponse(tierCheck.error, 403);
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -81,7 +86,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         entityRef: po.poNumber,
         fromValue: "PENDING_APPROVAL",
         toValue: "APPROVED",
-        details: selfApproved ? "Self-approved by the person who raised it" : null,
+        details: null,
         userId: user.id,
         userName: user.name,
       });
@@ -92,7 +97,6 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     log.info("purchase order approved", {
       poId: id,
       poNumber: po.poNumber,
-      selfApproved,
     });
     return successResponse(updated);
   } catch (error) {

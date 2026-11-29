@@ -4,10 +4,12 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { userCan } from "@/lib/rbac";
 
 export async function GET(req: NextRequest) {
   try {
-    await requireFeature("reports", "view");
+    const user = await requireFeature("reports", "view");
+    const canSeeCost = await userCan(user.id, "cost_price", "view");
     const { searchParams } = new URL(req.url);
     const groupBy = searchParams.get("groupBy") || "category";
 
@@ -120,23 +122,37 @@ export async function GET(req: NextRequest) {
       groups.set(key, existing);
     }
 
-    const breakdown = Array.from(groups.values()).sort((a, b) => b.costValue - a.costValue);
+    const breakdown = Array.from(groups.values())
+      .sort((a, b) => (canSeeCost ? b.costValue - a.costValue : b.sellingValue - a.sellingValue))
+      .map((g) => ({
+        name: g.name,
+        count: g.count,
+        qty: g.qty,
+        costValue: canSeeCost ? g.costValue : null,
+        sellingValue: g.sellingValue,
+        mrpValue: g.mrpValue,
+        inTransitQty: g.inTransitQty,
+        inTransitValue: canSeeCost ? g.inTransitValue : null,
+        outwardQty: g.outwardQty,
+        outwardValue: canSeeCost ? g.outwardValue : null,
+      }));
 
     // Effective = Current + InTransit - Outward
     const effectiveCostValue = totalCostValue + totalInTransitValue - totalOutwardValue;
 
     return successResponse({
+      canSeeCost,
       totalItems,
       totalProducts: products.length,
-      totalCostValue,
+      totalCostValue: canSeeCost ? totalCostValue : null,
       totalSellingValue,
       totalMrpValue,
       // New fields
       totalInTransitQty,
-      totalInTransitValue,
+      totalInTransitValue: canSeeCost ? totalInTransitValue : null,
       totalOutwardQty,
-      totalOutwardValue,
-      effectiveCostValue,
+      totalOutwardValue: canSeeCost ? totalOutwardValue : null,
+      effectiveCostValue: canSeeCost ? effectiveCostValue : null,
       effectiveQty: totalItems + totalInTransitQty - totalOutwardQty,
       breakdown,
     });

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import { assemblyLevelLabel } from "@/lib/assembly-level";
+import { toISTDateString } from "@/lib/deliveries/slots";
 import { HoldIssueChip, LevelChip, StarChip } from "./chips";
 import { CompleteModal } from "./complete-modal";
 import { HoldSheet } from "./hold-sheet";
@@ -26,8 +27,14 @@ interface MyQueueTabProps {
 /** My Build Queue — the mechanic's screen: the active build with Start / Hold / Finish. */
 export function MyQueueTab({ tasks, loading, onChanged, onSuccess }: MyQueueTabProps) {
   const activeTask = tasks.find((t) => t.status === "IN_PROGRESS" || t.status === "ON_HOLD") ?? null;
+  const todayIst = toISTDateString(new Date());
   const pendingTasks = tasks.filter((t) => t.status === "PENDING");
-  const completedTasks = tasks.filter((t) => t.status === "COMPLETED");
+  const completedTasks = tasks.filter(
+    (t) =>
+      t.status === "COMPLETED" &&
+      Boolean(t.completedAt) &&
+      toISTDateString(new Date(t.completedAt!)) === todayIst
+  );
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showHold, setShowHold] = useState(false);

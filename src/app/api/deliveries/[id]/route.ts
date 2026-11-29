@@ -190,7 +190,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       // Re-read inside transaction to prevent race conditions
       const existing = await tx.delivery.findUnique({
         where: { id },
-        include: { warehouse: { select: { name: true } } },
+        include: { warehouse: { select: { name: true, kind: true } } },
       });
       if (!existing) throw new DeliveryActionError("Delivery not found", 404);
       deliveryRef.invoiceNo = existing.invoiceNo;
@@ -251,6 +251,23 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         const outstation = existing.deliveryZone === "OUTSTATION" || existing.isOutstation;
         if (data.status === "SHIPPED" && outstation && !existing.courierTrackingNo && !data.courierTrackingNo) {
           throw new Error("Tracking number is required for outstation shipments before marking as Shipped");
+        }
+
+        // 0. STORE-ONLY DISPATCH (Q7): Godown stock must be transferred to a Floor store first.
+        if (
+          ["OUT_FOR_DELIVERY", "SHIPPED", "WALK_OUT"].includes(data.status) &&
+          existing.warehouse?.kind === "GODOWN"
+        ) {
+          log.warn("direct godown dispatch refused", {
+            deliveryId: existing.id,
+            invoiceNo: existing.invoiceNo,
+            warehouse: existing.warehouse.name,
+            targetStatus: data.status,
+          });
+          throw new DeliveryActionError(
+            `Direct godown dispatch is not allowed (${existing.warehouse.name}). Transfer stock to a store first.`,
+            409
+          );
         }
 
         // ─── Plan 1709: the two gates before an outward leaves the building ────────────────

@@ -130,47 +130,43 @@ export default function ZohoSettingsPage() {
   // the admin find them again. The secret is never sent — the field stays blank and means
   // "keep the stored one" unless something is typed.
   async function fetchPosStatus() {
-    try {
-      const d = await (await fetch("/api/integrations/ZAKYA_POS/status")).json();
-      if (d.success) {
-        setPosStatus(d.data);
-        setPosForm((f) => ({
-          ...f,
-          clientId: d.data.clientId || "",
-          orgId: d.data.organizationId || "",
-          orgName: d.data.organizationName || "",
-        }));
-      }
-    } catch { /* the card renders as not-connected; nothing else to do */ }
+    const { data } = await apiTry<ZohoStatus>("/api/integrations/ZAKYA_POS/status");
+    if (data) {
+      setPosStatus(data);
+      setPosForm((f) => ({
+        ...f,
+        clientId: data.clientId || "",
+        orgId: data.organizationId || "",
+        orgName: data.organizationName || "",
+      }));
+    }
   }
 
   async function fetchInvStatus() {
-    try {
-      const d = await (await fetch("/api/integrations/ZOHO_INVENTORY/status")).json();
-      if (d.success) {
-        setInvStatus(d.data);
-        setInvForm((f) => ({
-          ...f,
-          clientId: d.data.clientId || "",
-          orgId: d.data.organizationId || "",
-          orgName: d.data.organizationName || "",
-        }));
-      }
-    } catch { /* as above */ }
+    const { data } = await apiTry<ZohoStatus>("/api/integrations/ZOHO_INVENTORY/status");
+    if (data) {
+      setInvStatus(data);
+      setInvForm((f) => ({
+        ...f,
+        clientId: data.clientId || "",
+        orgId: data.organizationId || "",
+        orgName: data.organizationName || "",
+      }));
+    }
   }
 
   async function fetchStatus() {
     try {
-      const res = await fetch("/api/integrations/ZOHO_BOOKS/status");
-      const data = await res.json();
-      if (data.success) {
-        setStatus(data.data);
-        setClientId(data.data.clientId || "");
-        setOrgId(data.data.organizationId || "");
-        setOrgName(data.data.organizationName || "");
+      const { data } = await apiTry<ZohoStatus>("/api/integrations/ZOHO_BOOKS/status");
+      if (data) {
+        setStatus(data);
+        setClientId(data.clientId || "");
+        setOrgId(data.organizationId || "");
+        setOrgName(data.organizationName || "");
       }
-    } catch { /* ignore */ }
-    finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   /**
@@ -184,31 +180,23 @@ export default function ZohoSettingsPage() {
     provider: "ZOHO_BOOKS" | "ZAKYA_POS" | "ZOHO_INVENTORY",
     details: { clientId: string; clientSecret: string; orgId: string; orgName: string },
   ): Promise<string | null> {
-    try {
-      const res = await fetch(`/api/integrations/${provider}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clientId: details.clientId,
-          // Omit rather than send "" — the API reads a blank as "keep the stored secret".
-          ...(details.clientSecret ? { clientSecret: details.clientSecret } : {}),
-          organizationId: details.orgId,
-          organizationName: details.orgName,
-        }),
-      });
-      const data = await res.json();
-      return data.success ? null : (data.error || "Could not save");
-    } catch {
-      return "Network error while saving";
-    }
+    const { error: saveErr } = await apiTry(`/api/integrations/${provider}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientId: details.clientId,
+        // Omit rather than send "" — the API reads a blank as "keep the stored secret".
+        ...(details.clientSecret ? { clientSecret: details.clientSecret } : {}),
+        organizationId: details.orgId,
+        organizationName: details.orgName,
+      }),
+    });
+    return saveErr || null;
   }
 
   async function fetchLogs() {
-    try {
-      const res = await fetch("/api/zoho/sync/logs?limit=10");
-      const data = await res.json();
-      if (data.success) setLogs(data.data);
-    } catch { /* ignore */ }
+    const { data } = await apiTry<SyncLogEntry[]>("/api/zoho/sync/logs?limit=10");
+    if (data) setLogs(data);
   }
 
   async function handleConnect(e: React.FormEvent) {
@@ -216,31 +204,31 @@ export default function ZohoSettingsPage() {
     setConnecting(true);
     setError("");
     try {
-      const res = await fetch("/api/integrations/ZOHO_BOOKS/connect", {
+      const { error: connErr } = await apiTry("/api/integrations/ZOHO_BOOKS/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clientId, clientSecret, grantToken, organizationId: orgId, organizationName: orgName }),
       });
-      const data = await res.json();
-      if (data.success) {
+      if (!connErr) {
         await fetchStatus();
         setClientId(""); setClientSecret(""); setGrantToken("");
       } else {
-        setError(data.error || "Connection failed");
+        setError(connErr || "Connection failed");
       }
-    } catch { setError("Network error"); }
-    finally { setConnecting(false); }
+    } finally {
+      setConnecting(false);
+    }
   }
 
   async function handleDisconnect() {
-    try {
-      await fetch("/api/integrations/ZOHO_BOOKS/disconnect", { method: "POST" });
+    const { error: discErr } = await apiTry("/api/integrations/ZOHO_BOOKS/disconnect", { method: "POST" });
+    if (!discErr) {
       // Re-read rather than setStatus({ connected: false }): disconnect clears only the
       // tokens, so the client id and organisation details are still there and must stay
       // on screen. Blanking the status locally is what made it look like they were lost.
       await fetchStatus();
       setGrantToken("");
-    } catch { /* ignore */ }
+    }
   }
 
   async function handleConnectPos(e: React.FormEvent) {
@@ -248,7 +236,7 @@ export default function ZohoSettingsPage() {
     setConnectingPos(true);
     setPosError("");
     try {
-      const res = await fetch("/api/integrations/ZAKYA_POS/connect", {
+      const { error: connErr } = await apiTry("/api/integrations/ZAKYA_POS/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -256,27 +244,26 @@ export default function ZohoSettingsPage() {
           grantToken: posForm.grantToken, organizationId: posForm.orgId, organizationName: posForm.orgName,
         }),
       });
-      const data = await res.json();
-      if (data.success) {
-        const statusRes = await fetch("/api/integrations/ZAKYA_POS/status");
-        const statusData = await statusRes.json();
-        if (statusData.success) setPosStatus(statusData.data);
+      if (!connErr) {
+        const { data: statusData } = await apiTry<ZohoStatus>("/api/integrations/ZAKYA_POS/status");
+        if (statusData) setPosStatus(statusData);
         setPosForm({ clientId: "", clientSecret: "", grantToken: "", orgId: "", orgName: "" });
         setPosExpanded(false);
       } else {
-        setPosError(data.error || "Connection failed");
+        setPosError(connErr || "Connection failed");
       }
-    } catch { setPosError("Network error"); }
-    finally { setConnectingPos(false); }
+    } finally {
+      setConnectingPos(false);
+    }
   }
 
   async function handleDisconnectPos() {
-    try {
-      await fetch("/api/integrations/ZAKYA_POS/disconnect", { method: "POST" });
+    const { error: discErr } = await apiTry("/api/integrations/ZAKYA_POS/disconnect", { method: "POST" });
+    if (!discErr) {
       // Re-read: the saved credentials survive a disconnect and must stay on screen.
       await fetchPosStatus();
       setPosForm((f) => ({ ...f, grantToken: "" }));
-    } catch { /* ignore */ }
+    }
   }
 
   async function handleConnectInv(e: React.FormEvent) {
@@ -284,7 +271,7 @@ export default function ZohoSettingsPage() {
     setConnectingInv(true);
     setInvError("");
     try {
-      const res = await fetch("/api/integrations/ZOHO_INVENTORY/connect", {
+      const { error: connErr } = await apiTry("/api/integrations/ZOHO_INVENTORY/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -292,27 +279,26 @@ export default function ZohoSettingsPage() {
           grantToken: invForm.grantToken, organizationId: invForm.orgId, organizationName: invForm.orgName,
         }),
       });
-      const data = await res.json();
-      if (data.success) {
-        const statusRes = await fetch("/api/integrations/ZOHO_INVENTORY/status");
-        const statusData = await statusRes.json();
-        if (statusData.success) setInvStatus(statusData.data);
+      if (!connErr) {
+        const { data: statusData } = await apiTry<ZohoStatus>("/api/integrations/ZOHO_INVENTORY/status");
+        if (statusData) setInvStatus(statusData);
         setInvForm({ clientId: "", clientSecret: "", grantToken: "", orgId: "", orgName: "" });
         setInvExpanded(false);
       } else {
-        setInvError(data.error || "Connection failed");
+        setInvError(connErr || "Connection failed");
       }
-    } catch { setInvError("Network error"); }
-    finally { setConnectingInv(false); }
+    } finally {
+      setConnectingInv(false);
+    }
   }
 
   async function handleDisconnectInv() {
-    try {
-      await fetch("/api/integrations/ZOHO_INVENTORY/disconnect", { method: "POST" });
+    const { error: discErr } = await apiTry("/api/integrations/ZOHO_INVENTORY/disconnect", { method: "POST" });
+    if (!discErr) {
       // Re-read: the saved credentials survive a disconnect and must stay on screen.
       await fetchInvStatus();
       setInvForm((f) => ({ ...f, grantToken: "" }));
-    } catch { /* ignore */ }
+    }
   }
 
   // Helper to render a connect form
@@ -899,10 +885,11 @@ function CleanupSection() {
   async function loadPreview() {
     setLoading(true);
     try {
-      const res = await fetch("/api/inventory/cleanup").then((r) => r.json());
-      if (res.success) setPreview(res.data.wouldDelete);
-    } catch { /* ignore */ }
-    setLoading(false);
+      const { data } = await apiTry<{ wouldDelete: { transactions: number; verifiedTransactions: number; vendorBills: number; previews: number } }>("/api/inventory/cleanup");
+      if (data) setPreview(data.wouldDelete);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function runCleanup(reverse: boolean) {
@@ -913,21 +900,24 @@ function CleanupSection() {
     setLoading(true);
     setResult("");
     try {
-      const res = await fetch(`/api/inventory/cleanup?reverse=${reverse}`, { method: "DELETE" }).then((r) => r.json());
-      if (res.success) {
-        const d = res.data.deleted;
+      const { data, error: cleanupErr } = await apiTry<{
+        deleted: { transactions: number; vendorBills: number; previews: number; pullLogs: number };
+        reversed: boolean;
+        stockReversals: number;
+      }>(`/api/inventory/cleanup?reverse=${reverse}`, { method: "DELETE" });
+      if (data) {
+        const d = data.deleted;
         setResult(
           `Deleted ${d.transactions} transactions, ${d.vendorBills} bills, ${d.previews} previews, ${d.pullLogs} pull logs` +
-          (res.data.reversed ? ` | Reversed stock on ${res.data.stockReversals} items` : " | Stock kept as-is")
+          (data.reversed ? ` | Reversed stock on ${data.stockReversals} items` : " | Stock kept as-is")
         );
         setPreview(null);
       } else {
-        setResult(res.error || "Failed");
+        setResult(cleanupErr || "Failed");
       }
-    } catch (e) {
-      setResult(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   return (

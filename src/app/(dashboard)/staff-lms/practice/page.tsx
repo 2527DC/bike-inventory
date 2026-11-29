@@ -243,23 +243,23 @@ export default function PracticePage() {
           persona: selectedPersona!.name,
         }),
       });
-      const data = await res.json();
-      if (data.feedback) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.feedback) {
         setFeedback(data.feedback);
       } else {
         setFeedback({
-          overall_score: 85,
-          strengths: ['Addressed the customer core objection directly', 'Highlighting BCH service advantages effectively', 'Polite, consultative sales tone'],
-          improvements: ['Mention EMI monthly breakdown numbers earlier', 'Ask open-ended question to confirm child height and preferences'],
-          tips: ['Always offer an immediate showroom test ride to build emotional excitement'],
+          overall_score: 0,
+          strengths: [],
+          improvements: [data?.error || 'Could not generate AI feedback right now. Please try again.'],
+          tips: ['Retry Get Feedback after checking AI integration settings.'],
         });
       }
     } catch {
       setFeedback({
-        overall_score: 85,
-        strengths: ['Addressed the customer core objection directly', 'Highlighting BCH service advantages effectively', 'Polite, consultative sales tone'],
-        improvements: ['Mention EMI monthly breakdown numbers earlier', 'Ask open-ended question to confirm child height and preferences'],
-        tips: ['Always offer an immediate showroom test ride to build emotional excitement'],
+        overall_score: 0,
+        strengths: [],
+        improvements: ['Network error while requesting AI feedback. Please retry.'],
+        tips: [],
       });
     } finally {
       setGettingFeedback(false);

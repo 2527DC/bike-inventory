@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { WorkbenchHeader } from "@/components/ui/workbench";
+import { SupervisorHelpButton } from "@/components/ui/supervisor-help-button";
 import { getStatusColor, getStatusLabel } from "@/lib/status-colors";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -260,6 +261,16 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
           </Badge>
         }
         subtitle={routeLabel}
+        actions={
+          <SupervisorHelpButton
+            moduleKey="transfers"
+            recordId={order.id}
+            recordRef={order.orderNo}
+            warehouseId={order.fromWarehouse?.id ?? order.toWarehouse?.id}
+            storeId={order.fromWarehouse?.store.id ?? order.toWarehouse?.store.id}
+            onResolved={() => { void refresh(); }}
+          />
+        }
       />
 
       {/* Returned: the note is the first thing on the page */}

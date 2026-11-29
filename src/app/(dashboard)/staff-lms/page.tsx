@@ -1,5 +1,6 @@
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { userCan } from '@/lib/rbac';
 import { getLevelTitle, getXpForNextLevel } from '@/lib/xp';
 import {
   Flame,
@@ -83,7 +84,7 @@ export default async function StaffLmsDashboardPage() {
   const progressPercent = nextLevel.total > 0 ? Math.min((xp / nextLevel.total) * 100, 100) : 100;
   const coursePercent = totalLessonsCount > 0 ? Math.round((completedLessonsCount / totalLessonsCount) * 100) : 0;
   const firstName = (user.name || 'Staff').split(' ')[0];
-  const isAdmin = user.role === 'admin';
+  const isAdmin = await userCan(user.id, 'staff_lms', 'approve');
 
   // Find user's rank
   const allRankCount = await prisma.lmsProgress.count({

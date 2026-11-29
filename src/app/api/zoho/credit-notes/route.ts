@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
-import { requireAuth, AuthError } from "@/lib/auth-helpers";
+import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { logActivity } from "@/lib/activity-log";
 import { createLogger } from "@/lib/logger";
 
@@ -64,7 +64,7 @@ function extractCustomerName(note: string | null): string | null {
 
 export async function GET(req: NextRequest) {
   try {
-    await requireAuth();
+    await requireFeature("bills", "view");
     const { searchParams } = new URL(req.url);
     const vendorId = searchParams.get("vendorId") || undefined;
 
@@ -226,7 +226,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireAuth();
+    const user = await requireFeature("bills", "edit");
     const body = (await req.json()) as Record<string, unknown>;
     const action = String(body.action || "");
 

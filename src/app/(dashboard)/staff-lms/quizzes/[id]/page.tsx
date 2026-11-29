@@ -29,7 +29,6 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
     quiz_id: q.quizId,
     question: q.question,
     options: q.options,
-    correct_index: q.correctIndex,
     explanation: q.explanation,
     sort_order: q.sortOrder,
   }));

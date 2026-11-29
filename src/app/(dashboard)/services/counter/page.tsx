@@ -109,7 +109,6 @@ export default function CounterPage() {
   const [prices, setPrices] = useState<PriceItem[]>([]);
   const [step, setStep] = useState(1);
   const [token, setToken] = useState("");
-  const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
 
   // Form state
   const [jobType, setJobType] = useState("");
@@ -145,12 +144,6 @@ export default function CounterPage() {
     fetch("/api/services/mechanics").then(async (res) => {
       if (res.ok) setMechanics((await res.json()).mechanics);
       else setError(`Failed to load mechanics (${res.status})`);
-    }).catch((e) => setError(`Network error: ${errorMessage(e)}`));
-    fetch("/api/auth/me").then(async (res) => {
-      if (res.ok) {
-        const data = await res.json();
-        if (data.user) setCurrentUser({ id: data.user.id, role: data.user.role });
-      } else setError(`Failed to load user (${res.status})`);
     }).catch((e) => setError(`Network error: ${errorMessage(e)}`));
     fetch("/api/services/prices").then(async (res) => {
       if (res.ok) setPrices((await res.json()).prices);

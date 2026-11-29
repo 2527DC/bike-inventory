@@ -21,7 +21,8 @@ import { WorkbenchHeader, KpiTile } from '@/components/ui/workbench';
 
 export default async function AdminPage() {
   const user = await getCurrentUser();
-  if (!user || user.role !== 'admin') redirect('/');
+  const { userCan } = await import('@/lib/rbac');
+  if (!user || !(await userCan(user.id, 'staff_lms', 'approve'))) redirect('/staff-lms');
 
   const [userCount, productCount, videoCount, quizCount, teamProgress] = await Promise.all([
     prisma.user.count({ where: { isActive: true } }),

@@ -38,8 +38,15 @@ interface RoleRow {
   description: string | null;
   isSystem: boolean;
   isActive: boolean;
+  hierarchyLevel?: number;
   _count: { permissions: number; users: number };
 }
+
+const HIERARCHY_TIERS = [
+  { level: 1, label: "Tier 1 · Admin", hint: "Full approval authority (only Tier 1 may approve Tier 1/2 work)" },
+  { level: 2, label: "Tier 2 · Manager", hint: "May approve Tier 3 Executor work only" },
+  { level: 3, label: "Tier 3 · Executor", hint: "Operations staff (requires Tier 1 or Tier 2 approval)" },
+] as const;
 
 const ACTION_ORDER = ["view", "create", "edit", "delete", "approve", "fetch"];
 
@@ -56,6 +63,7 @@ export default function PermissionsPage() {
   // comparing one module across roles is the point of searching here.
   const [moduleSearch, setModuleSearch] = useState("");
   const [granted, setGranted] = useState<Set<string>>(new Set());
+  const [hierarchyLevel, setHierarchyLevel] = useState<number>(3);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -103,8 +111,11 @@ export default function PermissionsPage() {
   // Load the selected role's grants.
   const loadGrants = useCallback((roleId: string) => {
     if (!roleId) return;
-    apiFetch<{ permissionIds: string[] }>(`/api/roles/${roleId}`)
-      .then((res) => setGranted(new Set<string>(res.permissionIds)))
+    apiFetch<{ permissionIds: string[]; hierarchyLevel?: number }>(`/api/roles/${roleId}`)
+      .then((res) => {
+        setGranted(new Set<string>(res.permissionIds));
+        setHierarchyLevel(res.hierarchyLevel ?? 3);
+      })
       .catch((e) => {
         log.warn("role grants failed to load", { roleId, error: e instanceof Error ? e.message : String(e) });
         setError("Failed to load role permissions");
@@ -147,7 +158,7 @@ export default function PermissionsPage() {
     try {
       await apiFetch(`/api/roles/${selectedRoleId}`, {
         method: "PUT",
-        json: { permissionIds: [...granted] },
+        json: { permissionIds: [...granted], hierarchyLevel },
       });
       setSuccess("Permissions saved. Affected users see the change on their next request.");
       const rl = await apiFetch<{ roles: RoleRow[] }>("/api/roles");
@@ -314,6 +325,7 @@ export default function PermissionsPage() {
                 <span className="flex items-center gap-1.5">
                   {r.isSystem && <Lock className="h-3 w-3" aria-hidden="true" />}
                   <span>{r.name}</span>
+                  <span className="text-[10px] opacity-75">T{r.hierarchyLevel ?? (r.isSystem ? 1 : 3)}</span>
                   <span className="text-[11px] opacity-70 tabular-nums">({r._count.users})</span>
                 </span>
               </button>
@@ -339,6 +351,30 @@ export default function PermissionsPage() {
             aria-label="Search modules by name"
           />
         </div>
+
+        {selectedRole && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div>
+              <p className="text-xs font-semibold text-slate-700">Approval Hierarchy Tier (Q3)</p>
+              <p className="text-[11px] text-slate-500">
+                {HIERARCHY_TIERS.find((t) => t.level === hierarchyLevel)?.hint}
+              </p>
+            </div>
+            <select
+              aria-label="Approval Hierarchy Tier"
+              value={selectedRole.isSystem ? 1 : hierarchyLevel}
+              disabled={readOnly}
+              onChange={(e) => setHierarchyLevel(Number(e.target.value))}
+              className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 disabled:opacity-50"
+            >
+              {HIERARCHY_TIERS.map((t) => (
+                <option key={t.level} value={t.level}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </search>
 
       {selectedRole?.isSystem && (

@@ -62,6 +62,20 @@ export const POST = guarded(
 
     log.info("quiz attempt recorded", { userId: user.id, quizId, score, total, passed });
 
-    return successResponse({ quizId, score, total, passed, xpEarned });
+    return successResponse({
+      quizId,
+      score,
+      total,
+      percentage: total > 0 ? Math.round((score / total) * 100) : 0,
+      passed,
+      xpEarned,
+      results: quiz.questions.map((q, i) => ({
+        id: q.id,
+        selected: body.answers[i],
+        correct: body.answers[i] === q.correctIndex,
+        correct_index: q.correctIndex,
+        explanation: q.explanation,
+      })),
+    });
   }
 );

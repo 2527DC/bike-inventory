@@ -53,6 +53,65 @@ export class BooksClient extends IntegrationClient {
   }
 
   /**
+   * Look up Zoho Books items prioritizing exact SKU match before free-text fallback.
+   */
+  async searchItems(params: { sku?: string; searchText?: string }) {
+    type BooksItemRow = {
+      item_id: string;
+      sku?: string;
+      name: string;
+      rate?: number;
+      purchase_rate?: number;
+      hsn_or_sac?: string;
+      status?: string;
+    };
+    const sku = params.sku?.trim();
+    const searchText = params.searchText?.trim() || sku || "";
+    if (!sku && !searchText) return [] as BooksItemRow[];
+
+    const [bySku, byText] = await Promise.all([
+      sku
+        ? this.apiCall<{ items?: BooksItemRow[] }>(
+            "GET",
+            `/items?sku=${encodeURIComponent(sku)}&per_page=10`,
+            undefined,
+            "items.search"
+          ).catch(() => ({ items: [] as BooksItemRow[] }))
+        : Promise.resolve({ items: [] as BooksItemRow[] }),
+      searchText
+        ? this.apiCall<{ items?: BooksItemRow[] }>(
+            "GET",
+            `/items?search_text=${encodeURIComponent(searchText)}&per_page=10`,
+            undefined,
+            "items.search"
+          ).catch(() => ({ items: [] as BooksItemRow[] }))
+        : Promise.resolve({ items: [] as BooksItemRow[] }),
+    ]);
+
+    const seen = new Map<string, BooksItemRow>();
+    for (const row of [...(bySku.items || []), ...(byText.items || [])]) {
+      if (row.item_id && !seen.has(row.item_id)) seen.set(row.item_id, row);
+    }
+    return Array.from(seen.values());
+  }
+
+  /**
+   * Search Zoho Books bills by bill number (and optional vendor_id for collision safety).
+   */
+  async searchBills(params: { billNumber: string; vendorId?: string }) {
+    const q = new URLSearchParams({ bill_number: params.billNumber });
+    if (params.vendorId) q.set("vendor_id", params.vendorId);
+    return this.apiCall<{
+      bills?: Array<{
+        bill_id: string;
+        bill_number: string;
+        vendor_id?: string;
+        total?: number;
+      }>;
+    }>("GET", `/bills?${q.toString()}`, undefined, "bills.list");
+  }
+
+  /**
    * Search invoices by any combination of Zoho's query parameters.
    *
    * Generic in the row type because the caller owns the shape it wants back: the workshop
