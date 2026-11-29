@@ -214,7 +214,7 @@ export default function NewStockAuditPage() {
                   onClick={() => selectStore(s.id)}
                   className={`min-h-[44px] rounded-lg text-sm font-semibold border transition-colors focus-ring cursor-pointer ${
                     storeId === s.id
-                      ? "bg-slate-900 text-white border-slate-900"
+                      ? "bg-[#185ad8] text-white border-[#185ad8]"
                       : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                   }`}
                 >
@@ -238,7 +238,7 @@ export default function NewStockAuditPage() {
                     onClick={() => selectWarehouse(w.id)}
                     className={`min-h-[48px] rounded-lg px-2 py-1.5 text-sm font-semibold border transition-colors focus-ring flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
                       isSelected
-                        ? "bg-slate-900 text-white border-slate-900"
+                        ? "bg-[#185ad8] text-white border-[#185ad8]"
                         : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                     }`}
                   >
@@ -442,7 +442,7 @@ export default function NewStockAuditPage() {
                 type="button"
                 onClick={() => void handleSubmit()}
                 disabled={disabled}
-                className="w-full min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors focus-ring"
+                className="w-full min-h-[48px] bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors focus-ring"
               >
                 {submitting ? "Creating…" : "Create Stock Count"}
               </button>

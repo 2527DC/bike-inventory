@@ -372,7 +372,7 @@ export default function NewSecondHandPage() {
                   onClick={() => setCycleSize(s)}
                   className={`min-h-[44px] rounded-lg text-xs font-semibold border transition-colors tabular-nums focus-ring ${
                     cycleSize === s
-                      ? "bg-slate-900 border-slate-900 text-white"
+                      ? "bg-[#185ad8] border-[#185ad8] text-white"
                       : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"
                   }`}
                 >

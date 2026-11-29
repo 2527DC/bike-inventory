@@ -240,7 +240,7 @@ export default function StorageSettingsPage() {
                     type="button"
                     onClick={save}
                     disabled={saving}
-                    className="min-h-[44px] sm:min-h-[36px] bg-slate-900 hover:bg-slate-800 text-white"
+                    className="min-h-[44px] sm:min-h-[36px] bg-[#11633e] hover:bg-[#0d4f31] text-white"
                   >
                     {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                     {saving ? "Saving..." : "Save"}

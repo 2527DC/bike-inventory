@@ -182,7 +182,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
       {remaining > 0 && (
         <div className="flex gap-2">
           <Link href={`/payments/new?vendorId=${bill.vendorId}&billId=${bill.id}`} className="flex-1">
-            <Button variant="crimson" className="w-full min-h-[48px] rounded-lg font-semibold">
+            <Button variant="primary" className="w-full min-h-[48px] rounded-lg font-semibold">
               <CreditCard className="h-4 w-4 mr-1.5" /> Record Payment
             </Button>
           </Link>

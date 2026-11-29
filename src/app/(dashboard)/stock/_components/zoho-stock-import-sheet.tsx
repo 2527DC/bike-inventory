@@ -1409,7 +1409,7 @@ export function ZohoStockImportSheet({
               <Button
                 type="button"
                 onClick={handleClose}
-                className="bg-slate-900 hover:bg-slate-800 text-white text-xs h-9 px-6 font-semibold"
+                className="bg-[#11633e] hover:bg-[#0d4f31] text-white text-xs h-9 px-6 font-semibold"
               >
                 Done
               </Button>

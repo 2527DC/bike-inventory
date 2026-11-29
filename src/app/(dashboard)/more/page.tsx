@@ -82,7 +82,7 @@ export default function MorePage() {
       <Link href="/profile" className="block focus-ring rounded-lg">
         <Card className="hover:border-slate-300 transition-colors">
           <CardContent className="p-4 flex items-center gap-3.5">
-            <div className="h-12 w-12 rounded-full bg-red-700 text-white flex items-center justify-center shrink-0">
+            <div className="h-12 w-12 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
               <User className="h-6 w-6" />
             </div>
             <div className="flex-1 min-w-0">
@@ -101,20 +101,20 @@ export default function MorePage() {
 
       {/* INV-095: 8 Oct Srinu & Owner Recovered Requirements Registry */}
       <Link href="/more/requirements" className="block mb-4 focus-ring rounded-xl">
-        <Card className="border-indigo-200 bg-indigo-50/40">
+        <Card className="border-[#d6e4ff] bg-[#f4f8ff]">
           <CardContent className="p-3.5 flex items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <p className="text-xs font-bold text-slate-900">
                   8 Oct Srinu &amp; Owner Requirements Registry
                 </p>
-                <Badge className="bg-indigo-100 text-indigo-800 text-[10px]">INV-095</Badge>
+                <Badge className="bg-[#e9f1ff] text-[#1852ba] text-[10px]">INV-095</Badge>
               </div>
               <p className="text-[11px] text-slate-600 mt-0.5">
                 Recovered R1–R28 &amp; floor operations requirements linked to bounded INV-* tickets and live screens
               </p>
             </div>
-            <ChevronRight className="h-4 w-4 text-indigo-600 shrink-0" />
+            <ChevronRight className="h-4 w-4 text-[#185ad8] shrink-0" />
           </CardContent>
         </Card>
       </Link>

@@ -379,8 +379,8 @@ function ComplaintsPageContent() {
           onClick={() => setActiveTab("queue")}
           className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "queue"
-              ? "bg-slate-900 text-white"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-[#185ad8] text-white"
+              : "text-[#526178] hover:text-[#18283e]"
           }`}
         >
           <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -392,8 +392,8 @@ function ComplaintsPageContent() {
           onClick={() => setActiveTab("intake")}
           className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "intake"
-              ? "bg-slate-900 text-white"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-[#185ad8] text-white"
+              : "text-[#526178] hover:text-[#18283e]"
           }`}
         >
           <Barcode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -405,8 +405,8 @@ function ComplaintsPageContent() {
           onClick={() => setActiveTab("analytics")}
           className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "analytics"
-              ? "bg-slate-900 text-white"
-              : "text-slate-600 hover:text-slate-900"
+              ? "bg-[#185ad8] text-white"
+              : "text-[#526178] hover:text-[#18283e]"
           }`}
         >
           <Award className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -824,7 +824,7 @@ function ComplaintsPageContent() {
       {/* TAB 3: MECHANIC QUALITY AUDIT */}
       {activeTab === "analytics" && (
         <div className="space-y-3">
-          <div className="bg-slate-900 text-white px-4 py-3 rounded-lg flex items-center justify-between gap-3">
+          <div className="bg-[#14243b] text-white px-4 py-3 rounded-lg flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-sm font-bold">Mechanic Quality & Reliability Index</h3>
               <p className="text-xs text-slate-300 mt-0.5">

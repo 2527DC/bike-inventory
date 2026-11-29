@@ -662,7 +662,7 @@ export default function GstReconciliationHubPage() {
           <div className="flex items-center gap-1.5 flex-wrap">
             <Button
               type="button"
-              variant="crimson"
+              variant="primary"
               size="sm"
               onClick={() => setShowUploadPortal(!showUploadPortal)}
               className="min-h-[40px] gap-1.5"
@@ -737,7 +737,7 @@ export default function GstReconciliationHubPage() {
               onClick={() => setMainView(tab.id as MainGstView)}
               className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap tabular-nums focus-ring ${
                 active
-                  ? "bg-red-700 text-white underline decoration-white/70 underline-offset-4"
+                  ? "bg-[#185ad8] text-white shadow-xs"
                   : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
               }`}
             >
@@ -1052,7 +1052,7 @@ export default function GstReconciliationHubPage() {
                           onClick={() => setEntityFilter(ent)}
                           className={`min-h-[36px] rounded-md px-2.5 py-1 font-semibold transition-colors ${
                             entityFilter === ent
-                              ? "bg-slate-900 text-white"
+                              ? "bg-[#185ad8] text-white"
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >

@@ -55,7 +55,7 @@ const CATEGORY_CONFIG: Record<string, { icon: typeof Package; color: string; lab
   PO: { icon: FileText, color: "text-slate-600", label: "PO" },
   // The four ActivityLog categories (P5). Kept identical to the mobile page's copy — a category
   // present in one and missing in the other renders unlabelled on whichever screen forgot it.
-  AUDIT: { icon: ClipboardCheck, color: "text-indigo-600", label: "Audit" },
+  AUDIT: { icon: ClipboardCheck, color: "text-[#185ad8]", label: "Audit" },
   ISSUE: { icon: AlertOctagon, color: "text-orange-600", label: "Issue" },
   ZOHO: { icon: RefreshCw, color: "text-teal-600", label: "Zoho" },
   MASTER_DATA: { icon: Tags, color: "text-violet-600", label: "Master data" },
@@ -296,7 +296,7 @@ export default function DesktopActivityPage() {
           <button
             onClick={() => setSelectedUser(null)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              !selectedUser ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+              !selectedUser ? "bg-[#185ad8] text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
             }`}
           >
             All Team
@@ -306,7 +306,7 @@ export default function DesktopActivityPage() {
               key={u.id}
               onClick={() => setSelectedUser(u.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                selectedUser === u.id ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                selectedUser === u.id ? "bg-[#185ad8] text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
               }`}
             >
               {u.name}

@@ -154,7 +154,7 @@ export default function BarcodePage({ params }: { params: Promise<{ id: string }
             type="button"
             onClick={handlePrint}
             disabled={serials.length === 0}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white px-4 rounded-lg text-xs font-semibold transition-colors focus-ring cursor-pointer"
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] disabled:opacity-50 text-white px-4 rounded-lg text-xs font-semibold transition-colors focus-ring cursor-pointer"
           >
             <Printer className="h-4 w-4" aria-hidden="true" />
             <span>Print sheet</span>

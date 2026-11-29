@@ -147,7 +147,7 @@ function TabButton({
       aria-selected={active}
       onClick={onClick}
       className={`min-h-[44px] sm:min-h-[38px] rounded-md text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 focus-ring transition-colors ${
-        active ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+        active ? "bg-[#185ad8] text-white" : "text-slate-600 hover:text-slate-900"
       }`}
     >
       <Icon className="h-4 w-4" aria-hidden="true" />
@@ -911,7 +911,7 @@ function Toggle({
       <span
         aria-hidden
         className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-slate-900" : "bg-slate-300"
+          checked ? "bg-[#11633e]" : "bg-slate-300"
         }`}
       >
         <span

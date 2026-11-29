@@ -175,7 +175,7 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <QrCode className="h-4 w-4 text-indigo-600" />
+            <QrCode className="h-4 w-4 text-[#185ad8]" />
             <span>Item labels</span>
           </div>
           <p className="text-xs text-slate-500">
@@ -191,7 +191,7 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
             size="sm"
             onClick={handlePrint}
             disabled={loading || labels.length === 0}
-            className="h-9 gap-1.5 bg-indigo-600 text-xs text-white hover:bg-indigo-700"
+            className="h-9 gap-1.5 bg-[#185ad8] text-xs text-white hover:bg-[#1047b3]"
           >
             <Printer className="h-4 w-4" /> Print
           </Button>

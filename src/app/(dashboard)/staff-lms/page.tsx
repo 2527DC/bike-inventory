@@ -125,7 +125,7 @@ export default async function StaffLmsDashboardPage() {
         actions={
           <Link
             href="/staff-lms/quizzes"
-            className="min-h-[44px] px-4 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-ring"
+            className="min-h-[44px] px-4 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors focus-ring"
           >
             <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
             <span>Start Daily Training</span>
@@ -202,13 +202,13 @@ export default async function StaffLmsDashboardPage() {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span
-                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white inline-flex items-center justify-center transition-colors"
+                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-[#185ad8] group-hover:text-white inline-flex items-center justify-center transition-colors"
                     aria-hidden="true"
                   >
                     <GraduationCap className="h-4 w-4" />
                   </span>
                   <ArrowRight
-                    className="h-4 w-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition-all"
+                    className="h-4 w-4 text-slate-400 group-hover:text-[#185ad8] group-hover:translate-x-0.5 transition-all"
                     aria-hidden="true"
                   />
                 </div>
@@ -219,25 +219,25 @@ export default async function StaffLmsDashboardPage() {
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-slate-900 inline-flex items-center gap-1">
+              <span className="text-xs font-semibold text-[#185ad8] inline-flex items-center gap-1">
                 Start Learning <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </Link>
 
             <Link
               href="/staff-lms/product-learning"
-              className="group rounded-lg border border-slate-200 bg-white p-4 sm:p-5 hover:border-slate-400 transition-colors flex flex-col justify-between gap-4 focus-ring"
+              className="group rounded-lg border border-slate-200 bg-white p-4 sm:p-5 hover:border-[#185ad8] transition-colors flex flex-col justify-between gap-4 focus-ring"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span
-                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white inline-flex items-center justify-center transition-colors"
+                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-[#185ad8] group-hover:text-white inline-flex items-center justify-center transition-colors"
                     aria-hidden="true"
                   >
                     <Bike className="h-4 w-4" />
                   </span>
                   <ArrowRight
-                    className="h-4 w-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition-all"
+                    className="h-4 w-4 text-slate-400 group-hover:text-[#185ad8] group-hover:translate-x-0.5 transition-all"
                     aria-hidden="true"
                   />
                 </div>
@@ -248,25 +248,25 @@ export default async function StaffLmsDashboardPage() {
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-slate-900 inline-flex items-center gap-1">
+              <span className="text-xs font-semibold text-[#185ad8] inline-flex items-center gap-1">
                 Explore Bikes <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </Link>
 
             <Link
               href="/staff-lms/practice"
-              className="group rounded-lg border border-slate-200 bg-white p-4 sm:p-5 hover:border-slate-400 transition-colors flex flex-col justify-between gap-4 focus-ring"
+              className="group rounded-lg border border-slate-200 bg-white p-4 sm:p-5 hover:border-[#185ad8] transition-colors flex flex-col justify-between gap-4 focus-ring"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span
-                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white inline-flex items-center justify-center transition-colors"
+                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-[#185ad8] group-hover:text-white inline-flex items-center justify-center transition-colors"
                     aria-hidden="true"
                   >
                     <Swords className="h-4 w-4" />
                   </span>
                   <ArrowRight
-                    className="h-4 w-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition-all"
+                    className="h-4 w-4 text-slate-400 group-hover:text-[#185ad8] group-hover:translate-x-0.5 transition-all"
                     aria-hidden="true"
                   />
                 </div>
@@ -277,25 +277,25 @@ export default async function StaffLmsDashboardPage() {
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-slate-900 inline-flex items-center gap-1">
+              <span className="text-xs font-semibold text-[#185ad8] inline-flex items-center gap-1">
                 Practice Selling <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
             </Link>
 
             <Link
               href="/staff-lms/rank"
-              className="group rounded-lg border border-slate-200 bg-white p-4 sm:p-5 hover:border-slate-400 transition-colors flex flex-col justify-between gap-4 focus-ring"
+              className="group rounded-lg border border-slate-200 bg-white p-4 sm:p-5 hover:border-[#185ad8] transition-colors flex flex-col justify-between gap-4 focus-ring"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span
-                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white inline-flex items-center justify-center transition-colors"
+                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-[#185ad8] group-hover:text-white inline-flex items-center justify-center transition-colors"
                     aria-hidden="true"
                   >
                     <Trophy className="h-4 w-4" />
                   </span>
                   <ArrowRight
-                    className="h-4 w-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition-all"
+                    className="h-4 w-4 text-slate-400 group-hover:text-[#185ad8] group-hover:translate-x-0.5 transition-all"
                     aria-hidden="true"
                   />
                 </div>
@@ -404,14 +404,14 @@ export default async function StaffLmsDashboardPage() {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <Trophy className="h-4 w-4 text-red-700" aria-hidden="true" />
+                  <Trophy className="h-4 w-4 text-[#185ad8]" aria-hidden="true" />
                   Team Top Performers
                 </h2>
                 <p className="text-[11px] text-slate-500">Store XP Standings</p>
               </div>
               <Link
                 href="/staff-lms/rank"
-                className="text-xs font-semibold text-slate-900 hover:underline focus-ring rounded"
+                className="text-xs font-semibold text-[#185ad8] hover:underline focus-ring rounded"
               >
                 View all
               </Link>
@@ -424,7 +424,7 @@ export default async function StaffLmsDashboardPage() {
                     key={item.id}
                     className={`flex items-center justify-between p-2.5 rounded-lg text-xs border ${
                       isMe
-                        ? 'bg-red-50/50 border-red-200 font-semibold'
+                        ? 'bg-[#edf4ff] border-[#9cbeff] font-semibold'
                         : 'bg-slate-50 border-slate-100'
                     }`}
                   >
@@ -432,9 +432,9 @@ export default async function StaffLmsDashboardPage() {
                       <span
                         className={`h-6 w-6 rounded-full flex items-center justify-center font-bold text-[11px] tabular-nums shrink-0 ${
                           isMe
-                            ? 'bg-red-700 text-white'
+                            ? 'bg-[#185ad8] text-white'
                             : idx === 0
-                              ? 'bg-slate-900 text-white'
+                              ? 'bg-[#14243b] text-white'
                               : 'bg-slate-200 text-slate-700'
                         }`}
                       >
@@ -520,7 +520,7 @@ export default async function StaffLmsDashboardPage() {
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className="h-9 w-9 rounded-md bg-slate-900 text-white flex items-center justify-center shrink-0"
+                    className="h-9 w-9 rounded-md bg-[#14243b] text-white flex items-center justify-center shrink-0"
                     aria-hidden="true"
                   >
                     <Settings className="h-4 w-4" />

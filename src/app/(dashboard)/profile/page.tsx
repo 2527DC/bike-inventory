@@ -82,9 +82,9 @@ export default function ProfilePage() {
       />
 
       {/* Identity */}
-      <Card className="border-l-4 border-l-slate-900">
+      <Card className="border-l-4 border-l-[#14243b]">
         <CardContent className="p-4 flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+          <div className="h-12 w-12 rounded-lg bg-[#14243b] text-white flex items-center justify-center shrink-0" aria-hidden="true">
             <User className="h-6 w-6" />
           </div>
           <div className="flex-1 min-w-0">

@@ -310,7 +310,7 @@ export default function PracticePage() {
                   onClick={() => setFilterType(cat.key)}
                   className={`shrink-0 min-h-[44px] sm:min-h-[36px] px-3.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap focus-ring ${
                     isSelected
-                      ? 'bg-slate-900 text-white'
+                      ? 'bg-[#185ad8] text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
                   }`}
                 >
@@ -345,8 +345,8 @@ export default function PracticePage() {
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">{persona.description}</p>
                   </div>
 
-                  <div className="p-3 bg-slate-50 border border-slate-200 border-l-4 border-l-red-700 rounded-md">
-                    <p className="text-[10px] font-bold text-red-800 uppercase tracking-wider">Key Customer Objection</p>
+                  <div className="p-3 bg-slate-50 border border-slate-200 border-l-4 border-l-[#b32432] rounded-md">
+                    <p className="text-[10px] font-bold text-[#b32432] uppercase tracking-wider">Key Customer Objection</p>
                     <p className="text-xs text-slate-900 mt-0.5 italic font-medium">
                       &ldquo;{persona.objection}&rdquo;
                     </p>
@@ -357,7 +357,7 @@ export default function PracticePage() {
                   <button
                     type="button"
                     onClick={() => startSession(persona)}
-                    className="w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 focus-ring"
+                    className="w-full min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 focus-ring"
                   >
                     <MessageSquare className="h-4 w-4" aria-hidden="true" /> Start Simulation
                   </button>
@@ -446,7 +446,7 @@ export default function PracticePage() {
                 <div
                   className={`max-w-[85%] sm:max-w-[80%] rounded-lg px-3.5 py-2.5 text-xs leading-relaxed ${
                     msg.role === 'salesperson'
-                      ? 'bg-slate-900 text-white rounded-br-none'
+                      ? 'bg-[#14243b] text-white rounded-br-none'
                       : 'bg-white text-slate-800 border border-slate-200 rounded-bl-none'
                   }`}
                 >
@@ -469,7 +469,7 @@ export default function PracticePage() {
 
             {/* Scorecard / Evaluation Card */}
             {feedback && (
-              <div className="bg-white rounded-lg border border-slate-200 border-l-4 border-l-slate-900 p-5 space-y-4 my-3">
+              <div className="bg-white rounded-lg border border-slate-200 border-l-4 border-l-[#185ad8] p-5 space-y-4 my-3">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
                     <h3 className="font-bold text-slate-900 text-sm">Performance Evaluation</h3>
@@ -533,7 +533,7 @@ export default function PracticePage() {
                   <button
                     type="button"
                     onClick={endSession}
-                    className="flex-1 min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 focus-ring"
+                    className="flex-1 min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 focus-ring"
                   >
                     Choose Other Persona
                   </button>
@@ -582,7 +582,7 @@ export default function PracticePage() {
                   aria-label="Send response"
                   onClick={sendMessage}
                   disabled={!input.trim() || loading || !!feedback}
-                  className="min-h-[44px] min-w-[44px] px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center focus-ring"
+                  className="min-h-[44px] min-w-[44px] px-4 bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-xs font-semibold disabled:opacity-40 transition-colors flex items-center justify-center focus-ring"
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
                 </button>

@@ -58,7 +58,7 @@ const CATEGORY_CONFIG: Record<string, { icon: typeof Package; color: string; lab
   PO: { icon: FileText, color: "text-slate-600 bg-slate-50", label: "PO" },
   // The four ActivityLog categories (P5). A category missing here renders with no icon and
   // no label, so this object and the union above are edited together, in both activity pages.
-  AUDIT: { icon: ClipboardCheck, color: "text-indigo-600 bg-indigo-50", label: "Audit" },
+  AUDIT: { icon: ClipboardCheck, color: "text-[#185ad8] bg-[#e9f1ff]", label: "Audit" },
   ISSUE: { icon: AlertOctagon, color: "text-orange-600 bg-orange-50", label: "Issue" },
   ZOHO: { icon: RefreshCw, color: "text-teal-600 bg-teal-50", label: "Zoho" },
   MASTER_DATA: { icon: Tags, color: "text-violet-600 bg-violet-50", label: "Master data" },
@@ -248,7 +248,7 @@ export default function ActivityPage() {
               onClick={() => setSelectedUser(null)}
               className={`shrink-0 min-h-[44px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold transition-colors focus-ring ${
                 !selectedUser
-                  ? "bg-slate-900 text-white"
+                  ? "bg-[#185ad8] text-white"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
@@ -261,7 +261,7 @@ export default function ActivityPage() {
                 onClick={() => setSelectedUser(u.id)}
                 className={`shrink-0 min-h-[44px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold transition-colors focus-ring ${
                   selectedUser === u.id
-                    ? "bg-slate-900 text-white"
+                    ? "bg-[#185ad8] text-white"
                     : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 }`}
               >

@@ -289,7 +289,7 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
                 onClick={() => chooseType("BANGALORE")}
                 className={`min-h-[52px] px-3 py-3 rounded-lg text-sm font-semibold border transition-colors focus-ring ${
                   deliveryType === "BANGALORE"
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                 }`}
               >
@@ -300,7 +300,7 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
                 onClick={() => chooseType("OUTSIDE")}
                 className={`min-h-[52px] px-3 py-3 rounded-lg text-sm font-semibold border transition-colors focus-ring ${
                   isOutside
-                    ? "bg-amber-700 text-white border-amber-700"
+                    ? "bg-[#865400] text-white border-[#865400]"
                     : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                 }`}
               >
@@ -466,7 +466,7 @@ export default function CustomerSelfFillPage({ params }: { params: Promise<{ tok
               onClick={handleSubmit}
               disabled={saving || !canSubmit}
               className={`w-full min-h-[48px] py-3.5 rounded-lg text-sm sm:text-base font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 text-white focus-ring ${
-                isOutside ? "bg-amber-700 hover:bg-amber-800" : "bg-slate-900 hover:bg-slate-800"
+                isOutside ? "bg-[#865400] hover:bg-[#6e4500]" : "bg-[#185ad8] hover:bg-[#1047b3]"
               }`}
             >
               {saving ? (

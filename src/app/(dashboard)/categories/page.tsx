@@ -401,7 +401,8 @@ export default function CategoriesPage() {
             {canCreate("categories") && !creating && (
               <Button
                 size="sm"
-                className="min-h-[44px] sm:min-h-[38px] bg-slate-900 hover:bg-slate-800 text-white"
+                variant="primary"
+                className="min-h-[44px] sm:min-h-[38px]"
                 onClick={() => setCreating(true)}
               >
                 <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
@@ -476,7 +477,8 @@ export default function CategoriesPage() {
               <Button
                 type="button"
                 size="sm"
-                className="min-h-[40px] bg-slate-900 hover:bg-slate-800 text-white"
+                variant="success"
+                className="min-h-[40px]"
                 onClick={() => void create()}
                 disabled={!newName.trim() || busy === "new"}
               >
@@ -529,8 +531,8 @@ export default function CategoriesPage() {
               aria-pressed={statusFilter === s.key}
               className={`shrink-0 px-3 min-h-[40px] rounded-full text-xs font-semibold transition-colors focus-ring cursor-pointer ${
                 statusFilter === s.key
-                  ? "bg-slate-900 text-white"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                  ? "bg-[#185ad8] text-white"
+                  : "bg-white border border-[#dce3ed] text-[#526178] hover:bg-[#f0f4fa]"
               }`}
             >
               {s.label}

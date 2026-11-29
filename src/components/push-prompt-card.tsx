@@ -108,9 +108,9 @@ export function PushPromptCard() {
   }
 
   return (
-    <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5">
+    <div className="mb-4 rounded-[10px] border border-[#c8dcff] bg-[#edf4ff] p-3.5">
       <div className="flex items-start gap-3">
-        <div className="rounded-lg bg-indigo-100 p-2 text-indigo-700 shrink-0">
+        <div className="rounded-lg bg-[#dbe7ff] p-2 text-[#185ad8] shrink-0">
           <BellRing className="h-5 w-5" />
         </div>
         <div className="flex-1 min-w-0">

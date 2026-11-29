@@ -136,7 +136,7 @@ export default function ReviewPage() {
       <div className="max-w-sm mx-auto space-y-4">
         {/* Header */}
         <div className="text-center py-3">
-          <div className="h-11 w-11 rounded-lg bg-slate-900 text-white inline-flex items-center justify-center mb-2.5">
+          <div className="h-11 w-11 rounded-lg bg-[#14243b] text-white inline-flex items-center justify-center mb-2.5">
             <Bike className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
@@ -230,7 +230,7 @@ export default function ReviewPage() {
           type="button"
           onClick={handleSubmit}
           disabled={rating === 0 || submitting}
-          className="w-full min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white font-semibold py-3.5 rounded-lg text-sm sm:text-base disabled:opacity-40 disabled:pointer-events-none transition-colors focus-ring"
+          className="w-full min-h-[48px] bg-[#185ad8] hover:bg-[#1047b3] text-white font-semibold py-3.5 rounded-lg text-sm sm:text-base disabled:opacity-40 disabled:pointer-events-none transition-colors focus-ring"
         >
           {submitting ? "Submitting..." : "Submit Review"}
         </button>

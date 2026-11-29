@@ -164,7 +164,7 @@ function ExpensesScreen() {
         subtitle={windowLabel || "Store petty cash, transport, utilities, and operational spend."}
         actions={
           <Link href="/expenses/new">
-            <Button variant="crimson" size="md" className="min-h-[44px]">
+            <Button variant="primary" size="md" className="min-h-[44px]">
               <Plus className="h-4 w-4 mr-1" /> Record Expense
             </Button>
           </Link>
@@ -233,7 +233,7 @@ function ExpensesScreen() {
             type="button"
             onClick={() => update({ payer: null })}
             aria-label={`Remove the filter: paid by ${payerFilterLabel(filters.payer, expenses)}`}
-            className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full bg-slate-900 px-3.5 text-sm font-medium text-white hover:bg-slate-800 focus-ring"
+            className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full bg-[#14243b] px-3.5 text-sm font-medium text-white hover:bg-[#1e3352] focus-ring"
           >
             <span className="truncate">{payerFilterLabel(filters.payer, expenses)}</span>
             <X className="h-4 w-4 shrink-0" aria-hidden />

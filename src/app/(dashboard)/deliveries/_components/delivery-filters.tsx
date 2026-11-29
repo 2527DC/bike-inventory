@@ -48,7 +48,7 @@ export function DeliveryFilters({
             key={f.key}
             onClick={() => onFilterChange(f.key)}
             className={`shrink-0 px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              filter === f.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+              filter === f.key ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-600"
             }`}
           >
             {f.label}

@@ -124,7 +124,7 @@ export default function VendorsPage() {
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <Link href="/vendors/new">
-              <Button variant="crimson" size="sm" className="min-h-[40px]">
+              <Button variant="primary" size="sm" className="min-h-[40px]">
                 <Plus className="h-3.5 w-3.5 mr-1" /> Add Vendor
               </Button>
             </Link>
@@ -174,7 +174,7 @@ export default function VendorsPage() {
             ] as { key: VendorSort; label: string }[]).map((s) => (
               <button key={s.key} type="button" aria-pressed={sortBy === s.key} onClick={() => setSortBy(s.key)}
                 className={`shrink-0 min-h-[38px] px-3 rounded-lg text-xs font-semibold border transition-colors ${
-                  sortBy === s.key ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  sortBy === s.key ? "bg-[#185ad8] text-white border-[#185ad8]" : "bg-white text-[#526178] border-[#dce3ed] hover:bg-[#f0f4fa]"
                 }`}>
                 {s.label}
               </button>

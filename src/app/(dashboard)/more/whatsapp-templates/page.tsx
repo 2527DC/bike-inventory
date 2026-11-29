@@ -187,7 +187,7 @@ export default function WhatsAppTemplatesPage() {
               aria-selected={isSelected}
               onClick={() => setActiveTab(tab.key)}
               className={`flex-1 min-h-[44px] sm:min-h-[36px] px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap focus-ring ${
-                isSelected ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+                isSelected ? "bg-[#185ad8] text-white" : "text-slate-600 hover:text-slate-900"
               }`}
             >
               {tab.label}
@@ -209,7 +209,7 @@ export default function WhatsAppTemplatesPage() {
               onChange={(e) => setTemplates((prev) => ({ ...prev, [activeTab]: e.target.value }))}
               readOnly={!permsLoading && !canEdit}
               rows={12}
-              className="w-full border border-slate-200 rounded-lg p-3 text-xs sm:text-sm text-slate-900 font-mono resize-y focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+              className="w-full border border-slate-200 rounded-lg p-3 text-xs sm:text-sm text-slate-900 font-mono resize-y focus:outline-none focus:ring-2 focus:ring-[#185ad8]/15 focus:border-[#185ad8]"
               placeholder={`Enter ${activeTab} message template...`}
             />
           </div>
@@ -229,7 +229,7 @@ export default function WhatsAppTemplatesPage() {
               onClick={handleSave}
               disabled={saving || permsLoading || !canEdit}
               title={!permsLoading && !canEdit ? "You do not have permission to edit templates" : undefined}
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] sm:min-h-[40px] px-5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors focus-ring"
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] sm:min-h-[40px] px-5 bg-[#11633e] hover:bg-[#0d4f31] text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors focus-ring"
             >
               <Save className="h-4 w-4" aria-hidden="true" />
               {saving ? "Saving..." : saved ? "Saved!" : "Save All Templates"}

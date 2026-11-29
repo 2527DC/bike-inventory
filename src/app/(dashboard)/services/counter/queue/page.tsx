@@ -297,7 +297,7 @@ export default function QueuePage() {
                 onClick={() => setDateRange(key)}
                 className={`shrink-0 min-h-[40px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold border transition-colors focus-ring ${
                   dateRange === key
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                 }`}
               >
@@ -450,7 +450,7 @@ export default function QueuePage() {
                       }).then(() => setSentJobIds((prev) => new Set(prev).add(job.id))).catch(() => {});
                     }
                   }}
-                  className="w-full min-h-[44px] -mt-2 mb-2 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg text-xs sm:text-sm transition-colors focus-ring"
+                  className="w-full min-h-[44px] -mt-2 mb-2 py-2.5 bg-[#865400] hover:bg-[#6e4500] text-white font-semibold rounded-lg text-xs sm:text-sm transition-colors focus-ring"
                 >
                   WhatsApp Quote Not Sent — Tap to Send
                 </button>

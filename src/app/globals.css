@@ -7,8 +7,14 @@
 
 :root {
   color-scheme: light;
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f5f7fa;
+  --foreground: #18283e;
+  --navy: #14243b;
+  --blue: #185ad8;
+  --green: #11633e;
+  --amber: #865400;
+  --red: #b32432;
+  --line: #dce3ed;
   --bottom-nav-height: 64px;
 }
 
@@ -118,7 +124,7 @@ input[type="number"] {
   border-radius: 0.5rem;
 }
 
-/* Slim always-visible scrollbar for sidebar nav */
+/* Slim scrollbar for sidebar & navy nav */
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
@@ -138,6 +144,28 @@ input[type="number"] {
 }
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background-color: #94a3b8;
+  background-clip: content-box;
+}
+
+.scrollbar-navy {
+  scrollbar-width: thin;
+  scrollbar-color: #334c70 transparent;
+  scrollbar-gutter: stable;
+}
+.scrollbar-navy::-webkit-scrollbar {
+  width: 8px;
+}
+.scrollbar-navy::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-navy::-webkit-scrollbar-thumb {
+  background-color: #334c70;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.scrollbar-navy::-webkit-scrollbar-thumb:hover {
+  background-color: #4a6894;
   background-clip: content-box;
 }
 

@@ -82,7 +82,7 @@ export function NoAssemblyTab({ initialProductId, initialWarehouseId, onFiltersC
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
           {units.map((unit) => (
             <li key={unit.id} className="space-y-0.5 p-3">
-              <span className="font-mono text-xs font-bold text-indigo-600">{unit.unitCode}</span>
+              <span className="font-mono text-xs font-bold text-[#185ad8]">{unit.unitCode}</span>
               <p className="truncate text-sm font-semibold text-slate-900">{unit.product.name}</p>
               <p className="text-[11px] text-slate-500">
                 <span className="font-mono">{unit.product.sku}</span> · {unit.product.brand.name}

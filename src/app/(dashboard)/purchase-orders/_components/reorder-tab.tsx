@@ -321,7 +321,7 @@ export function ReorderTab() {
         <div className="flex gap-2 mb-3">
           {unsavedCount > 0 && (
             <button onClick={handleSaveLevels} disabled={saving}
-              className="flex-1 flex items-center justify-center gap-1.5 bg-slate-900 text-white py-2 rounded-lg text-xs font-medium disabled:opacity-50">
+              className="flex-1 flex items-center justify-center gap-1.5 bg-[#11633e] hover:bg-[#0d4f31] text-white py-2 rounded-lg text-xs font-medium transition-colors disabled:opacity-50">
               <Save className="h-3.5 w-3.5" />
               {saving ? "Saving..." : savedMsg || `Save Levels (${unsavedCount})`}
             </button>

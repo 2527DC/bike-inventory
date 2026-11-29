@@ -720,7 +720,7 @@ export default function SecondHandDetailPage({
               onClick={() => setMobileTab(tab.id)}
               className={`min-h-[44px] px-1.5 rounded-md text-[11px] font-bold transition-colors text-center truncate focus-ring ${
                 active
-                  ? "bg-slate-900 text-white"
+                  ? "bg-[#185ad8] text-white"
                   : "text-slate-600 hover:bg-white/60 hover:text-slate-900"
               }`}
             >
@@ -1728,7 +1728,7 @@ export default function SecondHandDetailPage({
                   onClick={() => setShowSellForm(true)}
                   className={`py-2 px-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                     cycle.status === "SOLD"
-                      ? "bg-slate-900 border-slate-900 text-white"
+                      ? "bg-[#185ad8] border-[#185ad8] text-white"
                       : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
                   }`}
                 >

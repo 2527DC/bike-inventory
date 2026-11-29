@@ -79,7 +79,7 @@ export default function DailyReportPage() {
             <button
               type="button"
               onClick={handleWhatsAppShare}
-              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white px-3.5 text-xs font-semibold transition-colors focus-ring"
+              className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#11633e] hover:bg-[#0d4f31] text-white px-3.5 text-xs font-semibold transition-colors focus-ring"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               <span>Share to WhatsApp</span>

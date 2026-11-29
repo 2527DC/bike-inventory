@@ -126,7 +126,7 @@ export function FlagSection({ data, deliveryId, onFlagged, onResolved: _onResolv
               <button
                 onClick={() => handleFlag(flagReasonInput)}
                 disabled={!flagReasonInput.trim()}
-                className="flex-1 h-12 bg-red-600 text-white rounded-xl font-semibold disabled:opacity-50"
+                className="flex-1 h-12 bg-[#b32432] hover:bg-[#931d29] text-white rounded-xl font-semibold transition-colors disabled:opacity-50"
               >
                 Flag Delivery
               </button>

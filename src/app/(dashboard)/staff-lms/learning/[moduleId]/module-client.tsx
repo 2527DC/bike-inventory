@@ -307,9 +307,9 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
       {/* STEP: Quiz */}
       {step === 'quiz' && !quizSubmitted && (
         <div className="space-y-4">
-          <div className="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-2xl p-4 border border-purple-100">
-            <h3 className="font-bold text-purple-800 text-sm">Quick Quiz</h3>
-            <p className="text-xs text-purple-600 mt-0.5">
+          <div className="bg-gradient-to-r from-[#edf4ff] to-[#f5f8ff] rounded-2xl p-4 border border-[#d6e4ff]">
+            <h3 className="font-bold text-[#14243b] text-sm">Quick Quiz</h3>
+            <p className="text-xs text-[#185ad8] mt-0.5">
               Answer all questions correctly (70%+) to complete this module.
             </p>
           </div>

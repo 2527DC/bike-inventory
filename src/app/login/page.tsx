@@ -47,30 +47,58 @@ export default async function LoginPage({
   if (user) redirect(safeTarget);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-8">
-      <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="bg-slate-900 px-6 py-6 text-center text-white border-b border-slate-800">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 py-6 sm:py-10">
+      <div className="w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm grid grid-cols-1 md:grid-cols-12">
+        {/* Storefront showcase panel */}
+        <div className="relative md:col-span-6 h-48 sm:h-56 md:h-auto min-h-[192px] md:min-h-[460px] bg-slate-900 overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/logo.jpg"
-            alt="BCH OPS"
-            className="h-16 w-16 rounded-xl object-cover mx-auto mb-3 ring-2 ring-white/15"
+            src="/images/bch-storefront-login.jpg"
+            alt="Bharath Cycle Hub showroom storefront, Since 1987"
+            className="h-full w-full object-cover object-center"
           />
-          <h1 className="text-xl font-bold tracking-tight text-white">BCH OPS</h1>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400 mt-0.5">
-            Operations Core · Terminal Sign-In
-          </p>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/35 to-slate-900/20"
+          />
+          <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600/95 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white shadow-xs">
+              Since 1987
+            </span>
+            <h2 className="mt-2 text-lg sm:text-xl font-bold tracking-tight text-white">
+              Bharath Cycle Hub
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-200 max-w-xs">
+              Unified showroom, godown, assembly &amp; operations core across BCH and BCC stores.
+            </p>
+          </div>
         </div>
 
-        <div className="p-6">
-          <p className="text-xs text-slate-500 text-center mb-4">
+        {/* Sign-in panel */}
+        <div className="md:col-span-6 flex flex-col justify-center p-6 sm:p-8">
+          <div className="flex items-center gap-3 mb-5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.jpg"
+              alt="BCH OPS"
+              className="h-11 w-11 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold tracking-tight text-slate-900">BCH OPS</h1>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-blue-700">
+                Terminal Sign-In
+              </p>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-600 mb-4">
             Enter your assigned operator access code to continue
           </p>
 
           <LoginForm redirectTo={safeTarget} />
 
-          <p className="mt-5 text-[11px] text-slate-400 text-center">
-            Contact administrator if you don&apos;t have an access code
+          <p className="mt-5 text-[11px] text-slate-500 text-center">
+            Contact administrator or store manager if you don&apos;t have an access code
           </p>
         </div>
       </div>

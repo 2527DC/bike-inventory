@@ -228,7 +228,7 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
           and is gated on the SAME permission the route demands. */}
       <div className="flex flex-wrap gap-2">
         {po.status === "DRAFT" && mayEdit && (
-          <Button variant="crimson" onClick={submitForApproval} disabled={actionLoading} className="flex-1 min-w-[10rem] min-h-[44px]">
+          <Button variant="primary" onClick={submitForApproval} disabled={actionLoading} className="flex-1 min-w-[10rem] min-h-[44px]">
             <SendHorizonal className="h-4 w-4 mr-1.5" /> Submit for approval
           </Button>
         )}
@@ -236,10 +236,11 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
         {po.status === "PENDING_APPROVAL" && (
           <>
             <Button
+              variant="success"
               onClick={approve}
               disabled={actionLoading || !mayApprove}
               title={mayApprove ? undefined : "You do not have permission to approve purchase orders"}
-              className="flex-1 min-w-[10rem] min-h-[44px] bg-green-700 text-white hover:bg-green-800 disabled:opacity-50"
+              className="flex-1 min-w-[10rem] min-h-[44px] disabled:opacity-50"
             >
               <Check className="h-4 w-4 mr-1.5" /> Approve
             </Button>
@@ -254,7 +255,7 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
         {po.status === "APPROVED" && mayEdit && (
           <>
             <Button
-              variant="crimson"
+              variant="primary"
               onClick={() => setSendOpen(true)}
               disabled={actionLoading || emailReady?.emailReady === false}
               title={emailReady?.emailReady === false ? SMTP_MISSING_TITLE : undefined}
@@ -319,8 +320,8 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
 
       {/* Warning Banner when SMTP is not set up (S046 W) */}
       {emailReady?.emailReady === false && mayEdit && (po.status === "APPROVED" || po.status === "SENT_TO_VENDOR") && (
-        <div role="status" className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
-          <Mail className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
+        <div role="status" className="flex items-start gap-2.5 rounded-lg border border-[#efdca7] bg-[#fff6dd] px-3.5 py-2.5 text-xs text-[#865400]">
+          <Mail className="h-4 w-4 shrink-0 mt-0.5 text-[#865400]" />
           <p>
             <strong>Email to vendors is not set up.</strong>{" "}
             {maySetUpSmtp ? (
@@ -472,7 +473,7 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
             <CardContent className="p-4 space-y-3">
               <h2 className="text-sm font-bold text-slate-900">Order Document</h2>
               <div className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                <div className="h-10 w-10 rounded-lg bg-red-50 border border-red-200 text-red-700 inline-flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-lg bg-[#edf4ff] border border-[#d5e4ff] text-[#185ad8] inline-flex items-center justify-center shrink-0">
                   <FileText className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">

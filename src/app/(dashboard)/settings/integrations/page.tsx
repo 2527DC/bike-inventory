@@ -410,7 +410,7 @@ export default function ZohoSettingsPage() {
           {/* The secret is only required when none is stored. Once saved, reconnecting needs
               a fresh grant token and nothing else — Zoho will not reissue a refresh token for
               a spent grant, so that step can never be removed. */}
-          <Button type="submit" disabled={!form.clientId || (!form.clientSecret && !hasSavedSecret) || !form.grantToken || isConnecting} className="flex-1 min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold focus-ring">
+          <Button type="submit" disabled={!form.clientId || (!form.clientSecret && !hasSavedSecret) || !form.grantToken || isConnecting} className="flex-1 min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold focus-ring">
             {isConnecting ? "Connecting..." : `Connect to ${label}`}
           </Button>
         </div>
@@ -511,7 +511,7 @@ export default function ZohoSettingsPage() {
                             <label className="block text-[11px] font-medium text-slate-600 mb-1">Organization Name</label>
                             <Input placeholder="My Bike Store" value={orgName} onChange={(e) => setOrgName(e.target.value)} className="min-h-[44px] sm:min-h-[38px] text-xs" />
                           </div>
-                          <Button type="submit" disabled={!clientId || !clientSecret || !grantToken || connecting} className="w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold focus-ring">
+                          <Button type="submit" disabled={!clientId || !clientSecret || !grantToken || connecting} className="w-full min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold focus-ring">
                             {connecting ? "Connecting..." : "Connect to Zoho Books"}
                           </Button>
                         </form>
@@ -879,7 +879,7 @@ function GoogleContactsCard() {
               type="button"
               onClick={connect}
               disabled={busy || !form.clientId.trim()}
-              className="w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white"
+              className="w-full min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" aria-hidden="true" /> : null}
               {connected ? "Reconnect Google" : "Connect Google"}

@@ -369,7 +369,7 @@ export function ZohoCreditsVerificationCard({
                 size="sm"
                 onClick={handleImportSingle}
                 disabled={busy}
-                className="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs"
+                className="w-full bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs"
               >
                 <Plus className="h-3.5 w-3.5 mr-1.5" />
                 Import Zoho Note
@@ -574,7 +574,7 @@ export function ZohoCreditsVerificationCard({
                           type="button"
                           disabled={busy}
                           onClick={() => handleVerifyCredit(ec.id)}
-                          className="px-3 py-1.5 rounded bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 flex items-center gap-1 shrink-0"
+                          className="px-3 py-1.5 rounded bg-[#185ad8] text-white text-xs font-semibold hover:bg-[#1047b3] transition-colors flex items-center gap-1 shrink-0"
                         >
                           <Link2 className="h-3.5 w-3.5" />
                           Verify Against Receipt

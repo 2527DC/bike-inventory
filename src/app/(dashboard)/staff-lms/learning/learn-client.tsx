@@ -81,7 +81,7 @@ export function LearnClient({ courses, weeklyTests }: { courses: Course[]; weekl
   return (
     <div className="space-y-6">
       {/* Course header */}
-      <div className="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-5 text-white">
+      <div className="bg-gradient-to-br from-[#14243b] to-[#185ad8] rounded-2xl p-5 text-white">
         <div className="flex items-center gap-2 mb-1">
           <GraduationCap size={20} />
           <span className="text-xs font-medium opacity-80 uppercase tracking-wide">Your Course</span>

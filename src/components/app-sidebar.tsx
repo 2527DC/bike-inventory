@@ -99,38 +99,38 @@ export function AppSidebar({ className }: AppSidebarProps) {
   const didScrollToActive = useRef(false);
   useEffect(() => {
     if (didScrollToActive.current || !activeRef.current) return;
-    activeRef.current.scrollIntoView({ block: "nearest" });
+    activeRef.current.scrollIntoView({ block: "center" });
     didScrollToActive.current = true;
   }, [modules.length, expandedKeys.size]);
 
   const linkClass = (active: boolean) =>
     cn(
-      "flex items-center gap-2.5 px-3 py-2 min-h-[38px] rounded-lg text-[13px] font-medium transition-colors focus-ring",
+      "flex items-center gap-2.5 px-3 py-2 min-h-[40px] rounded-lg text-[13px] font-medium transition-colors focus-ring",
       active
-        ? "bg-red-700 text-white font-semibold shadow-2xs"
-        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        ? "bg-white text-[#17365c] font-bold shadow-xs"
+        : "text-[#d5dfed] hover:bg-[#233a57] hover:text-white"
     );
 
   return (
     <aside
       className={cn(
-        "w-60 h-screen sticky top-0 bg-white border-r border-slate-200 flex-col shrink-0",
+        "w-64 h-screen sticky top-0 bg-[#14243b] text-white border-r border-[#1e3554] flex-col shrink-0",
         className
       )}
     >
-      {/* Stitch Dark-Navy Navigational Brand Anchor (`#0F172A`, `S002 W`) */}
-      <div className="flex items-center gap-2.5 px-4 h-14 bg-slate-900 text-white border-b border-slate-800 shrink-0">
+      {/* Stitch Research R2 Deep-Navy Brand Anchor (#14243b) */}
+      <div className="flex items-center gap-2.5 px-4 h-16 border-b border-[#253a57] shrink-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/logo.jpg"
           alt="BCH OPS"
-          className="h-8 w-8 rounded-md object-cover ring-1 ring-white/15 shrink-0"
+          className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/25 bg-white shrink-0"
         />
         <div className="min-w-0 leading-tight">
-          <span className="block text-sm font-bold tracking-tight text-white truncate">
-            BCH OPS
+          <span className="block text-[15px] font-bold tracking-tight text-white truncate">
+            BCH Ops
           </span>
-          <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400 truncate">
+          <span className="block text-[10px] font-semibold uppercase tracking-[0.09em] text-[#a9b8cb] truncate">
             Operations Core
           </span>
         </div>
@@ -138,34 +138,34 @@ export function AppSidebar({ className }: AppSidebarProps) {
 
       <div className="relative flex-1 min-h-0">
         {!atTop && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-gradient-to-b from-white to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-gradient-to-b from-[#14243b] to-transparent" />
         )}
 
         <nav
           ref={navRef}
           onScroll={onScroll}
           aria-label="Primary navigation"
-          className="h-full overflow-y-auto overscroll-contain scrollbar-thin py-3 px-2.5"
+          className="h-full overflow-y-auto overscroll-contain scrollbar-navy pt-3 pb-7 px-2.5"
         >
           {loading && (
             <div className="space-y-2 px-1 py-2">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-8 rounded-lg bg-slate-100 animate-pulse" />
+                <div key={i} className="h-8 rounded-lg bg-white/10 animate-pulse" />
               ))}
             </div>
           )}
 
           {!loading && groups.length === 0 && (
-            <p className="px-3 py-4 text-xs text-slate-400">
+            <p className="px-3 py-4 text-xs text-[#92a5bf]">
               No modules assigned. Ask an admin to grant your role access.
             </p>
           )}
 
-          {!loading && <ApprovalsNavLink className="mb-1.5" />}
+          {!loading && <ApprovalsNavLink className="mb-2" />}
 
           {groups.map((group) => (
             <div key={group.title} className="mt-4 first:mt-0">
-              <p className="px-3 mb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
+              <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-[#92a5bf]">
                 {group.title}
               </p>
               <div className="space-y-0.5">
@@ -201,11 +201,11 @@ export function AppSidebar({ className }: AppSidebarProps) {
                           className={cn(
                             linkClass(false),
                             "w-full text-left cursor-pointer",
-                            activeChild && !expanded && "text-slate-900 font-semibold bg-slate-50"
+                            activeChild && !expanded && "text-white font-semibold bg-[#213652]"
                           )}
                         >
                           {label}
-                          <span className="ml-auto text-slate-400">{chevron}</span>
+                          <span className="ml-auto text-[#92a5bf]">{chevron}</span>
                         </button>
                       ) : (
                         <div className="flex items-center gap-0.5">
@@ -225,7 +225,7 @@ export function AppSidebar({ className }: AppSidebarProps) {
                               aria-expanded={expanded}
                               aria-controls={`nav-${item.key}`}
                               aria-label={`${expanded ? "Collapse" : "Expand"} ${item.label}`}
-                              className="shrink-0 w-7 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer focus-ring"
+                              className="shrink-0 w-7 h-8 flex items-center justify-center rounded-lg text-[#92a5bf] hover:bg-[#233a57] hover:text-white transition-colors cursor-pointer focus-ring"
                             >
                               {chevron}
                             </button>
@@ -237,7 +237,7 @@ export function AppSidebar({ className }: AppSidebarProps) {
                         <div
                           id={`nav-${item.key}`}
                           role="group"
-                          className="mt-0.5 ml-3.5 space-y-0.5 border-l border-slate-200 pl-2"
+                          className="mt-0.5 ml-3.5 space-y-0.5 border-l border-[#2d4668] pl-2"
                         >
                           {item.children.map((child, i) => {
                             const ChildIcon = moduleIcon(child.icon) ?? LayoutDashboard;
@@ -245,7 +245,7 @@ export function AppSidebar({ className }: AppSidebarProps) {
                             return (
                               <div key={child.key}>
                                 {showDividerBefore(item.children, i) && (
-                                  <div role="separator" className="my-1.5 mx-2 border-t border-slate-200" />
+                                  <div role="separator" className="my-1.5 mx-2 border-t border-[#2d4668]" />
                                 )}
                                 <Link
                                   ref={childActive ? activeRef : undefined}
@@ -270,23 +270,23 @@ export function AppSidebar({ className }: AppSidebarProps) {
         </nav>
 
         {!atBottom && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-5 bg-gradient-to-t from-white to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-5 bg-gradient-to-t from-[#14243b] to-transparent" />
         )}
       </div>
 
-      <div className="border-t border-slate-200 bg-slate-50/70 px-3.5 py-2.5 shrink-0">
+      <div className="border-t border-[#2d4668] bg-[#101e33] px-3.5 py-2.5 shrink-0">
         <div className="flex items-center gap-2.5">
           <Link
             href="/profile"
             title="Profile and notifications"
-            className="flex flex-1 min-w-0 items-center gap-2.5 rounded-lg -m-1 p-1 hover:bg-slate-100 focus-ring"
+            className="flex flex-1 min-w-0 items-center gap-2.5 rounded-lg -m-1 p-1 hover:bg-[#213652] focus-ring"
           >
-            <div className="h-8 w-8 rounded-full bg-red-700 text-white flex items-center justify-center shrink-0">
+            <div className="h-8 w-8 rounded-full bg-[#dbe7ff] text-[#184fb5] flex items-center justify-center shrink-0">
               <span className="text-[11px] font-bold">{initials}</span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-slate-900 truncate">{userName}</p>
-              <p className="text-[11px] text-slate-500 truncate">{role?.name || "Operator"}</p>
+              <p className="text-xs font-semibold text-white truncate">{userName}</p>
+              <p className="text-[11px] text-[#a9b8cb] truncate">{role?.name || "Operator"}</p>
             </div>
           </Link>
           <button
@@ -295,7 +295,7 @@ export function AppSidebar({ className }: AppSidebarProps) {
               clearPermissionCache();
               signOut({ callbackUrl: "/login" });
             }}
-            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer focus-ring"
+            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#92a5bf] hover:text-red-300 hover:bg-red-500/15 transition-colors cursor-pointer focus-ring"
             title="Sign out"
             aria-label="Sign out"
           >

@@ -321,7 +321,7 @@ export function StockInspectPanel({
       <div className="pt-3 flex flex-col gap-2 mt-auto">
         <Link
           href={detailHref}
-          className="w-full h-11 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-blue-600"
+          className="w-full h-11 px-4 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-blue-600"
         >
           <span>View full product details</span>
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />

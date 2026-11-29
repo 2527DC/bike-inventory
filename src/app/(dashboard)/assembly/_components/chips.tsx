@@ -5,7 +5,7 @@ import { deliveryDayLabel, HOLD_ISSUE_LABEL, type HoldIssue, type ReservedFor } 
 /** "85% · Semi-built" chip, or a muted "Level not set" for a product nobody has decided yet. */
 export function LevelChip({ level }: { level: string | null | undefined }) {
   return level ? (
-    <span className="inline-flex items-center whitespace-nowrap rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-indigo-100">
+    <span className="inline-flex items-center whitespace-nowrap rounded bg-[#e9f1ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#1852ba] ring-1 ring-[#d6e4ff]">
       {assemblyLevelLabel(level)}
     </span>
   ) : (

@@ -145,7 +145,7 @@ export default function NewVendorPage() {
             </div>
 
             <div className="space-y-1.5 pt-2">
-              <Button type="submit" variant="crimson" size="lg" disabled={disabled} className="w-full min-h-[48px]">
+              <Button type="submit" variant="success" size="lg" disabled={disabled} className="w-full min-h-[48px]">
                 {submitting ? "Creating..." : "Create Vendor"}
               </Button>
               {!form.name || !form.code ? (

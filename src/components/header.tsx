@@ -17,16 +17,16 @@ export function Header() {
     .slice(0, 2);
 
   return (
-    <header className="sticky top-0 z-40 bg-white border-b border-slate-200 safe-top">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-[#dce3ed] safe-top">
       <div className="flex items-center justify-between h-14 px-4 w-full">
         <Link href="/" className="flex items-center gap-2 focus-ring rounded-lg">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.jpg" alt="BCH OPS" className="h-8 w-8 rounded-md object-cover border border-slate-200" />
+          <img src="/logo.jpg" alt="BCH OPS" className="h-8 w-8 rounded-md object-cover border border-[#dce3ed]" />
           <div className="leading-tight">
-            <span className="block text-sm font-bold tracking-tight text-slate-900">
-              BCH OPS
+            <span className="block text-sm font-bold tracking-tight text-[#18283e]">
+              BCH Ops
             </span>
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#526178]">
               Live Hub
             </span>
           </div>
@@ -37,12 +37,12 @@ export function Header() {
           <Link
             href="/profile"
             aria-label="Profile and sign out"
-            className="flex items-center gap-2 rounded-lg p-1 hover:bg-slate-100 transition-colors focus-ring min-h-[36px]"
+            className="flex items-center gap-2 rounded-lg p-1 hover:bg-[#edf2fa] transition-colors focus-ring min-h-[36px]"
           >
-            <span className="text-xs font-medium text-slate-600 hidden sm:block max-w-[120px] truncate">
+            <span className="text-xs font-medium text-[#526178] hidden sm:block max-w-[120px] truncate">
               {userName}
             </span>
-            <span className="h-8 w-8 rounded-full bg-red-700 text-white flex items-center justify-center shrink-0">
+            <span className="h-8 w-8 rounded-full bg-[#dbe7ff] text-[#184fb5] flex items-center justify-center shrink-0">
               <span className="text-[11px] font-bold">
                 {initials}
               </span>

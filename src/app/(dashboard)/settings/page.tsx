@@ -149,7 +149,7 @@ export default function SettingsPage() {
               >
                 <div className="flex items-start gap-3">
                   <span
-                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center shrink-0 transition-colors"
+                    className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 group-hover:bg-[#185ad8] group-hover:text-white flex items-center justify-center shrink-0 transition-colors"
                     aria-hidden="true"
                   >
                     <Icon className="h-4 w-4" />

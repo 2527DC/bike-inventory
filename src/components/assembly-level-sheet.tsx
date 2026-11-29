@@ -167,7 +167,7 @@ export function AssemblyLevelSheet({ open, product, onClose, onSaved }: Props) {
                   onClick={() => setChoice(o.value)}
                   className={`min-h-[56px] rounded-lg border px-3 py-2 text-left transition-colors focus-ring disabled:opacity-50 ${
                     selected
-                      ? "border-slate-900 bg-slate-900 text-white"
+                      ? "border-[#185ad8] bg-[#185ad8] text-white"
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 >

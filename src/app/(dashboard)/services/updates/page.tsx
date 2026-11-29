@@ -126,7 +126,7 @@ export default function UpdatesPage() {
             onClick={() => setStatusFilter(null)}
             className={`shrink-0 min-h-[40px] sm:min-h-[34px] px-3.5 rounded-full text-xs font-semibold border transition-colors tabular-nums focus-ring ${
               !statusFilter
-                ? "bg-slate-900 text-white border-slate-900"
+                ? "bg-[#185ad8] text-white border-[#185ad8]"
                 : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
             }`}
           >
@@ -139,7 +139,7 @@ export default function UpdatesPage() {
               onClick={() => setStatusFilter(statusFilter === key ? null : key)}
               className={`shrink-0 min-h-[40px] sm:min-h-[34px] px-3.5 rounded-full text-xs font-semibold border transition-colors tabular-nums focus-ring ${
                 statusFilter === key
-                  ? "bg-slate-900 text-white border-slate-900"
+                  ? "bg-[#185ad8] text-white border-[#185ad8]"
                   : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
               }`}
             >

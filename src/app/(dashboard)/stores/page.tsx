@@ -279,7 +279,8 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
           <Button
             type="button"
             size="sm"
-            className="min-h-[44px] sm:min-h-[38px] bg-slate-900 hover:bg-slate-800 text-white"
+            variant="primary"
+            className="min-h-[44px] sm:min-h-[38px]"
             onClick={() => { setSaveError(null); setDraft({ kind: "store", id: null, code: "", name: "", address: "", phone: "" }); }}
           >
             <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />New store
@@ -332,8 +333,8 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
                       onClick={() => setDraft({ ...draft, warehouseKind: k })}
                       className={`${inputCls} rounded-lg text-sm font-semibold border transition-colors focus-ring cursor-pointer ${
                         draft.warehouseKind === k
-                          ? "bg-slate-900 text-white border-slate-900"
-                          : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                          ? "bg-[#185ad8] text-white border-[#185ad8]"
+                          : "bg-white text-[#18283e] border-[#cbd6e5] hover:bg-[#f0f4fa]"
                       }`}
                     >
                       {KIND_LABEL[k]}
@@ -415,7 +416,8 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
               <Button
                 type="button"
                 size="sm"
-                className="min-h-[44px] sm:min-h-[36px] bg-slate-900 hover:bg-slate-800 text-white"
+                variant="success"
+                className="min-h-[44px] sm:min-h-[36px]"
                 onClick={() => void save()}
                 disabled={busy || blockedReason(draft) !== null}
               >

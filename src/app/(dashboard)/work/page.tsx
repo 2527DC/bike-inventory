@@ -28,14 +28,20 @@ function SwipeTaskCard({ item }: { item: WorkQueueItem }) {
 
   const offset = dragOffset !== 0 ? dragOffset : revealed ? -136 : 0;
 
+  const borderAccentClass =
+    item.statusTone === "red" || item.statusTone === "amber"
+      ? "border-l-4 border-l-amber-500"
+      : item.statusTone === "blue"
+        ? "border-l-4 border-l-[#185ad8]"
+        : "border-l-4 border-l-[#11633e]";
   const dotClass =
     item.statusTone === "red"
       ? "bg-red-600"
       : item.statusTone === "blue"
-        ? "bg-blue-600"
+        ? "bg-[#185ad8]"
         : item.statusTone === "amber"
           ? "bg-amber-500"
-          : "bg-emerald-600";
+          : "bg-[#11633e]";
 
   const KindIcon =
     item.kind === "inbound"
@@ -47,7 +53,7 @@ function SwipeTaskCard({ item }: { item: WorkQueueItem }) {
           : ClipboardCheck;
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs select-none">
+    <div className={`relative overflow-hidden rounded-[10px] border border-[#dce3ed] ${borderAccentClass} bg-white shadow-[0_3px_12px_rgba(20,36,59,0.03)] select-none`}>
       {/* Revealed Swipe-Left Options (also reachable via the visible ⋯ button) */}
       <div
         aria-hidden={!revealed}
@@ -64,7 +70,7 @@ function SwipeTaskCard({ item }: { item: WorkQueueItem }) {
         <Link
           href={item.secondaryHref}
           tabIndex={revealed ? 0 : -1}
-          className="min-w-[62px] min-h-[48px] px-1.5 flex flex-col items-center justify-center rounded-lg text-red-700 hover:bg-white transition-colors"
+          className="min-w-[62px] min-h-[48px] px-1.5 flex flex-col items-center justify-center rounded-lg text-blue-700 hover:bg-white transition-colors"
         >
           <ExternalLink className="h-4 w-4" aria-hidden="true" />
           <span className="text-[11px] font-semibold mt-0.5 whitespace-nowrap">{item.secondaryLabel}</span>
@@ -130,11 +136,7 @@ function SwipeTaskCard({ item }: { item: WorkQueueItem }) {
 
         <Link
           href={item.href}
-          className={`w-full min-h-[48px] px-4 rounded-lg text-sm font-bold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
-            item.statusTone === "red"
-              ? "bg-red-700 hover:bg-red-800 text-white"
-              : "bg-slate-900 hover:bg-slate-800 text-white"
-          }`}
+          className="w-full min-h-[48px] px-4 rounded-lg text-sm font-bold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors focus-visible:outline-2 focus-visible:outline-[#185ad8] bg-[#185ad8] hover:bg-[#1047b3] text-white"
         >
           {item.statusTone === "red" ? (
             <Play className="h-4 w-4 fill-current" aria-hidden="true" />
@@ -213,13 +215,13 @@ export default function MyWorkPage() {
       {/* Facility Store Pill */}
       <div className="flex items-center justify-between">
         <div className="relative inline-flex items-center">
-          <MapPin className="h-4 w-4 text-red-600 absolute left-3 pointer-events-none" aria-hidden="true" />
+          <MapPin className="h-4 w-4 text-[#185ad8] absolute left-3 pointer-events-none" aria-hidden="true" />
           <select
             aria-label="Filter work tasks by store"
             value={selectedStoreId}
             disabled={storesLoading}
             onChange={(e) => setSelectedStoreId(e.target.value)}
-            className="min-h-[40px] pl-9 pr-8 py-1.5 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-900 shadow-2xs cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+            className="min-h-[40px] pl-9 pr-8 py-1.5 rounded-full border border-[#d5e4ff] bg-white text-sm font-semibold text-[#18283e] shadow-2xs cursor-pointer focus-visible:outline-2 focus-visible:outline-[#185ad8]"
           >
             <option value="">{storesLoading ? "Loading stores…" : "All stores"}</option>
             {stores.map((st) => (
@@ -281,7 +283,7 @@ export default function MyWorkPage() {
             <h2 id="needs-action-heading" className="text-base font-bold text-slate-900">
               Needs action
             </h2>
-            <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full bg-red-600 text-white text-xs font-bold tabular-nums">
+            <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full bg-amber-500 text-slate-950 text-xs font-bold tabular-nums">
               {queue.length}
             </span>
           </div>

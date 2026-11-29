@@ -150,7 +150,7 @@ export default function DesktopStockPage() {
             key={f}
             onClick={() => setStockFilter(f)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              stockFilter === f ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+              stockFilter === f ? "bg-[#185ad8] text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
             }`}
           >
             {f === "all" ? "All" : f === "low" ? "Low (≤5)" : f === "zero" ? "Zero" : "Negative"}

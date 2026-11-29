@@ -71,7 +71,7 @@ export function FilterBar({ filters, options, labelFor, onChange }: Props) {
             type="button"
             onClick={() => clear(c.dim)}
             aria-label={`Remove filter ${GROUP_BY_LABELS[c.dim]}: ${labelFor(c.dim, c.key)}`}
-            className="flex min-h-[44px] max-w-full items-center gap-1 rounded-full bg-slate-900 pl-3 pr-2 text-xs font-medium text-white focus-ring"
+            className="flex min-h-[44px] max-w-full items-center gap-1 rounded-full bg-[#14243b] pl-3 pr-2 text-xs font-medium text-white focus-ring"
           >
             <span className="truncate">
               <span className="text-slate-300">{GROUP_BY_LABELS[c.dim]}:</span> {labelFor(c.dim, c.key)}

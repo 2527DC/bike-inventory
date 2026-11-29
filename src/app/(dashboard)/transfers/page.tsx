@@ -174,7 +174,7 @@ export default function TransfersPage() {
         actions={
           <Link
             href="/transfers/new"
-            className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors focus-ring"
+            className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-xs font-semibold transition-colors focus-ring"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>New Order</span>

@@ -52,7 +52,7 @@ export default function DashboardLayout({
     .slice(0, 2);
 
   return (
-    <div className={cn("flex min-h-screen bg-[#F8FAFC]", !hasNav && "nav-hidden")}>
+    <div className={cn("flex min-h-screen bg-[#f5f7fa]", !hasNav && "nav-hidden")}>
       {/* Desktop sidebar (lg+) */}
       <AppSidebar className="hidden lg:flex" />
 
@@ -62,15 +62,15 @@ export default function DashboardLayout({
           <Header />
         </div>
 
-        {/* Desktop Stitch Top Context Bar (`lg+`, deliberately non-sticky so sticky table headers work cleanly) */}
-        <div className="hidden lg:flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 xl:px-8">
+        {/* Desktop Stitch R2 Top Context Bar (`lg+`, non-sticky so sticky table headers work cleanly) */}
+        <div className="hidden lg:flex h-16 items-center justify-between gap-4 border-b border-[#dce3ed] bg-white px-6 xl:px-8">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-xs font-semibold text-slate-800">
-              <Store className="h-3.5 w-3.5 text-red-700 shrink-0" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#edf4ff] border border-[#d5e4ff] text-xs font-semibold text-[#18283e]">
+              <Store className="h-3.5 w-3.5 text-[#185ad8] shrink-0" aria-hidden="true" />
               <span>BCH Network</span>
             </span>
-            <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
+            <span className="h-4 w-px bg-[#dce3ed]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#526178]">
               <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
               <span>Live Operations</span>
             </span>
@@ -79,16 +79,16 @@ export default function DashboardLayout({
           <div className="flex items-center gap-2.5">
             <ApprovalsBadge />
             <NotificationsBell />
-            <span className="h-5 w-px bg-slate-200 mx-0.5" aria-hidden="true" />
+            <span className="h-5 w-px bg-[#dce3ed] mx-0.5" aria-hidden="true" />
             <Link
               href="/profile"
-              className="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-slate-50 transition-colors focus-ring"
+              className="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-[#f0f4fa] transition-colors focus-ring"
             >
               <div className="text-right leading-tight">
-                <p className="text-xs font-semibold text-slate-900">{userName}</p>
-                <p className="text-[10px] font-medium text-slate-500">{role?.name || "Staff"}</p>
+                <p className="text-xs font-semibold text-[#18283e]">{userName}</p>
+                <p className="text-[11px] font-medium text-[#526178]">{role?.name || "Staff"}</p>
               </div>
-              <span className="h-8 w-8 rounded-full bg-red-700 text-white flex items-center justify-center text-[11px] font-bold shrink-0">
+              <span className="h-8 w-8 rounded-full bg-[#dbe7ff] text-[#184fb5] flex items-center justify-center text-[11px] font-bold shrink-0">
                 {initials}
               </span>
             </Link>

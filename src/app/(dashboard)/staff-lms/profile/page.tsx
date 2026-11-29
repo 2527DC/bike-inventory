@@ -50,9 +50,9 @@ export default async function ProfilePage() {
         subtitle="Earned XP, daily streak, unlocked achievements, and training history"
       />
 
-      <div className="bg-white rounded-lg border border-slate-200 border-l-4 border-l-slate-900 p-5">
+      <div className="bg-white rounded-lg border border-slate-200 border-l-4 border-l-[#14243b] p-5">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 bg-slate-900 rounded-lg flex items-center justify-center text-xl font-bold text-white shrink-0">
+          <div className="w-14 h-14 bg-[#14243b] rounded-lg flex items-center justify-center text-xl font-bold text-white shrink-0">
             {(user.name || 'User').charAt(0).toUpperCase()}
           </div>
           <div className="flex-1 min-w-0">
@@ -77,7 +77,7 @@ export default async function ProfilePage() {
           </div>
           <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
             <div
-              className="bg-slate-900 h-full rounded-full transition-all"
+              className="bg-[#185ad8] h-full rounded-full transition-all"
               style={{ width: `${progressPercent}%` }}
             />
           </div>

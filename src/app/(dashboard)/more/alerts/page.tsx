@@ -415,7 +415,7 @@ export default function AlertsConfigPage() {
                                 Number(draftLevel)
                               )
                             }
-                            className="px-2.5 py-1 rounded bg-slate-900 text-white text-[11px] font-medium hover:bg-slate-800 disabled:opacity-50"
+                            className="px-2.5 py-1 rounded bg-[#185ad8] text-white text-[11px] font-medium hover:bg-[#1047b3] disabled:opacity-50"
                           >
                             Save Threshold
                           </button>
@@ -505,7 +505,7 @@ export default function AlertsConfigPage() {
               <button
                 onClick={handleSavePhones}
                 disabled={saving}
-                className="w-full flex items-center justify-center gap-2 min-h-[44px] bg-slate-900 text-white py-3 rounded-lg text-sm font-medium disabled:opacity-50 focus-ring"
+                className="w-full flex items-center justify-center gap-2 min-h-[44px] bg-[#11633e] hover:bg-[#0d4f31] text-white py-3 rounded-lg text-sm font-medium disabled:opacity-50 focus-ring"
               >
                 <Save className="h-4 w-4" />
                 {saving ? "Saving..." : saved ? "Saved!" : "Save Configuration"}

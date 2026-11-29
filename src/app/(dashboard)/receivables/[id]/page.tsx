@@ -194,7 +194,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         <div className="flex gap-2">
           <Button
             type="button"
-            variant="crimson"
+            variant="primary"
             onClick={() => setShowPaymentForm(!showPaymentForm)}
             className="flex-1 min-h-[48px] gap-2"
           >
@@ -248,7 +248,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                       aria-pressed={payMode === mode}
                       onClick={() => setPayMode(mode)}
                       className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${
-                        payMode === mode ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                        payMode === mode ? "bg-[#185ad8] text-white border-[#185ad8]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                       }`}
                     >
                       {mode}

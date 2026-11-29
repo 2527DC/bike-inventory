@@ -151,8 +151,8 @@ export default function LabelDesignerPage() {
             <RotateCcw className="h-3.5 w-3.5" /> Reset
           </button>
           <button onClick={handleSave}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium focus-ring ${
-              saved ? "bg-green-600 text-white" : "bg-slate-900 text-white"
+            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors focus-ring ${
+              saved ? "bg-[#11633e] text-white" : "bg-[#185ad8] hover:bg-[#1047b3] text-white"
             }`}>
             <Save className="h-3.5 w-3.5" /> {saved ? "Saved!" : "Save"}
           </button>
@@ -167,7 +167,7 @@ export default function LabelDesignerPage() {
             <button key={s.label} onClick={() => { setTemplate((t) => ({ ...t, width: s.w, height: s.h })); setSaved(false); }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus-ring ${
                 template.width === s.w && template.height === s.h
-                  ? "bg-slate-900 text-white border-slate-900"
+                  ? "bg-[#185ad8] text-white border-[#185ad8]"
                   : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"
               }`}>
               {s.label}
@@ -285,24 +285,24 @@ export default function LabelDesignerPage() {
                       {/* Bold */}
                       <button onClick={() => updateElement(el.id, { bold: !el.bold })}
                         aria-label="Toggle bold" aria-pressed={el.bold}
-                        className={`p-1 rounded focus-ring ${el.bold ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"}`}>
+                        className={`p-1 rounded transition-colors focus-ring ${el.bold ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-500"}`}>
                         <Bold className="h-3 w-3" />
                       </button>
 
                       {/* Alignment */}
                       <button onClick={() => updateElement(el.id, { align: "left" })}
                         aria-label="Align left" aria-pressed={el.align === "left"}
-                        className={`p-1 rounded focus-ring ${el.align === "left" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"}`}>
+                        className={`p-1 rounded transition-colors focus-ring ${el.align === "left" ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-500"}`}>
                         <AlignLeft className="h-3 w-3" />
                       </button>
                       <button onClick={() => updateElement(el.id, { align: "center" })}
                         aria-label="Align center" aria-pressed={el.align === "center"}
-                        className={`p-1 rounded focus-ring ${el.align === "center" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"}`}>
+                        className={`p-1 rounded transition-colors focus-ring ${el.align === "center" ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-500"}`}>
                         <AlignCenter className="h-3 w-3" />
                       </button>
                       <button onClick={() => updateElement(el.id, { align: "right" })}
                         aria-label="Align right" aria-pressed={el.align === "right"}
-                        className={`p-1 rounded focus-ring ${el.align === "right" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500"}`}>
+                        className={`p-1 rounded transition-colors focus-ring ${el.align === "right" ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-500"}`}>
                         <AlignRight className="h-3 w-3" />
                       </button>
                     </div>

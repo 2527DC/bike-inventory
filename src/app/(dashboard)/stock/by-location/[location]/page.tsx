@@ -623,8 +623,8 @@ function StockByLocationScreen({ location }: { location: string }) {
             aria-expanded={showFilters}
             className={`shrink-0 flex items-center gap-1.5 px-3 min-h-[40px] rounded-lg text-xs font-semibold transition-colors border cursor-pointer ${
               showFilters || activeFilterCount > 0
-                ? "bg-slate-900 text-white border-slate-900"
-                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                ? "bg-[#185ad8] text-white border-[#185ad8]"
+                : "bg-white text-[#18283e] border-[#dce3ed] hover:bg-[#f0f4fa]"
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -641,8 +641,8 @@ function StockByLocationScreen({ location }: { location: string }) {
                 onClick={() => setQuickFilter(chip.key)}
                 className={`shrink-0 px-3 min-h-[40px] rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                   quickFilter === chip.key
-                    ? "bg-slate-900 text-white"
-                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                    ? "bg-[#185ad8] text-white"
+                    : "bg-white border border-[#dce3ed] text-[#526178] hover:bg-[#f0f4fa]"
                 }`}
               >
                 {chip.label}

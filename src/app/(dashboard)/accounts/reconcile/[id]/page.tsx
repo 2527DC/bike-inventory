@@ -441,7 +441,7 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
                     <Building2 className="h-3 w-3" /> Vendor {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                   </button>
                   <button type="button" onClick={() => { setExpenseTxn(expenseTxn === txn.id ? null : txn.id); setExpandedTxn(null); setExpenseStoreId(""); setActionError(""); }}
-                    className="min-h-[38px] flex items-center gap-1 bg-slate-900 hover:bg-slate-800 text-white px-3 rounded-lg text-xs font-semibold">
+                    className="min-h-[38px] flex items-center gap-1 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3 rounded-lg text-xs font-semibold transition-colors">
                     <Receipt className="h-3 w-3" /> Expense {expenseTxn === txn.id ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                   </button>
                   <button type="button" onClick={() => handleAction(txn.id, "ignore")} disabled={isProcessing}
@@ -495,7 +495,7 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
                       </select>
                     )}
                     <button type="button" onClick={() => handleManualPayment(txn.id)} disabled={!selectedVendor[txn.id] || isProcessing}
-                      className="w-full min-h-[44px] flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white py-2 rounded-lg text-xs font-semibold disabled:opacity-50 tabular-nums">
+                      className="w-full min-h-[44px] flex items-center justify-center gap-1.5 bg-[#11633e] hover:bg-[#0d4f31] text-white py-2 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 tabular-nums">
                       {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
                       Record Payment ({formatCurrency(txn.amount)})
                     </button>
@@ -549,7 +549,7 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
         {FILTERS.map((f) => (
           <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); setSelected(new Set()); }}
             className={`shrink-0 min-h-[40px] px-3 rounded-lg text-xs font-semibold border transition-colors tabular-nums ${
-              filter === f.key ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+              filter === f.key ? "bg-[#185ad8] text-white border-[#185ad8]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
             }`}>
             {f.label}{counts[f.key] > 0 ? ` (${counts[f.key]})` : ""}
           </button>

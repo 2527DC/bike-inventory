@@ -67,7 +67,7 @@ export default function SerialsPage({ params }: { params: Promise<{ id: string }
         actions={
           <Link
             href={`/stock/${id}/barcode`}
-            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 text-xs font-semibold text-white transition-colors focus-ring"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] px-3.5 text-xs font-semibold text-white transition-colors focus-ring"
           >
             <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Barcodes</span>

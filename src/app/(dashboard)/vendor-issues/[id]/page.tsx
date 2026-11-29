@@ -504,7 +504,7 @@ export default function VendorIssueDetailPage({
                       type="button"
                       onClick={() => setServiceDraft((prev) => (prev === opt.key ? "" : opt.key))}
                       className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                        serviceDraft === opt.key ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                        serviceDraft === opt.key ? "bg-[#185ad8] text-white border-[#185ad8]" : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
                       }`}
                     >
                       {opt.label}
@@ -513,7 +513,7 @@ export default function VendorIssueDetailPage({
                 </div>
                 {refError && <p className="text-xs text-red-600">{refError}</p>}
                 <div className="flex gap-2">
-                  <button onClick={saveRef} disabled={savingRef} className="flex-1 h-9 rounded-lg bg-blue-600 text-white text-sm font-medium disabled:opacity-50">
+                  <button onClick={saveRef} disabled={savingRef} className="flex-1 h-9 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-sm font-medium transition-colors disabled:opacity-50">
                     {savingRef ? "Saving…" : "Save"}
                   </button>
                   <button onClick={() => setRefEditing(false)} className="flex-1 h-9 rounded-lg border border-slate-200 text-sm font-medium text-slate-600">

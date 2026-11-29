@@ -31,9 +31,9 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 safe-bottom"
+      className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-xs border-t border-[#dce3ed] safe-bottom"
     >
-      <div className="flex items-center justify-around h-16 max-w-xl mx-auto px-2">
+      <div className="flex items-center justify-around h-16 max-w-xl mx-auto px-1.5 gap-1">
         {tabs.map((tab) => {
           const active = isActive(tab.href);
           const Icon = tab.icon;
@@ -44,13 +44,10 @@ export function BottomNav() {
               href={tab.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex flex-col items-center justify-center flex-1 h-full min-w-[44px] gap-0.5 transition-colors focus-ring",
-                active ? "text-red-700" : "text-slate-500 hover:text-slate-900"
+                "relative flex flex-col items-center justify-center flex-1 h-12 my-auto min-w-[44px] rounded-lg gap-0.5 transition-colors focus-ring",
+                active ? "bg-[#eef4ff] text-[#245ac7]" : "text-[#566679] hover:text-[#172437]"
               )}
             >
-              {active && (
-                <div className="absolute top-0 w-10 h-0.5 bg-red-700 rounded-full" aria-hidden="true" />
-              )}
               <Icon className={cn("h-5 w-5", active && "stroke-[2.25px]")} aria-hidden="true" />
               <span
                 className={cn("text-[11px] truncate max-w-[72px]", active ? "font-bold" : "font-medium")}

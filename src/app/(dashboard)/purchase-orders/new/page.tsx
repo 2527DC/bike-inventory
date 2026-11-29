@@ -604,9 +604,10 @@ export default function NewPurchaseOrderPage() {
               <div className="flex flex-col sm:flex-row gap-2">
                 <Button
                   type="button"
+                  variant="success"
                   onClick={() => void createAll(true)}
                   disabled={runningAll}
-                  className="flex-1 min-h-[48px] bg-green-600 hover:bg-green-700 text-white"
+                  className="flex-1 min-h-[48px]"
                 >
                   {runningAll ? <Loader2 className="h-4 w-4 animate-spin" /> : `Create all (${creatable.length})`}
                 </Button>

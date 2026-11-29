@@ -41,18 +41,18 @@ export function WorkbenchHeader({
           </Link>
         )}
         {eyebrow && (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-0.5">
+          <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#526178] mb-1">
             {eyebrow}
           </p>
         )}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 text-balance">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18283e] text-balance">
             {title}
           </h1>
           {badge}
         </div>
         {subtitle && (
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+          <p className="text-xs sm:text-sm text-[#526178] mt-1 leading-relaxed">
             {subtitle}
           </p>
         )}
@@ -83,27 +83,27 @@ export interface KpiTileProps {
 }
 
 const KPI_TONE_BORDER: Record<KpiTone, string> = {
-  neutral: "border-slate-200 bg-white",
-  danger: "border-red-200 bg-red-50/40",
-  warning: "border-amber-200 bg-amber-50/40",
-  success: "border-green-200 bg-green-50/40",
-  info: "border-blue-200 bg-blue-50/40",
+  neutral: "border-[#dce3ed] bg-white shadow-[0_3px_12px_rgba(20,36,59,0.03)]",
+  danger: "border-[#ecc4ca] bg-[#fff0f1]/70",
+  warning: "border-[#efdca7] bg-[#fff6dd]/75",
+  success: "border-[#bedfcd] bg-[#e9f6ef]/75",
+  info: "border-[#d5e4ff] bg-[#edf4ff]/75",
 };
 
 const KPI_TONE_VALUE: Record<KpiTone, string> = {
-  neutral: "text-slate-900",
-  danger: "text-red-700",
-  warning: "text-amber-800",
-  success: "text-green-700",
-  info: "text-blue-700",
+  neutral: "text-[#18283e]",
+  danger: "text-[#b32432]",
+  warning: "text-[#865400]",
+  success: "text-[#11633e]",
+  info: "text-[#185ad8]",
 };
 
 const KPI_TONE_ICON: Record<KpiTone, string> = {
-  neutral: "bg-slate-100 text-slate-600",
-  danger: "bg-red-100 text-red-700",
-  warning: "bg-amber-100 text-amber-800",
-  success: "bg-green-100 text-green-700",
-  info: "bg-blue-100 text-blue-700",
+  neutral: "bg-[#f0f3f7] text-[#526178]",
+  danger: "bg-[#ffe2e5] text-[#b32432]",
+  warning: "bg-[#fceec7] text-[#865400]",
+  success: "bg-[#d5efe1] text-[#11633e]",
+  info: "bg-[#dbe7ff] text-[#185ad8]",
 };
 
 export function KpiTile({
@@ -121,10 +121,10 @@ export function KpiTile({
   const inner = (
     <div
       className={cn(
-        "rounded-lg border p-3.5 h-full flex flex-col justify-between gap-2 transition-colors",
+        "rounded-[10px] border p-3.5 h-full flex flex-col justify-between gap-2 transition-colors",
         KPI_TONE_BORDER[tone],
-        active && "ring-2 ring-slate-900 border-slate-900",
-        (href || onClick) && "hover:border-slate-300 cursor-pointer",
+        active && "ring-2 ring-[#185ad8] border-[#185ad8]",
+        (href || onClick) && "hover:border-[#9cbeff] cursor-pointer",
         className
       )}
     >

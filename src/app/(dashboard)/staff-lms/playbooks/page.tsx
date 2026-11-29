@@ -88,11 +88,11 @@ export default function PlaybooksPage() {
               <Link
                 key={scenario.id}
                 href={`/staff-lms/playbooks/${scenario.id}`}
-                className="group block bg-white rounded-lg border border-slate-200 border-l-4 border-l-slate-900 p-4 hover:border-slate-400 transition-colors focus-ring"
+                className="group block bg-white rounded-lg border border-slate-200 border-l-4 border-l-[#185ad8] p-4 hover:border-[#185ad8] transition-colors focus-ring"
               >
                 <div className="flex items-start gap-3.5">
                   <div
-                    className="h-10 w-10 rounded-md bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center shrink-0 transition-colors"
+                    className="h-10 w-10 rounded-md bg-slate-100 text-slate-700 group-hover:bg-[#185ad8] group-hover:text-white flex items-center justify-center shrink-0 transition-colors"
                     aria-hidden="true"
                   >
                     <Icon className="h-5 w-5" />

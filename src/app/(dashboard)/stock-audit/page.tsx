@@ -121,7 +121,7 @@ function WarehouseResetCard() {
                     type="button"
                     onClick={() => { setStoreId(s.id); setWarehouseId(""); setResult(null); }}
                     className={`px-3 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer ${
-                      storeId === s.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      storeId === s.id ? "bg-[#185ad8] text-white" : "bg-[#f0f4fa] text-[#18283e] hover:bg-[#dbe7ff]"
                     }`}
                   >
                     {s.name}
@@ -141,7 +141,7 @@ function WarehouseResetCard() {
                     type="button"
                     onClick={() => { setWarehouseId(w.id); setResult(null); }}
                     className={`px-3 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer ${
-                      warehouseId === w.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      warehouseId === w.id ? "bg-[#185ad8] text-white" : "bg-[#f0f4fa] text-[#18283e] hover:bg-[#dbe7ff]"
                     }`}
                   >
                     {w.name} <span className="opacity-70">· {w.kind === "FLOOR" ? "Floor" : "Godown"}</span>
@@ -188,7 +188,7 @@ function WarehouseResetCard() {
               </p>
               <Link
                 href="/stock-audit/new"
-                className="w-full flex items-center justify-center gap-2 bg-slate-900 text-white min-h-[44px] rounded-lg text-sm font-medium focus-ring"
+                className="w-full flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white min-h-[44px] rounded-lg text-sm font-medium focus-ring"
               >
                 <Plus className="h-4 w-4" /> Start unit-level audit for this warehouse
               </Link>
@@ -283,7 +283,7 @@ export default function StockAuditPage() {
               </Link>
               <Link
                 href="/stock-audit/new"
-                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 rounded-lg text-xs font-semibold transition-colors focus-ring"
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3.5 rounded-lg text-xs font-semibold transition-colors focus-ring"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>New Audit</span>

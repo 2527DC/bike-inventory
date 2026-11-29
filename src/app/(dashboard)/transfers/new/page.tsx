@@ -485,9 +485,10 @@ export default function NewTransferOrderPage() {
           <Button
             type="button"
             size="lg"
+            variant="primary"
             disabled={!isValid || submitting}
             onClick={() => void handleSubmit()}
-            className="w-full min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white font-semibold"
+            className="w-full min-h-[48px] font-semibold"
           >
             {submitting ? (
               <><Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />Uploading and creating…</>

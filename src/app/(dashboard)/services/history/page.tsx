@@ -139,7 +139,7 @@ export default function HistoryPage() {
                 onClick={() => setDateRange(key)}
                 className={`shrink-0 min-h-[40px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold border transition-colors focus-ring ${
                   dateRange === key
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                 }`}
               >

@@ -195,7 +195,7 @@ export default function TeamPage() {
             )}
             {canCreate("team") && (
               <Link href="/team/new">
-                <Button size="sm" className="min-h-[44px] sm:min-h-[36px] bg-slate-900 hover:bg-slate-800 text-white">
+                <Button variant="primary" size="sm" className="min-h-[44px] sm:min-h-[36px]">
                   <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
                   Add Member
                 </Button>

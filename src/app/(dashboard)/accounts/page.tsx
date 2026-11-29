@@ -166,7 +166,7 @@ export default function AccountsPage() {
               </Button>
             </Link>
             <Link href="/accounts/bank-upload">
-              <Button variant="crimson" size="md" className="min-h-[44px] gap-1.5">
+              <Button variant="primary" size="md" className="min-h-[44px] gap-1.5">
                 <Upload className="h-4 w-4" />
                 <span>+ Upload Bank Statement</span>
               </Button>
@@ -231,7 +231,7 @@ export default function AccountsPage() {
             onClick={() => setActiveSubView("overdue")}
             className={`min-h-[44px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors focus-ring ${
               activeSubView === "overdue"
-                ? "bg-red-700 text-white shadow-xs underline decoration-white/70 underline-offset-4"
+                ? "bg-[#185ad8] text-white shadow-xs"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
             }`}
           >
@@ -239,7 +239,7 @@ export default function AccountsPage() {
             <span
               className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
                 activeSubView === "overdue"
-                  ? "bg-white text-red-700"
+                  ? "bg-white text-[#185ad8]"
                   : "bg-slate-100 text-slate-700"
               }`}
             >
@@ -252,7 +252,7 @@ export default function AccountsPage() {
             onClick={() => setActiveSubView("payments")}
             className={`min-h-[44px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors focus-ring ${
               activeSubView === "payments"
-                ? "bg-red-700 text-white shadow-xs underline decoration-white/70 underline-offset-4"
+                ? "bg-[#185ad8] text-white shadow-xs"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
             }`}
           >
@@ -260,7 +260,7 @@ export default function AccountsPage() {
             <span
               className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
                 activeSubView === "payments"
-                  ? "bg-white text-red-700"
+                  ? "bg-white text-[#185ad8]"
                   : "bg-slate-100 text-slate-700"
               }`}
             >
@@ -273,7 +273,7 @@ export default function AccountsPage() {
             onClick={() => setActiveSubView("directory")}
             className={`min-h-[44px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors focus-ring lg:hidden ${
               activeSubView === "directory"
-                ? "bg-red-700 text-white shadow-xs underline decoration-white/70 underline-offset-4"
+                ? "bg-[#185ad8] text-white shadow-xs"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
             }`}
           >
@@ -284,7 +284,7 @@ export default function AccountsPage() {
         <div className="flex items-center gap-1.5 shrink-0">
           <Link
             href="/payments/new"
-            className="inline-flex min-h-[44px] items-center gap-1.5 px-3 rounded-lg bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold whitespace-nowrap transition-colors focus-ring"
+            className="inline-flex min-h-[44px] items-center gap-1.5 px-3 rounded-lg bg-[#185ad8] text-white hover:bg-[#1047b3] text-xs font-semibold whitespace-nowrap transition-colors focus-ring"
           >
             <CreditCard className="h-3.5 w-3.5" />
             <span>Record Payment</span>
@@ -502,9 +502,9 @@ export default function AccountsPage() {
           {/* Accounts & Ledger Directory */}
           <Card>
             <CardContent className="p-4">
-              <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-slate-200">
-                <h2 className="text-sm font-bold text-slate-900">Ledger & Compliance Modules</h2>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Directory</span>
+              <div className="flex items-center justify-between gap-3 pb-2.5 mb-2 border-b border-slate-200">
+                <h2 className="text-sm font-bold text-slate-900">Ledger &amp; Compliance Modules</h2>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">Directory</span>
               </div>
               <div className="divide-y divide-slate-100">
                 {quickLinks.map((link) => {
@@ -515,7 +515,7 @@ export default function AccountsPage() {
                       href={link.href}
                       className="flex min-h-[44px] items-center gap-3 px-2 py-2.5 rounded-md hover:bg-slate-50 transition-colors group focus-ring"
                     >
-                      <span className="h-8 w-8 rounded-md bg-slate-100 text-slate-600 group-hover:bg-slate-900 group-hover:text-white transition-colors inline-flex items-center justify-center shrink-0">
+                      <span className="h-8 w-8 rounded-md bg-slate-100 text-slate-600 group-hover:bg-[#185ad8] group-hover:text-white transition-colors inline-flex items-center justify-center shrink-0">
                         <Icon className="h-4 w-4" />
                       </span>
                       <span className="flex-1 text-xs sm:text-sm font-medium text-slate-800 group-hover:text-slate-900">

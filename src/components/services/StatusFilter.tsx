@@ -31,7 +31,7 @@ export default function StatusFilter({
             onClick={() => onChange(s.key)}
             className={`shrink-0 min-h-[44px] sm:min-h-[36px] flex items-center gap-1.5 px-3.5 rounded-full font-semibold text-xs border transition-colors focus-ring ${
               active
-                ? "bg-slate-900 text-white border-slate-900"
+                ? "bg-[#185ad8] text-white border-[#185ad8]"
                 : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
             }`}
           >
@@ -39,7 +39,7 @@ export default function StatusFilter({
             <span>{s.label}</span>
             <span
               className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${
-                active ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-600"
+                active ? "bg-[#1047b3] text-white" : "bg-slate-100 text-slate-600"
               }`}
             >
               {count}

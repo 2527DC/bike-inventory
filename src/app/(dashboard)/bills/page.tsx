@@ -263,13 +263,13 @@ export default function BillsPage() {
                 />
                 {billSearch.trim() ? (
                   <button type="button" onClick={handleFetchBills} disabled={fetchStep === "fetching" || fetchStep === "importing"}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 bg-red-700 hover:bg-red-800 text-white px-3.5 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors">
+                    className="min-h-[40px] inline-flex items-center gap-1.5 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3.5 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors">
                     {fetchStep === "fetching" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
                     Search Zoho
                   </button>
                 ) : (
                   <button type="button" onClick={() => setFetchStep("pickDate")} disabled={fetchStep === "fetching" || fetchStep === "importing"}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors">
+                    className="min-h-[40px] inline-flex items-center gap-1.5 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3.5 rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors">
                     {fetchStep === "fetching" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
                     {fetchStep === "fetching" ? "Fetching..." : "Fetch Bills"}
                   </button>
@@ -299,7 +299,7 @@ export default function BillsPage() {
               <button key={opt.value} onClick={() => setFetchDays(opt.value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                   fetchDays === opt.value
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : "bg-white text-slate-600 border-slate-300 hover:border-slate-400"
                 }`}>
                 {opt.label}
@@ -322,7 +322,7 @@ export default function BillsPage() {
           )}
           <div className="flex gap-2">
             <button onClick={handleFetchBills} disabled={fetchDays === -1 && !fetchCustomFrom}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-white disabled:opacity-50">
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#185ad8] hover:bg-[#1047b3] text-white transition-colors disabled:opacity-50">
               <Cloud className="h-3.5 w-3.5" /> Fetch
             </button>
             <button onClick={() => setFetchStep("idle")}

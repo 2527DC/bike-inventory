@@ -208,9 +208,10 @@ export default function NewTeamMemberPage() {
 
             <Button
               type="submit"
+              variant="success"
               size="lg"
               disabled={!name || !email || !accessCode || !roleId || submitting}
-              className="w-full min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white focus-ring"
+              className="w-full min-h-[48px] focus-ring"
             >
               {submitting ? "Creating..." : "Add Member"}
             </Button>

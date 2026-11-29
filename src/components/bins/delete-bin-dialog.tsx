@@ -117,7 +117,7 @@ export function DeleteBinDialog({ bin, onClose, onDeleted, onMoveOut }: Props) {
                 variant="outline"
                 onClick={onMoveOut}
                 disabled={deleting}
-                className="h-9 gap-1.5 text-xs text-indigo-700"
+                className="h-9 gap-1.5 text-xs text-[#185ad8]"
               >
                 <ArrowRightLeft className="h-3.5 w-3.5" /> Move everything out
               </Button>

@@ -121,7 +121,7 @@ export default function SrinuRequirementsRegistryPage() {
               <h1 className="text-lg font-bold text-slate-900">
                 8 Oct Srinu &amp; Owner Requirements Recovery Registry
               </h1>
-              <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200 text-[10px] whitespace-nowrap">
+              <Badge className="bg-[#e9f1ff] text-[#1852ba] border-[#d6e4ff] text-[10px] whitespace-nowrap">
                 INV-095
               </Badge>
             </div>
@@ -172,13 +172,13 @@ export default function SrinuRequirementsRegistryPage() {
             <p className="text-[11px] text-emerald-700 mt-0.5">Zero guesswork reconstruction</p>
           </CardContent>
         </Card>
-        <Card className="border-indigo-200 bg-indigo-50/50">
+        <Card className="border-[#d6e4ff] bg-[#f4f8ff]">
           <CardContent className="p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-800">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1852ba]">
               Source Documentation
             </p>
-            <p className="text-xl font-bold text-indigo-950 mt-1">8 Oct Map</p>
-            <p className="text-[11px] text-indigo-700 mt-0.5 truncate">
+            <p className="text-xl font-bold text-[#14243b] mt-1">8 Oct Map</p>
+            <p className="text-[11px] text-[#185ad8] mt-0.5 truncate">
               accounts-and-compliance-feature-map.md
             </p>
           </CardContent>
@@ -210,7 +210,7 @@ export default function SrinuRequirementsRegistryPage() {
             onClick={() => setAreaFilter(f.key)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               areaFilter === f.key
-                ? "bg-slate-900 text-white"
+                ? "bg-[#185ad8] text-white"
                 : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
             }`}
           >
@@ -278,7 +278,7 @@ export default function SrinuRequirementsRegistryPage() {
                   {req.linkedTickets.map((t) => (
                     <span
                       key={t}
-                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-[11px] font-semibold whitespace-nowrap"
+                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#e9f1ff] text-[#1852ba] border border-[#d6e4ff] font-mono text-[11px] font-semibold whitespace-nowrap"
                     >
                       {t}
                     </span>
@@ -300,7 +300,7 @@ export default function SrinuRequirementsRegistryPage() {
                 </div>
 
                 {editingId === req.id && (
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2.5 mt-2">
+                  <div className="rounded-xl border border-[#d6e4ff] bg-[#f4f8ff] p-3 space-y-2.5 mt-2">
                     <p className="text-xs font-bold text-slate-900">
                       Record Owner / Srinu Scope Confirmation ({req.refCode})
                     </p>

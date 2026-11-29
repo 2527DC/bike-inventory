@@ -360,7 +360,8 @@ export default function PriceCorrectionPage() {
                       <Button
                         type="button"
                         size="sm"
-                        className="min-h-[44px] sm:min-h-[36px] px-3.5 text-xs bg-slate-900 hover:bg-slate-800 text-white"
+                        variant="success"
+                        className="min-h-[44px] sm:min-h-[36px] px-3.5 text-xs"
                         onClick={() => void handleSave(item.productId)}
                         disabled={isSaving || !editValue || !canEdit("stock")}
                       >

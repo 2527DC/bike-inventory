@@ -315,7 +315,7 @@ export default function ManagerPage() {
                   onClick={() => { setDashDateRange(key); setDashDay(null); setDashFrom(""); setDashTo(""); }}
                   className={`shrink-0 min-h-[40px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold border transition-colors focus-ring ${
                     active
-                      ? "bg-slate-900 text-white border-slate-900"
+                      ? "bg-[#185ad8] text-white border-[#185ad8]"
                       : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                   }`}
                 >
@@ -403,7 +403,7 @@ export default function ManagerPage() {
             type="button"
             onClick={() => setTab(key)}
             className={`min-h-[44px] sm:min-h-[36px] flex items-center justify-center gap-1.5 px-3 rounded-md font-semibold text-xs transition-colors focus-ring ${
-              tab === key ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+              tab === key ? "bg-[#185ad8] text-white" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <Icon size={15} aria-hidden="true" />
@@ -429,7 +429,7 @@ export default function ManagerPage() {
               onClick={() => setMoreView(key)}
               className={`shrink-0 min-h-[40px] sm:min-h-[34px] flex items-center gap-1.5 px-3 rounded-full font-semibold text-xs border transition-colors focus-ring ${
                 moreView === key
-                  ? "bg-slate-900 text-white border-slate-900"
+                  ? "bg-[#185ad8] text-white border-[#185ad8]"
                   : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -712,7 +712,7 @@ export default function ManagerPage() {
           <div className="flex items-center justify-center gap-2">
             <Link
               href="/team"
-              className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              className="rounded-lg bg-[#185ad8] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1047b3] transition-colors"
             >
               Open Team
             </Link>

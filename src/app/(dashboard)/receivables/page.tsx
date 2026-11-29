@@ -258,7 +258,7 @@ export default function ReceivablesPage() {
               </Button>
             )}
             <Link href="/receivables/new">
-              <Button variant="crimson" size="sm" className="min-h-[40px]">
+              <Button variant="primary" size="sm" className="min-h-[40px]">
                 <Plus className="h-3.5 w-3.5 mr-1" /> New Invoice
               </Button>
             </Link>
@@ -283,7 +283,7 @@ export default function ReceivablesPage() {
                 onClick={() => setFetchDays(opt.value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                   fetchDays === opt.value
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : "bg-white text-slate-600 border-slate-300 hover:border-slate-400"
                 }`}
               >
@@ -308,7 +308,7 @@ export default function ReceivablesPage() {
           <div className="flex gap-2">
             <button
               onClick={handleFetchInvoices}
-              className="flex items-center gap-1.5 bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-medium"
+              className="flex items-center gap-1.5 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
             >
               <Cloud className="h-3.5 w-3.5" /> Fetch
             </button>
@@ -567,7 +567,7 @@ export default function ReceivablesPage() {
       <Link
         href="/receivables/new"
         aria-label="New customer invoice"
-        className="fixed above-nav right-4 bg-red-700 hover:bg-red-800 text-white rounded-full p-3.5 shadow-lg z-50 lg:hidden"
+        className="fixed above-nav right-4 bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-full p-3.5 shadow-lg transition-colors z-50 lg:hidden"
       >
         <Plus className="h-5 w-5" />
       </Link>

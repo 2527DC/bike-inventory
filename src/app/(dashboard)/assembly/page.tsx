@@ -229,8 +229,8 @@ function AssemblyScreen() {
                   onClick={() => selectTab(key)}
                   className={`relative flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors focus-ring cursor-pointer ${
                     selected
-                      ? "bg-white text-slate-900 shadow-2xs ring-1 ring-slate-300/80 after:absolute after:inset-x-3 after:bottom-0.5 after:border-b-2 after:border-slate-900"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "bg-[#185ad8] text-white shadow-2xs"
+                      : "text-[#526178] hover:text-[#18283e]"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -238,7 +238,7 @@ function AssemblyScreen() {
                   {count !== null && count > 0 && (
                     <span
                       className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                        selected ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-700"
+                        selected ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
                       }`}
                     >
                       {count}

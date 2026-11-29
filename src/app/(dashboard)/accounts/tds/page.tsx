@@ -488,8 +488,9 @@ export default function TdsRegisterPage() {
             </p>
             <Button
               size="sm"
+              variant="primary"
               onClick={() => setShowAddForm(true)}
-              className="bg-slate-900 text-white text-xs"
+              className="text-xs"
             >
               <Plus className="h-3.5 w-3.5 mr-1" /> Record First TDS Deduction
             </Button>
@@ -664,7 +665,7 @@ export default function TdsRegisterPage() {
                         <button
                           type="button"
                           onClick={() => setLinkingId(entry.id)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                          className="px-3 py-1.5 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold transition-colors"
                         >
                           Link Challan / Payment Evidence
                         </button>

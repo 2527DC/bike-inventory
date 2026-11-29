@@ -374,7 +374,7 @@ export function OutwardComplianceCard({
               size="sm"
               onClick={handleSaveEwb}
               disabled={busy}
-              className="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs"
+              className="w-full bg-[#11633e] hover:bg-[#0d4f31] text-white text-xs"
             >
               <Save className="h-3.5 w-3.5 mr-1.5" />
               Save Dispatch E-Way Bill Reference
@@ -603,8 +603,8 @@ export function OutwardComplianceCard({
                   onClick={() => handleAdvanceReversePickup(st.key)}
                   className={`flex-1 min-w-[110px] py-2 px-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1 transition-colors ${
                     rp?.stage === st.key
-                      ? "border-blue-600 bg-blue-50 text-blue-800"
-                      : "border-slate-200 bg-slate-900 text-white hover:bg-slate-800"
+                      ? "border-[#185ad8] bg-[#edf4ff] text-[#14243b]"
+                      : "border-[#185ad8] bg-[#185ad8] text-white hover:bg-[#1047b3]"
                   }`}
                 >
                   <ArrowRight className="h-3 w-3" />

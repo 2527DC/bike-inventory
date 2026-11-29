@@ -147,7 +147,7 @@ export function LabelPrintButton({ product }: LabelPrintProps) {
           handlePrint();
         }}
         disabled={printing || !template}
-        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-white disabled:opacity-50 shrink-0"
+        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#185ad8] hover:bg-[#1047b3] text-white transition-colors disabled:opacity-50 shrink-0"
       >
         {printing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />}
         {showCopies ? `Print ${copies}` : "Label"}

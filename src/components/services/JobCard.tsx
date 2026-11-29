@@ -283,7 +283,7 @@ export default function JobCard({
                   key={next}
                   type="button"
                   onClick={() => onStatusChange(job.id, next)}
-                  className={`flex-1 min-h-[44px] ${nextConfig?.color || "bg-slate-900"} text-white font-bold px-4 py-2.5 rounded-lg text-sm transition-colors focus-ring`}
+                  className={`flex-1 min-h-[44px] ${nextConfig?.color || "bg-[#185ad8]"} text-white font-bold px-4 py-2.5 rounded-lg text-sm transition-colors focus-ring`}
                 >
                   {nextConfig?.emoji} {nextConfig?.label}
                 </button>
@@ -1054,7 +1054,7 @@ function ZohoInvoiceCheck({
           aria-label="Verify Zoho invoice"
           onClick={searchByNumber}
           disabled={loading || !invoiceNum.trim()}
-          className="min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 rounded-lg text-sm disabled:opacity-40 focus-ring"
+          className="min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white font-semibold px-4 rounded-lg text-sm transition-colors disabled:opacity-40 focus-ring"
         >
           {loading ? "..." : "Verify"}
         </button>

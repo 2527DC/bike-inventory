@@ -67,16 +67,16 @@ export function MyAssemblyTasks() {
   }
 
   return (
-    <Card className="mb-4 border border-indigo-100 bg-gradient-to-r from-indigo-50/70 to-blue-50/50 shadow-xs">
+    <Card className="mb-4 border border-[#d6e4ff] bg-gradient-to-r from-[#f2f6ff] to-[#f8fbff] shadow-xs">
       <CardContent className="p-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
-            <div className="p-2 rounded-lg bg-indigo-600 text-white shrink-0 shadow-xs">
+            <div className="p-2 rounded-lg bg-[#185ad8] text-white shrink-0 shadow-xs">
               <Bike className="h-4 w-4" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-semibold text-indigo-950 uppercase tracking-wider">
+                <span className="text-xs font-semibold text-[#14243b] uppercase tracking-wider">
                   Assigned Assembly
                 </span>
                 {activeTask && (
@@ -109,7 +109,7 @@ export function MyAssemblyTasks() {
                     {activeTask.unit.product.name}
                   </p>
                   <div className="flex items-center gap-2 text-[11px] text-slate-600 flex-wrap mt-0.5">
-                    <span className="font-mono font-semibold bg-white/80 px-1 rounded border border-indigo-100 text-indigo-700">
+                    <span className="font-mono font-semibold bg-white/80 px-1 rounded border border-[#dce3ed] text-[#185ad8]">
                       {activeTask.unit.unitCode}
                     </span>
                     <span>Level: <strong>{activeTask.level}</strong></span>
@@ -128,7 +128,7 @@ export function MyAssemblyTasks() {
 
           <Link
             href="/assembly"
-            className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg shadow-xs transition-colors shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-[#185ad8] hover:bg-[#1047b3] text-white px-3.5 py-2 rounded-lg shadow-xs transition-colors shrink-0"
           >
             <Wrench className="h-3.5 w-3.5" />
             {activeTask ? "Continue Assembly" : "Open Build Queue"}

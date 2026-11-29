@@ -597,7 +597,8 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
                       type="button"
                       onClick={() => void handleResubmit()}
                       disabled={approveLoading}
-                      className="mt-2.5 w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white"
+                      variant="primary"
+                      className="mt-2.5 w-full min-h-[44px]"
                     >
                       {approveLoading ? "Working…" : "Fixed — resubmit for approval"}
                     </Button>
@@ -755,7 +756,7 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
                               type="button"
                               onClick={() => setGuidedLineId(li.id)}
                               disabled={itemLoading === li.id}
-                              className="w-full min-h-[44px] rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 transition-colors disabled:opacity-50 cursor-pointer focus-ring"
+                              className="w-full min-h-[44px] rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold px-3 transition-colors disabled:opacity-50 cursor-pointer focus-ring"
                             >
                               {binForLine(li.id)
                                 ? `Guided receive ×${li.quantity} → ${bins.find((b) => b.id === binForLine(li.id))?.code ?? putawayItems[li.id]?.suggestedBin?.code ?? "Bin"}`
@@ -765,7 +766,7 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
                               type="button"
                               onClick={() => void handleMarkItemDelivered(li)}
                               disabled={itemLoading === li.id || !binForLine(li.id)}
-                              className="w-full min-h-[44px] rounded-lg bg-white text-slate-900 text-xs font-semibold border border-slate-300 hover:bg-slate-50 disabled:opacity-50 cursor-pointer focus-ring"
+                              className="w-full min-h-[44px] rounded-lg bg-[#e9f6ef] text-[#11633e] text-xs font-semibold border border-[#bedfcd] hover:bg-[#d5efe1] disabled:opacity-50 cursor-pointer focus-ring"
                             >
                               {itemLoading === li.id
                                 ? "Receiving…"
@@ -788,7 +789,7 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
                         <button
                           type="button"
                           onClick={() => { setIssueModal({ lineItem: li }); setIssueQty(1); }}
-                          className="mt-2 min-h-[36px] inline-flex items-center gap-1.5 text-xs text-red-600 hover:text-red-700 font-semibold cursor-pointer"
+                          className="mt-2 min-h-[36px] inline-flex items-center gap-1.5 text-xs text-[#865400] hover:text-amber-900 font-semibold cursor-pointer"
                         >
                           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                           Report Issue
@@ -847,7 +848,8 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
                       type="button"
                       onClick={() => void handleApprove()}
                       disabled={approveLoading}
-                      className="w-full min-h-[48px] rounded-lg font-semibold bg-slate-900 hover:bg-slate-800 text-white"
+                      variant="success"
+                      className="w-full min-h-[48px] rounded-lg font-semibold"
                     >
                       <ShieldCheck className="h-4 w-4 mr-2" aria-hidden="true" />
                       {approveLoading ? "Approving…" : "Approve Inward"}
@@ -872,7 +874,7 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
           {shipment.status === "DELIVERED" && (
             <Link
               href={`/units/labels?inboundShipmentId=${shipment.id}`}
-              className="flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-slate-900 hover:bg-slate-800 text-white p-3.5 min-h-[48px] transition-colors focus-ring"
+              className="flex items-center justify-between gap-2 rounded-lg border border-[#185ad8] bg-[#185ad8] hover:bg-[#1047b3] text-white p-3.5 min-h-[48px] transition-colors focus-ring"
             >
               <span className="text-xs font-semibold">Print unit labels for this shipment</span>
               <QrCode className="h-4 w-4 text-slate-300 shrink-0" aria-hidden="true" />

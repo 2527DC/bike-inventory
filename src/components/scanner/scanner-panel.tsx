@@ -191,7 +191,7 @@ export function ScannerPanel() {
           className="pl-9 pr-16"
         />
         <button onClick={() => handleSearch(search)}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-slate-900 text-white px-3.5 py-2 rounded-md text-xs font-medium focus-ring">
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3.5 py-2 rounded-md text-xs font-medium transition-colors focus-ring">
           Search
         </button>
       </div>

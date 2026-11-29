@@ -348,13 +348,13 @@ function NewVendorIssueForm() {
               <div className="flex gap-2">
                 <button type="button" aria-pressed={issueSource === "VENDOR"} onClick={() => { setIssueSource("VENDOR"); setClientName(""); setClientPhone(""); }}
                   className={`flex-1 min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
-                    issueSource === "VENDOR" ? "bg-red-700 text-white border-red-700" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    issueSource === "VENDOR" ? "bg-[#185ad8] text-white border-[#185ad8]" : "bg-white text-[#526178] border-[#dce3ed] hover:bg-[#f0f4fa]"
                   }`}>
                   Brand Issue
                 </button>
                 <button type="button" aria-pressed={issueSource === "CLIENT"} onClick={() => { setIssueSource("CLIENT"); setVendorId(""); setVendorSearch(""); setBillId(""); }}
                   className={`flex-1 min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold border transition-colors ${
-                    issueSource === "CLIENT" ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    issueSource === "CLIENT" ? "bg-[#185ad8] text-white border-[#185ad8]" : "bg-white text-[#526178] border-[#dce3ed] hover:bg-[#f0f4fa]"
                   }`}>
                   Client Issue
                 </button>
@@ -566,7 +566,7 @@ function NewVendorIssueForm() {
                 onClick={() => setServiceLocation((prev) => (prev === opt.key ? "" : opt.key))}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                   serviceLocation === opt.key
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
                 }`}
               >
@@ -775,7 +775,7 @@ function NewVendorIssueForm() {
 
         <Button
           type="submit"
-          variant="crimson"
+          variant="primary"
           size="lg"
           disabled={(issueSource === "VENDOR" ? !vendorId : !clientName.trim()) || !issueType || !description.trim() || submitting}
           className="w-full min-h-[48px]"

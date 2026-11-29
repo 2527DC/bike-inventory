@@ -66,7 +66,7 @@ export function ApprovalsBadge({ className = "" }: { className?: string }) {
       className={`relative inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-100 focus-ring ${className}`}
     >
       <ClipboardCheck className="h-5 w-5 text-slate-600" />
-      <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold tabular-nums flex items-center justify-center">
+      <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold tabular-nums flex items-center justify-center">
         {count > 99 ? "99+" : count}
       </span>
     </Link>
@@ -96,8 +96,10 @@ export function ApprovalsNavLink({ className = "" }: { className?: string }) {
       href="/approvals"
       aria-label={`Requests — ${count} waiting for your approval`}
       className={cn(
-        "flex items-center gap-2.5 px-3 py-2 min-h-[38px] rounded-lg text-[13px] font-medium transition-colors focus-ring",
-        active ? "bg-red-700 text-white font-semibold" : "text-slate-700 bg-red-50/60 hover:bg-red-50 border border-red-200/70",
+        "flex items-center gap-2.5 px-3 py-2 min-h-[40px] rounded-lg text-[13px] font-medium transition-colors focus-ring",
+        active
+          ? "bg-white text-[#17365c] font-bold shadow-xs"
+          : "text-amber-200 bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35",
         className
       )}
     >
@@ -105,8 +107,8 @@ export function ApprovalsNavLink({ className = "" }: { className?: string }) {
       <span className="truncate">Requests</span>
       <span
         className={cn(
-          "ml-auto min-w-[20px] h-[18px] px-1.5 rounded-full text-[10px] font-bold tabular-nums flex items-center justify-center",
-          active ? "bg-white text-red-700" : "bg-red-600 text-white"
+          "ml-auto min-w-[22px] h-[18px] px-1.5 rounded text-[10px] font-bold tabular-nums flex items-center justify-center",
+          active ? "bg-[#ebf2ff] text-[#185ad8]" : "bg-amber-400 text-slate-950"
         )}
       >
         {count > 99 ? "99+" : count}

@@ -41,7 +41,7 @@ const SERVICE_LOCATION_LABEL: Record<string, string> = {
 };
 const SERVICE_LOCATION_SHORT: Record<string, string> = { IN_STORE: "In-Store", CUSTOMER: "Customer" };
 const SERVICE_LOCATION_BADGE: Record<string, string> = {
-  IN_STORE: "bg-indigo-100 text-indigo-700",
+  IN_STORE: "bg-[#e9f1ff] text-[#1852ba]",
   CUSTOMER: "bg-amber-100 text-amber-700",
 };
 
@@ -571,7 +571,7 @@ function VendorIssuesScreen() {
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <Link href="/vendor-issues/new">
-              <Button variant="crimson" size="sm" className="min-h-[40px]">
+              <Button variant="primary" size="sm" className="min-h-[40px]">
                 <Plus className="h-3.5 w-3.5 mr-1" /> New Issue
               </Button>
             </Link>
@@ -646,8 +646,8 @@ function VendorIssuesScreen() {
               onClick={() => setSourceTab(tab.key)}
               className={`flex-1 min-h-[44px] flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors tabular-nums focus-ring ${
                 active
-                  ? tab.key === "VENDOR" ? "bg-red-700 text-white" : tab.key === "CLIENT" ? "bg-slate-900 text-white" : "bg-slate-900 text-white"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                  ? "bg-[#185ad8] text-white"
+                  : "bg-white text-[#526178] border border-[#dce3ed] hover:bg-[#f0f4fa]"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />

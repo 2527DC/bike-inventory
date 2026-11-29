@@ -124,7 +124,7 @@ export default function MovementPage() {
               onClick={() => setFilter(f)}
               className={`shrink-0 min-h-[44px] sm:min-h-[34px] px-3.5 rounded-full text-xs font-semibold transition-colors focus-ring ${
                 filter === f
-                  ? "bg-slate-900 text-white"
+                  ? "bg-[#185ad8] text-white"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
               }`}
             >

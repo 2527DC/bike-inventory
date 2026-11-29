@@ -263,7 +263,7 @@ export function CustomerEditSheet({ editing, open, onClose, onSaved }: CustomerE
                   onClick={() => setType(t.key)}
                   aria-pressed={type === t.key}
                   className={`min-h-[40px] px-3.5 rounded-full text-xs font-medium transition-colors focus-ring ${
-                    type === t.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+                    type === t.key ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-600"
                   }`}
                 >
                   {t.label}

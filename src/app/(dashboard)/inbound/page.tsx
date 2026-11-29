@@ -17,6 +17,8 @@ import { SkeletonList } from "@/components/ui/skeleton";
 import { apiFetch, apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import { isInboundQuickFilter, type InboundQuickFilter } from "@/lib/inbound/filters";
+import { InvoiceReviewModal } from "../purchase-orders/new/_components/invoice-review-modal";
+import type { VendorOption } from "../purchase-orders/new/_components/vendor-section";
 
 const log = createLogger("inbound");
 
@@ -135,10 +137,23 @@ function InboundScreen() {
   const rawChip = searchParams.get("filter");
   const chip: QuickChip = isInboundQuickFilter(rawChip) ? rawChip : "all";
 
-  const { canFetch } = usePermissions();
+  const { canFetch, canCreate } = usePermissions();
   // 1 Inbound › Fetch — the tick the pull routes check for `module: "inbound"` (plan
   // 1410-per-module-fetch-permissions). One tick fetches and imports.
   const canFetchBills = canFetch("inbound");
+  const canUploadVendorInvoice = canCreate("purchase_orders");
+  const [vendors, setVendors] = useState<VendorOption[]>([]);
+
+  useEffect(() => {
+    if (!canUploadVendorInvoice) return;
+    let cancelled = false;
+    apiTry<VendorOption[]>("/api/vendors?limit=500").then(({ data }) => {
+      if (!cancelled && data) setVendors(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canUploadVendorInvoice]);
 
   const [shipments, setShipments] = useState<InboundShipment[]>([]);
   const [counts, setCounts] = useState<Partial<Record<QuickChip, number>>>({});
@@ -383,23 +398,33 @@ function InboundScreen() {
       <WorkbenchHeader
         eyebrow="Inbound Operations"
         title="Inwards & Shipments"
-        subtitle="Zoho vendor bills, transit tracking, approval sign-off, and bin putaway"
+        subtitle="Vendor invoice intake, Zoho bills, transit tracking, and bin putaway"
         actions={
-          canFetchBills && fetchStep !== "pickDate" ? (
-            <button
-              type="button"
-              onClick={() => setFetchStep("pickDate")}
-              disabled={fetchStep === "fetching" || fetchStep === "importing"}
-              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-50 transition-colors focus-ring cursor-pointer"
-            >
-              {fetchStep === "fetching" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{fetchStep === "fetching" ? "Fetching…" : "Fetch Inbound"}</span>
-            </button>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            {canUploadVendorInvoice && (
+              <InvoiceReviewModal
+                vendors={vendors}
+                onSuccess={() => {
+                  fetchData();
+                }}
+              />
+            )}
+            {canFetchBills && fetchStep !== "pickDate" && (
+              <button
+                type="button"
+                onClick={() => setFetchStep("pickDate")}
+                disabled={fetchStep === "fetching" || fetchStep === "importing"}
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold bg-[#185ad8] hover:bg-[#1047b3] text-white disabled:opacity-50 transition-colors focus-ring cursor-pointer"
+              >
+                {fetchStep === "fetching" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{fetchStep === "fetching" ? "Fetching…" : "Fetch Inbound"}</span>
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -427,7 +452,7 @@ function InboundScreen() {
                 type="button"
                 onClick={() => void handleFetchBills("search")}
                 disabled={!billSearchNo.trim()}
-                className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-50 shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-semibold bg-[#185ad8] hover:bg-[#1047b3] text-white disabled:opacity-50 shrink-0 cursor-pointer"
               >
                 <Search className="h-3.5 w-3.5" aria-hidden="true" /> Find
               </button>
@@ -450,7 +475,7 @@ function InboundScreen() {
                   onClick={() => setFetchDays(opt.value)}
                   className={`px-3 min-h-[38px] rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     fetchDays === opt.value
-                      ? "bg-slate-900 text-white border-slate-900"
+                      ? "bg-[#185ad8] text-white border-[#185ad8]"
                       : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                   }`}
                 >
@@ -488,7 +513,7 @@ function InboundScreen() {
               type="button"
               onClick={() => void handleFetchBills("range")}
               disabled={fetchDays === -1 && !fetchCustomFrom}
-              className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-semibold bg-[#185ad8] hover:bg-[#1047b3] text-white transition-colors disabled:opacity-50 cursor-pointer"
             >
               <Cloud className="h-3.5 w-3.5" aria-hidden="true" /> Fetch
             </button>
@@ -587,7 +612,7 @@ function InboundScreen() {
                   type="button"
                   onClick={() => void handleImportSelected()}
                   disabled={selectedBills.size === 0}
-                  className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3.5 min-h-[38px] rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3.5 min-h-[38px] rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" /> Import {selectedBills.size}
                 </button>
@@ -738,10 +763,10 @@ function InboundScreen() {
                 onClick={() => selectChip(c.key)}
                 className={`shrink-0 min-h-[40px] rounded-full border px-3 text-xs font-semibold whitespace-nowrap tabular-nums transition-colors focus-ring cursor-pointer ${
                   active
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : c.key === "not_approved" && (n ?? 0) > 0
-                      ? "bg-amber-50 text-amber-800 border-amber-300"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      ? "bg-[#fff6dd] text-[#865400] border-[#efdca7]"
+                      : "bg-white text-[#526178] border-[#dce3ed] hover:bg-[#f0f4fa]"
                 }`}
               >
                 {c.label}
@@ -795,8 +820,10 @@ function InboundScreen() {
           <Truck className="h-10 w-10 text-slate-300 mx-auto mb-3" />
           <p className="text-sm text-slate-400">No shipments found</p>
           {canFetchBills && (
-            <button onClick={() => setFetchStep("pickDate")}
-              className="mt-3 px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium">
+            <button
+              onClick={() => setFetchStep("pickDate")}
+              className="mt-3 px-4 py-2 bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-sm font-medium transition-colors cursor-pointer"
+            >
               Fetch Inbound from Zoho
             </button>
           )}

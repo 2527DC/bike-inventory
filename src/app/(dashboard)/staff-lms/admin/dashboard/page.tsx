@@ -150,7 +150,7 @@ export default async function AdminDashboardPage() {
             <div key={i} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
               <span className="text-[11px] font-semibold text-slate-600 tabular-nums">{d.count}</span>
               <div
-                className="w-full bg-slate-900 rounded-t transition-all"
+                className="w-full bg-[#185ad8] rounded-t transition-all"
                 style={{
                   height: `${(d.count / maxCount) * 80}%`,
                   minHeight: d.count > 0 ? '4px' : '0',
@@ -182,7 +182,7 @@ export default async function AdminDashboardPage() {
               )}
               <div className="flex items-center gap-3 mb-3.5">
                 <div
-                  className="w-9 h-9 rounded-md bg-slate-900 flex items-center justify-center text-white font-bold text-xs shrink-0"
+                  className="w-9 h-9 rounded-md bg-[#14243b] flex items-center justify-center text-white font-bold text-xs shrink-0"
                   aria-hidden="true"
                 >
                   {m.name.charAt(0).toUpperCase()}

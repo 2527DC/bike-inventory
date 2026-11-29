@@ -135,7 +135,7 @@ function PurchaseOrdersScreen() {
               }}
             />
             <Link href="/purchase-orders/new">
-              <Button variant="crimson" size="md" className="min-h-[44px]">
+              <Button variant="primary" size="md" className="min-h-[44px]">
                 <Plus className="h-4 w-4 mr-1" /> New PO
               </Button>
             </Link>
@@ -160,7 +160,7 @@ function PurchaseOrdersScreen() {
                   onClick={() => selectTab(t.key)}
                   className={`relative flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-md px-4 text-xs font-semibold transition-colors focus-ring ${
                     selected
-                      ? "bg-red-700 text-white after:content-[''] after:absolute after:inset-x-3 after:bottom-1 after:border-b-2 after:border-white/80"
+                      ? "bg-[#185ad8] text-white after:content-[''] after:absolute after:inset-x-3 after:bottom-1 after:border-b-2 after:border-white/80"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                   }`}
                 >

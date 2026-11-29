@@ -79,7 +79,7 @@ export default async function LeaderboardPage() {
                 </div>
                 <div
                   className={`w-9 h-9 rounded-md flex items-center justify-center text-xs font-bold shrink-0 ${
-                    entry.isMe ? 'bg-red-700 text-white' : 'bg-slate-900 text-white'
+                    entry.isMe ? 'bg-[#185ad8] text-white' : 'bg-[#14243b] text-white'
                   }`}
                   aria-hidden="true"
                 >

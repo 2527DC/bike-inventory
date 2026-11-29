@@ -883,7 +883,7 @@ export default function PetpoojaAttendancePayrollPage() {
                 onClick={() => setMainView(tab.id as MainModuleView)}
                 className={`min-h-[40px] sm:min-h-[32px] px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap tabular-nums focus-ring ${
                   active
-                    ? "bg-slate-900 text-white"
+                    ? "bg-[#185ad8] text-white"
                     : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
                 }`}
               >
@@ -901,7 +901,7 @@ export default function PetpoojaAttendancePayrollPage() {
             disabled={syncingLive}
             title="Sync Live from Petpooja"
             aria-label="Sync Live from Petpooja"
-            className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 focus-ring"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 focus-ring"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncingLive ? "animate-spin" : ""}`} aria-hidden="true" />
           </button>
@@ -997,7 +997,7 @@ export default function PetpoojaAttendancePayrollPage() {
               type="submit"
               size="sm"
               disabled={savingCookies}
-              className="min-h-[40px] sm:min-h-[34px] bg-slate-900 hover:bg-slate-800 text-white"
+              className="min-h-[40px] sm:min-h-[34px] bg-[#185ad8] hover:bg-[#1047b3] text-white"
             >
               {savingCookies ? "Verifying..." : "Save & Refresh Live Session"}
             </Button>
@@ -1270,7 +1270,7 @@ export default function PetpoojaAttendancePayrollPage() {
                         type="submit"
                         size="sm"
                         disabled={submittingPunch}
-                        className="bg-slate-900 hover:bg-slate-800 text-white"
+                        className="bg-[#11633e] hover:bg-[#0d4f31] text-white"
                       >
                         {submittingPunch ? "Saving..." : "Save Punch"}
                       </Button>

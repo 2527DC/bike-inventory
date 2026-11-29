@@ -104,7 +104,7 @@ export function StockHoldCard({ data, deliveryId, knownShort, onReserved }: Stoc
         <button
           onClick={reserve}
           disabled={loading}
-          className="w-full flex items-center justify-center gap-2 bg-red-600 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
+          className="w-full flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}
           {loading ? "Reserving..." : "Reserve stock now"}

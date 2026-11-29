@@ -163,7 +163,7 @@ export default function BankUploadPage() {
                 onClick={() => setBank(b)}
                 className={`min-h-[44px] px-4 rounded-lg text-xs font-semibold border transition-colors focus-ring ${
                   bank === b
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                 }`}
               >
@@ -174,7 +174,7 @@ export default function BankUploadPage() {
 
           {/* File Input */}
           <label className={`flex min-h-[44px] items-center justify-center gap-2 w-full py-3 rounded-lg text-sm font-semibold cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2 ${
-            uploading ? "bg-slate-100 text-slate-400" : "bg-red-700 text-white hover:bg-red-800"
+            uploading ? "bg-slate-100 text-slate-400" : "bg-[#185ad8] text-white hover:bg-[#1047b3]"
           }`}>
             {uploading ? (
               <>
@@ -319,7 +319,7 @@ export default function BankUploadPage() {
               onClick={() => setPeriodFilter(p)}
               className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold border transition-colors ${
                 periodFilter === p
-                  ? "bg-slate-900 text-white border-slate-900"
+                  ? "bg-[#185ad8] text-white border-[#185ad8]"
                   : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
               }`}
             >

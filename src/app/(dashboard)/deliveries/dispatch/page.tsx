@@ -389,8 +389,8 @@ function DispatchPageContent() {
           onClick={() => setRouteMode((v) => !v)}
           className={`w-full min-h-[44px] flex items-center justify-center gap-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer focus-ring ${
             routeMode
-              ? "bg-slate-900 text-white border-slate-900"
-              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+              ? "bg-[#185ad8] text-white border-[#185ad8]"
+              : "bg-white text-[#18283e] border-[#cbd6e5] hover:bg-[#f0f4fa]"
           }`}
         >
           <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
@@ -429,7 +429,7 @@ function DispatchPageContent() {
               href={buildMapsUrl(routeSorted)}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors focus-ring"
+              className="flex items-center justify-center gap-2 w-full min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-xs font-semibold transition-colors focus-ring"
             >
               <Navigation className="h-3.5 w-3.5" aria-hidden="true" /> Open Route in Google Maps
             </a>
@@ -579,7 +579,7 @@ function DispatchPageContent() {
             type="button"
             onClick={() => void handleDispatch()}
             disabled={dispatching}
-            className="w-full max-w-lg mx-auto min-h-[48px] flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold shadow-lg disabled:opacity-50 cursor-pointer"
+            className="w-full max-w-lg mx-auto min-h-[48px] flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-sm font-semibold shadow-lg disabled:opacity-50 cursor-pointer"
           >
             <Truck className="h-4 w-4" aria-hidden="true" />
             {dispatching ? "Dispatching…" : `Dispatch ${selected.size} Selected`}
@@ -593,7 +593,7 @@ function DispatchPageContent() {
             type="button"
             onClick={() => void handleDelivered()}
             disabled={delivering}
-            className="w-full max-w-lg mx-auto min-h-[48px] flex items-center justify-center gap-2 bg-green-700 hover:bg-green-800 text-white rounded-lg text-sm font-semibold shadow-lg disabled:opacity-50 cursor-pointer"
+            className="w-full max-w-lg mx-auto min-h-[48px] flex items-center justify-center gap-2 bg-[#11633e] hover:bg-[#0d4f31] text-white rounded-lg text-sm font-semibold shadow-lg disabled:opacity-50 cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             {delivering ? "Updating…" : `Mark ${selectedOut.size} Delivered`}

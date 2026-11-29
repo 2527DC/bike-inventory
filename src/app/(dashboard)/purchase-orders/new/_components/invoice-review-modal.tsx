@@ -242,9 +242,9 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
             setError(null);
             setSuccessInfo(null);
           }}
-          className="min-h-[44px] gap-2 border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
+          className="min-h-[44px] gap-2 border-blue-200 bg-blue-50/70 text-blue-950 hover:bg-blue-100/70 hover:border-blue-300"
         >
-          <Sparkles className="h-4 w-4 text-red-700" />
+          <Sparkles className="h-4 w-4 text-blue-600" />
           <span>Upload Vendor Invoice (AI)</span>
         </Button>
       </div>
@@ -260,7 +260,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
             {/* Modal Header */}
             <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-slate-50">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="h-9 w-9 rounded-lg bg-red-50 border border-red-200 text-red-700 inline-flex items-center justify-center shrink-0">
+                <span className="h-9 w-9 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 inline-flex items-center justify-center shrink-0">
                   <FileText className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
@@ -371,7 +371,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                   >
                     {extracting ? (
                       <div className="py-6 space-y-2.5">
-                        <Loader2 className="h-9 w-9 text-red-700 animate-spin mx-auto" />
+                        <Loader2 className="h-9 w-9 text-blue-600 animate-spin mx-auto" />
                         <div className="text-sm sm:text-base font-semibold text-slate-900">
                           AI is analyzing invoice and extracting line items...
                         </div>
@@ -381,7 +381,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                       </div>
                     ) : (
                       <div className="space-y-3">
-                        <div className="inline-flex items-center justify-center h-12 w-12 rounded-lg bg-white border border-slate-200 text-red-700 mx-auto">
+                        <div className="inline-flex items-center justify-center h-12 w-12 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 mx-auto">
                           <Upload className="h-5 w-5" />
                         </div>
                         <div className="text-sm text-slate-700">
@@ -668,7 +668,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                       </div>
                       <div className="flex justify-between text-sm font-bold text-slate-900 pt-1.5 border-t border-slate-300">
                         <span>Grand Total:</span>
-                        <span className="font-mono text-red-700">
+                        <span className="font-mono text-slate-900">
                           ₹{grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </div>
@@ -700,7 +700,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                   </Button>
                   <Button
                     type="button"
-                    variant="crimson"
+                    variant="success"
                     onClick={handleSaveAndPush}
                     disabled={saving || !selectedVendorId || lineItems.length === 0}
                     className="min-h-[44px] gap-2"

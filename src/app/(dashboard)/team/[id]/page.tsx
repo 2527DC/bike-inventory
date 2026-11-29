@@ -302,7 +302,7 @@ export default function EditTeamMemberPage({ params }: { params: Promise<{ id: s
                 aria-label="Toggle active status"
                 onClick={() => setIsActive(!isActive)}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-ring ${
-                  isActive ? "bg-slate-900" : "bg-slate-300"
+                  isActive ? "bg-[#11633e]" : "bg-slate-300"
                 }`}
               >
                 <span
@@ -432,7 +432,7 @@ export default function EditTeamMemberPage({ params }: { params: Promise<{ id: s
               onClick={handleSave}
               size="lg"
               disabled={saving}
-              className="w-full min-h-[48px] rounded-lg font-semibold bg-slate-900 hover:bg-slate-800 text-white"
+              className="w-full min-h-[48px] rounded-lg font-semibold bg-[#11633e] hover:bg-[#0d4f31] text-white"
             >
               <Save className="h-4 w-4 mr-2" aria-hidden="true" />
               {saving ? "Saving..." : "Save Changes"}

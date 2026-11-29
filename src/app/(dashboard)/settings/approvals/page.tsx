@@ -271,7 +271,7 @@ export default function ApprovalSettingsPage() {
                     onClick={() => setRules({ ...rules, windowDays: d })}
                     className={`min-h-[44px] sm:min-h-[38px] rounded-lg border px-3.5 text-xs sm:text-sm font-semibold tabular-nums transition-colors focus-ring ${
                       rules.windowDays === d
-                        ? "border-slate-900 bg-slate-900 text-white"
+                        ? "border-[#185ad8] bg-[#185ad8] text-white"
                         : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                     }`}
                   >
@@ -286,7 +286,7 @@ export default function ApprovalSettingsPage() {
                 type="button"
                 onClick={save}
                 disabled={saving}
-                className="mt-4 min-h-[44px] w-full bg-slate-900 hover:bg-slate-800 text-white"
+                className="mt-4 min-h-[44px] w-full bg-[#11633e] hover:bg-[#0d4f31] text-white"
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <><Save className="h-4 w-4 mr-1.5" aria-hidden="true" /> Save rule</>}
               </Button>
@@ -347,7 +347,7 @@ export default function ApprovalSettingsPage() {
                 type="button"
                 onClick={saveStuck}
                 disabled={savingStuck}
-                className="mt-4 min-h-[44px] w-full bg-slate-900 hover:bg-slate-800 text-white"
+                className="mt-4 min-h-[44px] w-full bg-[#11633e] hover:bg-[#0d4f31] text-white"
               >
                 {savingStuck ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <><Save className="h-4 w-4 mr-1.5" aria-hidden="true" /> Save thresholds</>}
               </Button>

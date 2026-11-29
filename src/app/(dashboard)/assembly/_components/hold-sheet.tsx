@@ -57,7 +57,7 @@ export function HoldSheet({ taskId, unitCode, onClose, onHeld, onError }: HoldSh
       >
         <div className="flex items-center justify-between">
           <h3 id="hold-sheet-title" className="text-sm font-bold text-slate-900">
-            Hold <span className="font-mono text-indigo-600">{unitCode}</span> — what is the issue?
+            Hold <span className="font-mono text-[#185ad8]">{unitCode}</span> — what is the issue?
           </h3>
           <button
             type="button"

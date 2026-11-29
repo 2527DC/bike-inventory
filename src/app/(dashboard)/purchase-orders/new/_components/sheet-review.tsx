@@ -303,7 +303,7 @@ export function SheetReview({ extraction, busy, onClose, onChange, onUseSelected
                     type="button"
                     onClick={() => setFilter(() => setColourFilter(""))}
                     className={`min-h-[44px] px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                      colourFilter === "" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+                      colourFilter === "" ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     All colours
@@ -315,7 +315,7 @@ export function SheetReview({ extraction, busy, onClose, onChange, onUseSelected
                       onClick={() => setFilter(() => setColourFilter(colourFilter === c.value ? "" : c.value))}
                       aria-pressed={colourFilter === c.value}
                       className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                        colourFilter === c.value ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+                        colourFilter === c.value ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-600"
                       }`}
                     >
                       {c.rgb ? (

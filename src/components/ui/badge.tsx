@@ -11,11 +11,11 @@ function Badge({ className, variant = "default", ...props }: BadgeProps) {
       className={cn(
         "inline-flex min-h-[22px] items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tracking-wide",
         {
-          "border-slate-200 bg-slate-100 text-slate-700": variant === "default",
-          "border-green-200 bg-green-50 text-green-700": variant === "success",
-          "border-amber-200 bg-amber-50 text-amber-800": variant === "warning",
-          "border-red-200 bg-red-50 text-red-700": variant === "danger",
-          "border-blue-200 bg-blue-50 text-blue-700": variant === "info",
+          "border-[#dce3ed] bg-[#f0f3f7] text-[#526178]": variant === "default",
+          "border-[#bedfcd] bg-[#e9f6ef] text-[#11633e]": variant === "success",
+          "border-[#efdca7] bg-[#fff6dd] text-[#865400]": variant === "warning",
+          "border-[#ecc4ca] bg-[#fff0f1] text-[#b32432]": variant === "danger",
+          "border-[#c8dcff] bg-[#e9f1ff] text-[#1852ba]": variant === "info",
         },
         className
       )}

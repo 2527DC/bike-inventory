@@ -112,7 +112,7 @@ export function AwaitingTab({ mechanics, initialProductId, initialWarehouseId, o
         {units.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg px-2 font-semibold text-slate-700 hover:bg-slate-100">
-              <input type="checkbox" checked={allLoadedSelected} onChange={toggleLoaded} className="h-5 w-5 accent-indigo-600" />
+              <input type="checkbox" checked={allLoadedSelected} onChange={toggleLoaded} className="h-5 w-5 accent-[#185ad8]" />
               Select shown
             </label>
             {total > units.length && (
@@ -163,13 +163,13 @@ export function AwaitingTab({ mechanics, initialProductId, initialWarehouseId, o
                   checked={selected.has(unit.id)}
                   onChange={() => toggle(unit.id)}
                   aria-label={`Select ${unit.unitCode}`}
-                  className="h-5 w-5 accent-indigo-600"
+                  className="h-5 w-5 accent-[#185ad8]"
                 />
               </label>
               <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-indigo-600">{unit.unitCode}</span>
+                    <span className="font-mono text-xs font-bold text-[#185ad8]">{unit.unitCode}</span>
                     <StarChip reservedFor={unit.reservedFor} />
                     <LevelChip level={unit.product.assemblyLevel} />
                   </div>
@@ -207,7 +207,7 @@ export function AwaitingTab({ mechanics, initialProductId, initialWarehouseId, o
                   <Button
                     size="sm"
                     onClick={() => setAssignIds([unit.id])}
-                    className="min-h-[44px] gap-1 bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700"
+                    className="min-h-[44px] gap-1 bg-[#185ad8] text-xs font-semibold text-white hover:bg-[#1047b3]"
                   >
                     <Plus className="h-3 w-3" />
                     Assign
@@ -231,7 +231,7 @@ export function AwaitingTab({ mechanics, initialProductId, initialWarehouseId, o
       {/* Bulk bar — sits above the mobile bottom nav. */}
       {selected.size > 0 && (
         <div className="fixed inset-x-0 bottom-20 z-40 px-4 lg:bottom-4">
-          <div className="mx-auto flex max-w-xl items-center justify-between gap-2 rounded-2xl bg-slate-900 p-2 pl-4 text-white shadow-lg">
+          <div className="mx-auto flex max-w-xl items-center justify-between gap-2 rounded-2xl bg-[#14243b] p-2 pl-4 text-white shadow-lg">
             <span className="text-sm font-semibold">{selected.size} selected</span>
             <div className="flex gap-2">
               <button
@@ -241,11 +241,11 @@ export function AwaitingTab({ mechanics, initialProductId, initialWarehouseId, o
                   setSelectNotice("");
                 }}
                 aria-label="Clear selection"
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-300 hover:bg-slate-800"
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-300 hover:bg-[#233a57]"
               >
                 <X className="h-5 w-5" />
               </button>
-              <Button onClick={() => setAssignIds([...selected])} className="min-h-[44px] gap-1 bg-indigo-500 font-bold text-white hover:bg-indigo-400">
+              <Button onClick={() => setAssignIds([...selected])} className="min-h-[44px] gap-1 bg-[#185ad8] font-bold text-white hover:bg-[#1047b3]">
                 <Plus className="h-4 w-4" />
                 Assign {selected.size}
               </Button>
@@ -346,7 +346,7 @@ function SwapSheet({ unit, onClose, onSwapped }: { unit: PendingUnit; onClose: (
       >
         <div className="flex items-center justify-between">
           <h3 id="swap-title" className="text-sm font-bold text-slate-900">
-            Swap <span className="font-mono text-indigo-600">{unit.unitCode}</span>
+            Swap <span className="font-mono text-[#185ad8]">{unit.unitCode}</span>
           </h3>
           <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100">
             <X className="h-5 w-5" />
@@ -379,13 +379,13 @@ function SwapSheet({ unit, onClose, onSwapped }: { unit: PendingUnit; onClose: (
                     type="button"
                     disabled={swapping !== null}
                     onClick={() => swapTo(c)}
-                    className="flex min-h-[52px] w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-xs hover:border-indigo-300 hover:bg-indigo-50 disabled:opacity-60"
+                    className="flex min-h-[52px] w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-xs hover:border-[#185ad8] hover:bg-[#edf4ff] disabled:opacity-60"
                   >
                     <span>
-                      <span className="font-mono font-bold text-indigo-600">{c.unitCode}</span>
+                      <span className="font-mono font-bold text-[#185ad8]">{c.unitCode}</span>
                       <span className="ml-2 text-slate-500">{c.bin ? `Bin ${c.bin.code}` : "no bin"}</span>
                     </span>
-                    {swapping === c.id ? <Loader2 className="h-4 w-4 animate-spin text-indigo-600" /> : <ArrowLeftRight className="h-4 w-4 text-slate-400" />}
+                    {swapping === c.id ? <Loader2 className="h-4 w-4 animate-spin text-[#185ad8]" /> : <ArrowLeftRight className="h-4 w-4 text-slate-400" />}
                   </button>
                 </li>
               ))}

@@ -192,12 +192,12 @@ export function InboundReceiveSheet({
             <ChevronDown className="h-3.5 w-3.5 -rotate-90 text-slate-300" aria-hidden="true" />
             <div
               className={`flex items-center gap-1.5 ${
-                effectiveBin ? "text-red-700 font-bold" : "text-slate-400 font-medium"
+                effectiveBin ? "text-emerald-700 font-bold" : "text-slate-400 font-medium"
               }`}
             >
               <span
                 className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center ${
-                  effectiveBin ? "bg-red-600 text-white" : "bg-slate-100 text-slate-400"
+                  effectiveBin ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-400"
                 }`}
               >
                 3
@@ -317,9 +317,9 @@ export function InboundReceiveSheet({
               type="button"
               disabled={busy}
               onClick={onReportIssue}
-              className="min-h-[44px] px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-900 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              className="min-h-[44px] px-3 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-900 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
-              <AlertTriangle className="h-4 w-4 text-red-600" aria-hidden="true" />
+              <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
               <span>Report issue</span>
             </button>
           </div>
@@ -330,7 +330,7 @@ export function InboundReceiveSheet({
           <div>
             <h3 className="text-base font-bold text-slate-900">Confirm receipt</h3>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
-              <span className="font-mono font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded">
+              <span className="font-mono font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
                 {line.quantity} × {line.productName}
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
@@ -352,7 +352,7 @@ export function InboundReceiveSheet({
               <div
                 ref={trackRef}
                 aria-hidden="true"
-                className={`relative w-full h-[56px] rounded-full bg-blue-50 border border-blue-200/80 p-1 flex items-center select-none overflow-hidden ${
+                className={`relative w-full h-[56px] rounded-full bg-emerald-50 border border-emerald-200 p-1 flex items-center select-none overflow-hidden ${
                   busy ? "opacity-60 pointer-events-none" : ""
                 }`}
               >
@@ -362,7 +362,7 @@ export function InboundReceiveSheet({
                       ? "Saving receipt…"
                       : `Slide to receive ${line.quantity} ${line.quantity === 1 ? "unit" : "units"} into ${effectiveBin.code}`}
                   </span>
-                  <ChevronsRight className="h-4 w-4 text-red-600" />
+                  <ChevronsRight className="h-4 w-4 text-emerald-700" />
                 </div>
 
                 <div
@@ -373,7 +373,7 @@ export function InboundReceiveSheet({
                   }}
                   onMouseDown={(e) => handlePointerDown(e.clientX)}
                   onTouchStart={(e) => handlePointerDown(e.touches[0].clientX)}
-                  className="w-[48px] h-[48px] rounded-full bg-red-600 text-white flex items-center justify-center shadow-md cursor-grab active:cursor-grabbing z-10 touch-none"
+                  className="w-[48px] h-[48px] rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md cursor-grab active:cursor-grabbing z-10 touch-none"
                 >
                   {busy ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
@@ -388,7 +388,7 @@ export function InboundReceiveSheet({
                 type="button"
                 disabled={!canConfirm}
                 onClick={onConfirmReceive}
-                className="w-full min-h-[48px] rounded-xl bg-red-700 hover:bg-red-800 disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+                className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
               >
                 {busy ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

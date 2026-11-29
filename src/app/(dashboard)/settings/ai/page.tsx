@@ -416,7 +416,7 @@ export default function AiSettingsPage() {
                 type="button"
                 onClick={() => void save(p)}
                 disabled={!canEdit || anyBusy}
-                className="min-h-[44px] sm:min-h-[36px] bg-slate-900 hover:bg-slate-800 text-white"
+                className="min-h-[44px] sm:min-h-[36px] bg-[#185ad8] hover:bg-[#1047b3] text-white"
               >
                 {mine === "save" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                 {mine === "save" ? "Saving..." : "Save"}
@@ -532,7 +532,7 @@ export default function AiSettingsPage() {
                 onClick={() => setAnalyticsRange(r.id)}
                 className={`min-h-[40px] sm:min-h-[32px] px-3 text-xs rounded-md font-semibold transition-colors whitespace-nowrap focus-ring ${
                   analyticsRange === r.id
-                    ? "bg-slate-900 text-white"
+                    ? "bg-[#185ad8] text-white"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -617,7 +617,7 @@ export default function AiSettingsPage() {
                           </span>
                         </div>
                         <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                          <div className="bg-slate-900 h-2 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                          <div className="bg-[#185ad8] h-2 rounded-full transition-all" style={{ width: `${pct}%` }} />
                         </div>
                         <div className="flex items-center justify-between text-[10px] text-slate-500 tabular-nums">
                           <span>{item.calls} requests · {item.tokens.toLocaleString()} tokens</span>
@@ -786,7 +786,7 @@ export default function AiSettingsPage() {
           onClick={() => setActiveTab("config")}
           className={`flex-1 min-h-[44px] sm:min-h-[36px] px-3 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "config"
-              ? "bg-slate-900 text-white"
+              ? "bg-[#185ad8] text-white"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
@@ -800,7 +800,7 @@ export default function AiSettingsPage() {
           onClick={() => setActiveTab("analytics")}
           className={`flex-1 min-h-[44px] sm:min-h-[36px] px-3 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "analytics"
-              ? "bg-slate-900 text-white"
+              ? "bg-[#185ad8] text-white"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >

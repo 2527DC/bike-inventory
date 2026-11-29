@@ -468,7 +468,7 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
                 type="button"
                 onClick={() => setShowApproveSheet(true)}
                 disabled={actionLoading || !applyReady}
-                className="flex-1 min-h-[48px] flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold disabled:opacity-50 cursor-pointer focus-ring"
+                className="flex-1 min-h-[48px] flex items-center justify-center gap-2 bg-[#11633e] hover:bg-[#0d4f31] text-white rounded-lg text-sm font-semibold disabled:opacity-50 cursor-pointer focus-ring"
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Approve
               </button>
@@ -635,7 +635,7 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
                 Cancel
               </button>
               <button onClick={handleApprove} disabled={actionLoading}
-                className={`flex-1 flex items-center justify-center gap-2 text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50 ${mode === "apply" ? "bg-red-600" : "bg-green-600"}`}>
+                className={`flex-1 flex items-center justify-center gap-2 text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors ${mode === "apply" ? "bg-[#b32432] hover:bg-[#931d29]" : "bg-[#11633e] hover:bg-[#0d4f31]"}`}>
                 {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
                 {actionLoading ? "Approving…" : mode === "apply" ? "Set stock & approve" : "Approve"}
               </button>
@@ -683,14 +683,14 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
             approved.applied.units.createdUnitIds.length <= MAX_LABELS_PER_SHEET ? (
               <Link
                 href={`/units/labels?unitIds=${approved.applied.units.createdUnitIds.join(",")}`}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] py-2.5 text-sm font-medium text-white transition-colors"
               >
                 <Printer className="h-4 w-4" /> Print {approved.applied.units.createdUnitIds.length} label{approved.applied.units.createdUnitIds.length === 1 ? "" : "s"}
               </Link>
             ) : (
               <Link
                 href={`/units/labels?binId=${approved.applied.binId}`}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] py-2.5 text-sm font-medium text-white transition-colors"
               >
                 <Printer className="h-4 w-4" /> Print labels for bin {approved.applied.bin}
               </Link>

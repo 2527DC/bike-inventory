@@ -129,7 +129,7 @@ export default function PricesPage() {
           type="button"
           onClick={() => setTab("SERVICE")}
           className={`min-h-[44px] sm:min-h-[36px] rounded-md font-semibold text-xs sm:text-sm transition-colors tabular-nums focus-ring ${
-            tab === "SERVICE" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+            tab === "SERVICE" ? "bg-[#185ad8] text-white" : "text-slate-600 hover:text-slate-900"
           }`}
         >
           Service ({prices.filter((p) => p.category === "SERVICE").length})
@@ -138,7 +138,7 @@ export default function PricesPage() {
           type="button"
           onClick={() => setTab("PARTS")}
           className={`min-h-[44px] sm:min-h-[36px] rounded-md font-semibold text-xs sm:text-sm transition-colors tabular-nums focus-ring ${
-            tab === "PARTS" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+            tab === "PARTS" ? "bg-[#185ad8] text-white" : "text-slate-600 hover:text-slate-900"
           }`}
         >
           Parts ({prices.filter((p) => p.category === "PARTS").length})
@@ -153,7 +153,7 @@ export default function PricesPage() {
             onClick={() => setSizeFilter(null)}
             className={`shrink-0 min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs font-semibold border transition-colors focus-ring ${
               !sizeFilter
-                ? "bg-slate-900 text-white border-slate-900"
+                ? "bg-[#185ad8] text-white border-[#185ad8]"
                 : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
             }`}
           >
@@ -166,7 +166,7 @@ export default function PricesPage() {
               onClick={() => setSizeFilter(sizeFilter === s ? null : s)}
               className={`shrink-0 min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs font-semibold border transition-colors tabular-nums focus-ring ${
                 sizeFilter === s
-                  ? "bg-slate-900 text-white border-slate-900"
+                  ? "bg-[#185ad8] text-white border-[#185ad8]"
                   : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -178,7 +178,7 @@ export default function PricesPage() {
             onClick={() => setSizeFilter("UNIVERSAL")}
             className={`shrink-0 min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs font-semibold border transition-colors focus-ring ${
               sizeFilter === "UNIVERSAL"
-                ? "bg-slate-900 text-white border-slate-900"
+                ? "bg-[#185ad8] text-white border-[#185ad8]"
                 : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
             }`}
           >
@@ -235,7 +235,7 @@ export default function PricesPage() {
                     onClick={() => setWheelSize(null)}
                     className={`min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs font-semibold border transition-colors focus-ring ${
                       !wheelSize
-                        ? "bg-slate-900 text-white border-slate-900"
+                        ? "bg-[#185ad8] text-white border-[#185ad8]"
                         : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                     }`}
                   >
@@ -248,7 +248,7 @@ export default function PricesPage() {
                       onClick={() => setWheelSize(s)}
                       className={`min-h-[40px] sm:min-h-[32px] rounded-full px-3 text-xs font-semibold border transition-colors tabular-nums focus-ring ${
                         wheelSize === s
-                          ? "bg-slate-900 text-white border-slate-900"
+                          ? "bg-[#185ad8] text-white border-[#185ad8]"
                           : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                       }`}
                     >

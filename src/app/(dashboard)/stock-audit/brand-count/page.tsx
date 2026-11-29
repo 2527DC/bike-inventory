@@ -661,7 +661,7 @@ export default function BrandCountPage() {
                     key={s.id}
                     onClick={() => handleSelectStore(s.id)}
                     className={`min-h-[44px] rounded-lg text-sm font-medium transition-colors focus-ring ${
-                      selectedStoreId === s.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+                      selectedStoreId === s.id ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     {s.name}
@@ -1086,7 +1086,7 @@ export default function BrandCountPage() {
               type="button"
               onClick={() => void handleSubmit()}
               disabled={submitting}
-              className="min-h-[44px] inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-4 rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer focus-ring"
+              className="min-h-[44px] inline-flex items-center gap-1.5 bg-[#185ad8] hover:bg-[#1047b3] text-white px-4 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer focus-ring"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
               Submit for Approval

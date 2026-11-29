@@ -453,7 +453,7 @@ export default function CustomersPage() {
               onClick={() => setType(t.key)}
               className={`min-h-[44px] sm:min-h-[34px] px-3 rounded-full text-xs font-semibold transition-colors focus-ring ${
                 type === t.key
-                  ? "bg-slate-900 text-white"
+                  ? "bg-[#185ad8] text-white"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
@@ -475,7 +475,7 @@ export default function CustomersPage() {
                   onClick={() => setGoogle(g.key)}
                   className={`min-h-[40px] sm:min-h-[32px] px-2.5 rounded-full text-[11px] font-semibold transition-colors focus-ring ${
                     google === g.key
-                      ? "bg-slate-900 text-white"
+                      ? "bg-[#185ad8] text-white"
                       : "bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100"
                   }`}
                 >
@@ -506,7 +506,7 @@ export default function CustomersPage() {
                 type="button"
                 onClick={syncToGoogle}
                 disabled={syncing || selected.size === 0}
-                className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 flex items-center gap-1.5 disabled:opacity-40 focus-ring tabular-nums"
+                className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-[#185ad8] text-white hover:bg-[#1047b3] flex items-center gap-1.5 disabled:opacity-40 transition-colors focus-ring tabular-nums"
               >
                 {syncing ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

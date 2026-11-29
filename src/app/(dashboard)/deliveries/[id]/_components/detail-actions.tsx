@@ -330,7 +330,7 @@ export function DetailActions({
         <button
           onClick={() => handleStatusUpdate("PENDING")}
           disabled={actionLoading}
-          className="w-full bg-slate-900 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
+          className="w-full bg-[#185ad8] hover:bg-[#1047b3] text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
         >
           Resolve Flag
         </button>

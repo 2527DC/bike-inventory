@@ -749,7 +749,7 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
       {(summary.status === "COMPLETED" || summary.status === "APPROVED") && !showApproveActions && (
         <Link
           href={`/stock-audit/${id}/review`}
-          className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold focus-ring transition-colors"
+          className="w-full flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white min-h-[48px] rounded-lg text-sm font-semibold focus-ring transition-colors"
         >
           <Table className="h-4 w-4" aria-hidden="true" /> Review Table View
         </Link>
@@ -760,7 +760,7 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Link
               href={`/stock-audit/${id}/review`}
-              className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold focus-ring transition-colors"
+              className="w-full flex items-center justify-center gap-2 bg-[#11633e] hover:bg-[#0d4f31] text-white min-h-[48px] rounded-lg text-sm font-semibold focus-ring transition-colors"
             >
               <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Review differences &amp; approve →
             </Link>
@@ -784,7 +784,7 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
           type="button"
           onClick={() => void handleStatusChange("IN_PROGRESS")}
           disabled={actionLoading}
-          className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
         >
           <Play className="h-4 w-4" aria-hidden="true" /> {actionLoading ? "Starting…" : "Re-start Counting"}
         </button>
@@ -795,7 +795,7 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
           type="button"
           onClick={() => void handleStatusChange("IN_PROGRESS")}
           disabled={actionLoading}
-          className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
         >
           <Play className="h-4 w-4" aria-hidden="true" /> {actionLoading ? "Starting…" : "Start Counting"}
         </button>
@@ -826,7 +826,7 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
               void handleStatusChange("COMPLETED");
             }}
             disabled={actionLoading || saving}
-            className="flex-1 flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
+            className="flex-1 flex items-center justify-center gap-2 bg-[#11633e] hover:bg-[#0d4f31] text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
           >
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {actionLoading ? "…" : "Complete"}
           </button>
@@ -922,7 +922,7 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
             onClick={() => setQuickMode(!quickMode)}
             className={`shrink-0 min-h-[44px] lg:min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
               quickMode
-                ? "bg-slate-900 border-slate-900 text-white"
+                ? "bg-[#185ad8] border-[#185ad8] text-white"
                 : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
             }`}
           >
@@ -1211,7 +1211,7 @@ export default function StockAuditDetailPage({ params }: { params: Promise<{ id:
                 Cancel
               </button>
               <button onClick={() => void handleZeroUncounted()} disabled={zeroing}
-                className="flex-1 min-h-[44px] rounded-lg text-sm font-medium bg-slate-900 text-white disabled:opacity-50 tabular-nums">
+                className="flex-1 min-h-[44px] rounded-lg text-sm font-medium bg-[#185ad8] hover:bg-[#1047b3] text-white transition-colors disabled:opacity-50 tabular-nums">
                 {zeroing ? "Recording..." : `Record 0 for ${tabCounts.uncounted}`}
               </button>
             </div>

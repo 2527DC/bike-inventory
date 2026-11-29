@@ -85,7 +85,7 @@ export function ZohoFetchPanel({
             key={m}
             onClick={() => onModeChange(m)}
             className={`flex-1 min-h-[36px] px-3 rounded-md text-xs font-medium transition-colors ${
-              mode === m ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-50"
+              mode === m ? "bg-[#185ad8] text-white" : "text-slate-600 hover:bg-slate-50"
             }`}
           >
             {m === "search" ? "Find one" : "Fetch a range"}
@@ -113,7 +113,7 @@ export function ZohoFetchPanel({
           <button
             onClick={onSearch}
             disabled={busy || searchText.trim().length < 3}
-            className="flex items-center gap-1 bg-slate-900 text-white px-4 min-h-[44px] rounded-lg text-xs font-medium disabled:opacity-50 shrink-0"
+            className="flex items-center gap-1 bg-[#185ad8] hover:bg-[#1047b3] text-white px-4 min-h-[44px] rounded-lg text-xs font-medium transition-colors disabled:opacity-50 shrink-0"
           >
             {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
             Search
@@ -137,7 +137,7 @@ export function ZohoFetchPanel({
                 onClick={() => onDaysChange(opt.value)}
                 className={`px-3 min-h-[36px] rounded-lg text-xs font-medium border transition-colors ${
                   days === opt.value
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : "bg-white text-slate-600 border-slate-300 hover:border-slate-400"
                 }`}
               >
@@ -175,7 +175,7 @@ export function ZohoFetchPanel({
             <button
               onClick={onFetch}
               disabled={busy || (days === -1 && !customFrom)}
-              className="flex items-center gap-1.5 px-4 min-h-[44px] rounded-lg text-xs font-medium bg-slate-900 text-white disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 min-h-[44px] rounded-lg text-xs font-medium bg-[#185ad8] hover:bg-[#1047b3] text-white transition-colors disabled:opacity-50"
             >
               {fetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
               Fetch

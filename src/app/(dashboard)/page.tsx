@@ -351,24 +351,24 @@ export default function DashboardPage() {
     <div className="space-y-5 pb-6">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+          <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#526178]">
             Operations Dashboard · {role?.name || "Team Member"}
           </p>
           <div className="flex items-center gap-2.5 flex-wrap mt-0.5">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">Hello, {userName}</h1>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18283e]">Hello, {userName}</h1>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#e9f6ef] border border-[#bedfcd] text-[11px] font-semibold text-[#11633e]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#11633e]" aria-hidden="true" />
               Live System Active
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 tabular-nums mt-0.5">
+          <p className="text-xs sm:text-sm text-[#526178] tabular-nums mt-0.5">
             {new Date().toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
           </p>
         </div>
 
         <Link
           href="/work"
-          className="inline-flex items-center justify-center h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 focus-ring"
+          className="inline-flex items-center justify-center h-10 px-4 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold shrink-0 shadow-2xs focus-ring"
         >
           Open My Work Queue →
         </Link>

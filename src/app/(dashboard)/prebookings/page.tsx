@@ -292,8 +292,9 @@ export default function PreBookingsPage() {
               <Button
                 type="button"
                 size="sm"
+                variant="primary"
                 onClick={() => setShowForm(true)}
-                className="min-h-[44px] sm:min-h-[38px] bg-slate-900 hover:bg-slate-800 text-white"
+                className="min-h-[44px] sm:min-h-[38px]"
               >
                 <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> New pre-booking
               </Button>
@@ -388,9 +389,10 @@ export default function PreBookingsPage() {
               </Button>
               <Button
                 type="button"
+                variant="success"
                 onClick={() => void handleCreate()}
                 disabled={submitting || !customerName || !zohoInvoiceNo || !productName}
-                className="flex-1 min-h-[44px] bg-slate-900 hover:bg-slate-800 text-white"
+                className="flex-1 min-h-[44px]"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : "Create pre-booking"}
               </Button>
@@ -529,7 +531,7 @@ export default function PreBookingsPage() {
                     <button
                       type="button"
                       onClick={() => void openManualMatch(pb)}
-                      className="mt-2.5 w-full min-h-[44px] rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="mt-2.5 w-full min-h-[44px] rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Match to Inbound Item
                     </button>

@@ -74,7 +74,7 @@ export default async function QuizzesPage() {
                     className={`h-10 w-10 rounded-md flex items-center justify-center shrink-0 ${
                       best?.passed
                         ? 'bg-green-50 text-green-700'
-                        : 'bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white transition-colors'
+                        : 'bg-slate-100 text-slate-700 group-hover:bg-[#185ad8] group-hover:text-white transition-colors'
                     }`}
                     aria-hidden="true"
                   >

@@ -111,19 +111,19 @@ interface Props {
 function chipClass(active: boolean): string {
   return `min-h-[44px] w-full rounded-xl px-3 py-2 text-sm font-semibold transition-all focus-ring disabled:opacity-50 shadow-sm ${
     active
-      ? "bg-indigo-600 text-white shadow-indigo-200"
+      ? "bg-blue-600 text-white shadow-blue-200"
       : "bg-slate-100 text-slate-700 hover:bg-slate-200"
   }`;
 }
 
 const selectClass =
-  "w-full min-h-[44px] appearance-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-sm font-medium text-slate-900 shadow-sm transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50";
+  "w-full min-h-[44px] appearance-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-sm font-medium text-slate-900 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50";
 
 function ListState({ loading, error }: { loading: boolean; error: string | null }) {
   if (loading) {
     return (
       <p className="flex min-h-[44px] items-center gap-2 text-xs text-slate-500">
-        <Loader2 className="h-4 w-4 animate-spin text-indigo-500" /> Loading stores…
+        <Loader2 className="h-4 w-4 animate-spin text-blue-500" /> Loading stores…
       </p>
     );
   }
@@ -165,7 +165,7 @@ function Side({
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-        {side === "to" && <ArrowRight className="h-3.5 w-3.5 text-indigo-500" />}
+        {side === "to" && <ArrowRight className="h-3.5 w-3.5 text-blue-600" />}
         {side === "from" ? `From (${word})` : `To (${word})`}
       </label>
 
@@ -283,8 +283,8 @@ export function RoutePicker({
         )}
 
         {/* Q7: the document follows the two stores. */}
-        <div className="mt-4 flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+        <div className="mt-4 flex items-start gap-2 rounded-xl border border-blue-200/80 bg-blue-50/50 p-3">
+          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
           <p className="text-xs text-slate-600">
             {route.docType === null ? (
               <>Choose both sides to see which document travels with this transfer.</>

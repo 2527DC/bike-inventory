@@ -516,7 +516,8 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
                   type="button"
                   onClick={() => void resubmit()}
                   disabled={working !== null}
-                  className="flex-1 min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white font-semibold"
+                  variant="primary"
+                  className="flex-1 min-h-[48px] font-semibold"
                 >
                   {working === "resubmit" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <><Undo2 className="h-4 w-4 mr-1.5" aria-hidden="true" />Resubmit</>}
                 </Button>
@@ -526,7 +527,8 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
                   type="button"
                   onClick={() => void review("approve")}
                   disabled={working !== null}
-                  className="flex-1 min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white font-semibold"
+                  variant="success"
+                  className="flex-1 min-h-[48px] font-semibold"
                 >
                   {working === "approve" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <><Check className="h-4 w-4 mr-1.5" aria-hidden="true" />Approve</>}
                 </Button>
@@ -536,7 +538,8 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
                   type="button"
                   onClick={() => setSheet("dispatch")}
                   disabled={working !== null}
-                  className="flex-1 min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white font-semibold"
+                  variant="primary"
+                  className="flex-1 min-h-[48px] font-semibold"
                 >
                   <Truck className="h-4 w-4 mr-1.5" aria-hidden="true" />Dispatch
                 </Button>
@@ -546,7 +549,8 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
                   type="button"
                   onClick={() => setSheet("receive")}
                   disabled={working !== null}
-                  className="flex-1 min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white font-semibold"
+                  variant="success"
+                  className="flex-1 min-h-[48px] font-semibold"
                 >
                   <PackageCheck className="h-4 w-4 mr-1.5" aria-hidden="true" />Receive
                 </Button>

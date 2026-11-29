@@ -548,7 +548,7 @@ export default function SettlementDetailPage({ params }: { params: Promise<{ id:
             )}
             <Button
               size="sm"
-              className="bg-slate-800 hover:bg-slate-900 w-full"
+              className="bg-[#185ad8] hover:bg-[#1047b3] text-white w-full"
               onClick={saveCashFlow}
               disabled={savingCashFlow || (!cashInInput && !cashOutInput)}
             >

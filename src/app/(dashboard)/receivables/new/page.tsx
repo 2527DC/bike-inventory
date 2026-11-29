@@ -158,7 +158,7 @@ export default function NewInvoicePage() {
             <div className="space-y-1.5 pt-1">
               <Button
                 type="submit"
-                variant="crimson"
+                variant="primary"
                 size="lg"
                 disabled={disabled}
                 className="w-full min-h-[48px]"

@@ -307,7 +307,7 @@ export default function PermissionsPage() {
                 onClick={() => setSelectedRoleId(r.id)}
                 className={`shrink-0 min-h-[44px] sm:min-h-[36px] rounded-lg border px-3.5 text-xs sm:text-sm font-semibold transition-colors focus-ring ${
                   isSelected
-                    ? "border-slate-900 bg-slate-900 text-white"
+                    ? "border-[#185ad8] bg-[#185ad8] text-white"
                     : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
                 }`}
               >
@@ -446,7 +446,7 @@ export default function PermissionsPage() {
           type="button"
           onClick={handleSave}
           disabled={saving || readOnly}
-          className="flex-1 min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white font-semibold"
+          className="flex-1 min-h-[48px] bg-[#11633e] hover:bg-[#0d4f31] text-white font-semibold"
         >
           <Save className="h-4 w-4 mr-1.5" aria-hidden="true" />
           {saving ? "Saving..." : `Save ${selectedRole?.name || ""}`}

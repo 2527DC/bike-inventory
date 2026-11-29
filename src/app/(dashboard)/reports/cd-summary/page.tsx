@@ -311,7 +311,7 @@ export default function CdSummaryPage() {
         actions={
           <Link
             href="/payments/new"
-            className="min-h-[44px] sm:min-h-[36px] px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 tabular-nums focus-ring"
+            className="min-h-[44px] sm:min-h-[36px] px-3.5 rounded-lg bg-[#11633e] hover:bg-[#0d4f31] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 tabular-nums focus-ring"
           >
             <Zap className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Pay Eligible ({fmt(totals.eligible)})</span>
@@ -339,7 +339,7 @@ export default function CdSummaryPage() {
               onClick={() => setRangeDays(opt.value)}
               className={`min-h-[40px] sm:min-h-[32px] px-3 rounded-md text-xs font-semibold transition-colors tabular-nums focus-ring ${
                 rangeDays === opt.value
-                  ? "bg-slate-900 text-white"
+                  ? "bg-[#185ad8] text-white"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -705,7 +705,7 @@ export default function CdSummaryPage() {
                         {bill.cdState === "ELIGIBLE" ? (
                           <Link
                             href={`/payments/new?vendorId=${v.vendorId}`}
-                            className="min-h-[40px] sm:min-h-[30px] w-full sm:w-[84px] rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap focus-ring"
+                            className="min-h-[40px] sm:min-h-[30px] w-full sm:w-[84px] rounded-md bg-[#11633e] hover:bg-[#0d4f31] text-white text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap focus-ring"
                           >
                             <span>Pay Now</span>
                             <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />

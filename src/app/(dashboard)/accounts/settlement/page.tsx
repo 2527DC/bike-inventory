@@ -223,7 +223,7 @@ export default function SettlementListPage() {
         title="Daily Settlement"
         subtitle="Close cash register trays and reconcile digital card/UPI/finance settlements against bank statements."
         actions={
-          <Button variant="crimson" size="md" className="min-h-[44px]" onClick={createSettlement} disabled={creating}>
+          <Button variant="primary" size="md" className="min-h-[44px]" onClick={createSettlement} disabled={creating}>
             <Plus className="h-4 w-4 mr-1" />
             {creating ? "Creating..." : "New Settlement"}
           </Button>

@@ -72,7 +72,7 @@ export default async function AdminPage() {
             className="group flex items-center gap-3.5 bg-white rounded-lg border border-slate-200 p-4 hover:border-slate-400 transition-colors focus-ring"
           >
             <div
-              className="h-10 w-10 rounded-md bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center shrink-0 transition-colors"
+              className="h-10 w-10 rounded-md bg-slate-100 text-slate-700 group-hover:bg-[#185ad8] group-hover:text-white flex items-center justify-center shrink-0 transition-colors"
               aria-hidden="true"
             >
               <Icon className="h-5 w-5" />
@@ -82,7 +82,7 @@ export default async function AdminPage() {
               <p className="text-xs text-slate-500 tabular-nums mt-0.5">{desc}</p>
             </div>
             <ArrowRight
-              className="h-4 w-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition-all shrink-0"
+              className="h-4 w-4 text-slate-400 group-hover:text-[#185ad8] group-hover:translate-x-0.5 transition-all shrink-0"
               aria-hidden="true"
             />
           </Link>
@@ -101,7 +101,7 @@ export default async function AdminPage() {
             return (
               <div key={member.userId} className="flex items-center gap-3 px-4 py-3">
                 <div
-                  className="w-8 h-8 bg-slate-900 rounded-md flex items-center justify-center text-xs font-bold text-white shrink-0"
+                  className="w-8 h-8 bg-[#14243b] rounded-md flex items-center justify-center text-xs font-bold text-white shrink-0"
                   aria-hidden="true"
                 >
                   {member.user.name.charAt(0).toUpperCase()}

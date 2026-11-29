@@ -154,7 +154,7 @@ export default function VendorLedgerPage() {
                 onClick={() => setBilledToFilter(opt.key)}
                 className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${
                   billedToFilter === opt.key
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                 }`}
               >
@@ -281,7 +281,7 @@ export default function VendorLedgerPage() {
             onClick={() => setBilledToFilter(opt.key)}
             className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${
               billedToFilter === opt.key
-                ? "bg-slate-900 text-white border-slate-900"
+                ? "bg-[#185ad8] text-white border-[#185ad8]"
                 : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
             }`}
           >

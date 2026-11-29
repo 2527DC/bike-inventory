@@ -137,7 +137,7 @@ export function DeliveryListView({
           headerActionHref && headerActionLabel ? (
             <Link
               href={headerActionHref}
-              className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 text-xs font-semibold text-white transition-colors focus-ring"
+              className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] px-3.5 text-xs font-semibold text-white transition-colors focus-ring"
             >
               <Truck className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{headerActionLabel}</span>
@@ -187,7 +187,7 @@ export function DeliveryListView({
                 onClick={() => setStatusFilter(f)}
                 className={`shrink-0 px-3 min-h-[40px] rounded-full text-xs font-semibold transition-colors focus-ring cursor-pointer ${
                   statusFilter === f
-                    ? "bg-slate-900 text-white"
+                    ? "bg-[#185ad8] text-white"
                     : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
               >
@@ -210,7 +210,7 @@ export function DeliveryListView({
           <button
             type="button"
             onClick={retry}
-            className="min-h-[44px] px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+            className="min-h-[44px] px-4 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             Try again
           </button>

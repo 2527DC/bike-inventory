@@ -142,7 +142,7 @@ export default function StockValuePage() {
               onClick={() => setTab(t.key)}
               className={`flex-1 min-h-[44px] sm:min-h-[36px] text-xs font-semibold px-3 rounded-md transition-colors whitespace-nowrap focus-ring ${
                 isSelected
-                  ? "bg-slate-900 text-white"
+                  ? "bg-[#185ad8] text-white"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >

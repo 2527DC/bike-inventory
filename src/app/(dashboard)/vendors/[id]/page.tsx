@@ -185,7 +185,7 @@ export default function VendorDetailPage({ params }: { params: Promise<{ id: str
             )}
             {canOpenLedger && (
               <Link href={`/ledger/${id}`}>
-                <Button variant="crimson" size="sm" className="min-h-[40px]">
+                <Button variant="primary" size="sm" className="min-h-[40px]">
                   <BookOpen className="h-3.5 w-3.5 mr-1.5" /> Brand Ledger
                 </Button>
               </Link>
@@ -261,7 +261,7 @@ export default function VendorDetailPage({ params }: { params: Promise<{ id: str
                         } finally { setSavingBalance(false); }
                       }}
                       disabled={savingBalance}
-                      className="min-h-[36px] flex items-center gap-1 bg-slate-900 text-white px-3 rounded-lg text-xs font-semibold disabled:opacity-50"
+                      className="min-h-[36px] flex items-center gap-1 bg-[#11633e] hover:bg-[#0d4f31] text-white px-3 rounded-lg text-xs font-semibold disabled:opacity-50"
                     >
                       {savingBalance ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
                       Save
@@ -287,8 +287,8 @@ export default function VendorDetailPage({ params }: { params: Promise<{ id: str
               onClick={() => setTab(t.key)}
               className={`relative flex-none sm:flex-1 min-h-[40px] px-3 text-xs font-semibold rounded-md whitespace-nowrap transition-colors focus-ring ${
                 selected
-                  ? "bg-red-700 text-white after:content-[''] after:absolute after:inset-x-2.5 after:bottom-1 after:border-b-2 after:border-white/80"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                  ? "bg-[#185ad8] text-white"
+                  : "text-[#526178] hover:text-[#18283e] hover:bg-[#f0f4fa]"
               }`}
             >
               {t.label}

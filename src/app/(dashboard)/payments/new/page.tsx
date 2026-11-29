@@ -419,7 +419,7 @@ function NewPaymentForm() {
                 {PAYMENT_MODES.map((mode) => (
                   <button key={mode} type="button" aria-pressed={paymentMode === mode} onClick={() => setPaymentMode(mode)}
                     className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold border transition-colors ${
-                      paymentMode === mode ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      paymentMode === mode ? "bg-[#185ad8] text-white border-[#185ad8]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                     }`}>
                     {mode}
                   </button>
@@ -442,11 +442,11 @@ function NewPaymentForm() {
             <div>
               <label htmlFor="pay-notes" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Notes</label>
               <textarea id="pay-notes" placeholder="Any notes..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
-                className="flex w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900" />
+                className="flex w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:border-[#185ad8] focus:ring-1 focus:ring-[#185ad8]" />
             </div>
 
             <div className="pt-1">
-              <Button type="submit" variant="crimson" size="lg" disabled={!vendorId || !amount || submitting} className="w-full min-h-[48px]">
+              <Button type="submit" variant="success" size="lg" disabled={!vendorId || !amount || submitting} className="w-full min-h-[48px]">
                 {submitting ? "Recording..." : billAllocations.size > 1
                   ? `Record Payment (${billAllocations.size} bills)`
                   : "Record Payment"}

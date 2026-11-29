@@ -254,7 +254,7 @@ export default function NewExpensePage() {
                 }));
                 go("photo");
               }}
-              className="min-h-[40px] px-3 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-900 hover:text-white hover:border-slate-900 text-xs font-semibold text-slate-800 tabular-nums transition-colors focus-ring"
+              className="min-h-[40px] px-3 rounded-lg border border-slate-300 bg-slate-50 hover:bg-[#185ad8] hover:text-white hover:border-[#185ad8] text-xs font-semibold text-slate-800 tabular-nums transition-colors focus-ring"
             >
               {preset.label}
             </button>

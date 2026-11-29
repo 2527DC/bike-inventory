@@ -188,7 +188,7 @@ export function TasksTab({ tasks, mechanics, serviceAssemblyLogs = [], loading, 
                 aria-pressed={outputPeriod === key}
                 onClick={() => setOutputPeriod(key)}
                 className={`rounded-md px-2.5 min-h-[34px] font-semibold transition-colors cursor-pointer ${
-                  outputPeriod === key ? "bg-slate-900 text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                  outputPeriod === key ? "bg-[#185ad8] text-white shadow-2xs" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 {label}
@@ -473,7 +473,7 @@ function HeldBuildRow({
             >
               Cancel
             </Button>
-            <Button size="sm" type="button" disabled={saving} onClick={() => void saveNote()} className="min-h-[44px] gap-1 bg-slate-900 text-white hover:bg-slate-800">
+            <Button size="sm" type="button" disabled={saving} onClick={() => void saveNote()} className="min-h-[44px] gap-1 bg-[#11633e] text-white hover:bg-[#0d4f31]">
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
               Save note
             </Button>
