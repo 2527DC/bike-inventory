@@ -73,7 +73,7 @@ export class BooksClient extends IntegrationClient {
       sku
         ? this.apiCall<{ items?: BooksItemRow[] }>(
             "GET",
-            `/items?sku=${encodeURIComponent(sku)}&per_page=10`,
+            `/items?sku=${encodeURIComponent(sku)}&status=active&per_page=10`,
             undefined,
             "items.search"
           ).catch(() => ({ items: [] as BooksItemRow[] }))
@@ -81,7 +81,7 @@ export class BooksClient extends IntegrationClient {
       searchText
         ? this.apiCall<{ items?: BooksItemRow[] }>(
             "GET",
-            `/items?search_text=${encodeURIComponent(searchText)}&per_page=10`,
+            `/items?search_text=${encodeURIComponent(searchText)}&status=active&per_page=10`,
             undefined,
             "items.search"
           ).catch(() => ({ items: [] as BooksItemRow[] }))
@@ -90,7 +90,11 @@ export class BooksClient extends IntegrationClient {
 
     const seen = new Map<string, BooksItemRow>();
     for (const row of [...(bySku.items || []), ...(byText.items || [])]) {
-      if (row.item_id && !seen.has(row.item_id)) seen.set(row.item_id, row);
+      // Exclude inactive or deleted items in Zoho Books
+      const isActive = !row.status || row.status.toLowerCase() === "active";
+      if (row.item_id && isActive && !seen.has(row.item_id)) {
+        seen.set(row.item_id, row);
+      }
     }
     return Array.from(seen.values());
   }

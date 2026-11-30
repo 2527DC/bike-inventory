@@ -165,10 +165,10 @@ export async function POST(req: NextRequest) {
             });
             const skuLower = skuNeedle?.toLowerCase();
             const nameLower = (localProduct?.name || li.name).trim().toLowerCase();
+            // Match by exact SKU or exact product name; never fall back to an arbitrary first item
             const matchedZoho =
               (skuLower ? zItems.find((it) => (it.sku || "").trim().toLowerCase() === skuLower) : undefined) ||
-              zItems.find((it) => it.name.trim().toLowerCase() === nameLower) ||
-              zItems[0];
+              zItems.find((it) => it.name.trim().toLowerCase() === nameLower);
 
             if (matchedZoho) {
               resolvedZohoItemId = matchedZoho.item_id;
@@ -380,6 +380,13 @@ export async function POST(req: NextRequest) {
         });
         const msg = zohoErr instanceof Error ? zohoErr.message : "Zoho Books API error";
 
+        let friendlyMsg = `Zoho Books bill creation failed: ${msg}.`;
+        if (/deleted or marked as inactive/i.test(msg)) {
+          friendlyMsg = `Zoho Books rejected the bill because an item line is deleted or marked inactive in Zoho Books. Please uncheck 'Push Bill to Zoho Books' or click 'Save PO without Zoho push' to save the Purchase Order locally.`;
+        } else if (/already exists|already been created/i.test(msg)) {
+          friendlyMsg = `Bill "${invoiceNumber.trim()}" already exists in Zoho Books for ${vendor.name}. Resolve the bill number mismatch or click 'Save PO without Zoho push' to create locally.`;
+        }
+
         // If bill already exists in Zoho Books, verify BOTH vendor_id and total before linking
         if ((/already exists/i.test(msg) || /already been created/i.test(msg) || /already created/i.test(msg)) && zoho) {
           try {
@@ -412,16 +419,16 @@ export async function POST(req: NextRequest) {
               zohoNotice = `Bill "${zohoBillNumber}" already exists in Zoho Books and was linked.`;
               log.info("linked to existing Zoho bill", { billId: zohoBillId, billNumber: zohoBillNumber });
             } else {
-              return errorResponse(`Zoho Books bill creation failed: ${msg}. Check vendor linkage in Zoho or retry without Zoho push.`, 400);
+              return errorResponse(friendlyMsg, 400);
             }
           } catch (lookupErr) {
             log.warn("failed to lookup existing Zoho bill", {
               error: lookupErr instanceof Error ? lookupErr.message : String(lookupErr),
             });
-            return errorResponse(`Zoho Books bill creation failed: ${msg}. Check vendor linkage in Zoho or retry without Zoho push.`, 400);
+            return errorResponse(friendlyMsg, 400);
           }
         } else {
-          return errorResponse(`Zoho Books bill creation failed: ${msg}. Check vendor linkage in Zoho or retry without Zoho push.`, 400);
+          return errorResponse(friendlyMsg, 400);
         }
       }
     }
