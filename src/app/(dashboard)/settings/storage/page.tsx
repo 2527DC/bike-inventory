@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
   HardDrive, Cloud, ChevronDown, ChevronRight, Loader2, Check, X,
-  AlertTriangle, ArrowLeft,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { usePermissions } from "@/lib/use-permissions";
 import { SetupGuide } from "./_components/setup-guide";
@@ -145,9 +146,11 @@ export default function StorageSettingsPage() {
     return (
       <Card>
         <CardContent className="p-6 text-center">
-          <AlertTriangle className="h-6 w-6 text-amber-500 mx-auto mb-2" />
+          <AlertTriangle className="h-6 w-6 text-amber-500 mx-auto mb-2" aria-hidden="true" />
           <p className="text-sm text-slate-700">{error}</p>
-          <Button className="mt-3" onClick={() => void load()}>Try again</Button>
+          <Button type="button" className="mt-3 min-h-[44px]" onClick={() => void load()}>
+            Try again
+          </Button>
         </CardContent>
       </Card>
     );
@@ -160,42 +163,53 @@ export default function StorageSettingsPage() {
     const isOpen = expanded === provider;
 
     return (
-      <Card key={provider}>
+      <Card
+        key={provider}
+        className={`border-l-4 ${
+          isLive && config?.isConnected
+            ? "border-l-green-600"
+            : isLive
+              ? "border-l-amber-500"
+              : "border-l-slate-300"
+        }`}
+      >
         <CardContent className="p-4">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-              <Icon className="h-4.5 w-4.5 text-slate-600" />
+            <div className="h-9 w-9 rounded-md bg-slate-100 flex items-center justify-center shrink-0" aria-hidden="true">
+              <Icon className="h-4 w-4 text-slate-700" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-slate-900">{title}</p>
-              <p className="text-[11px] text-slate-500">{subtitle}</p>
+              <p className="text-sm font-bold text-slate-900">{title}</p>
+              <p className="text-xs text-slate-500">{subtitle}</p>
             </div>
-            <span
-              className={`text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
+            <Badge
+              variant={
                 isLive && config?.isConnected
-                  ? "bg-green-100 text-green-800"
+                  ? "success"
                   : isLive
-                    ? "bg-amber-100 text-amber-800"
-                    : "bg-slate-100 text-slate-500"
-              }`}
+                    ? "warning"
+                    : "default"
+              }
+              className="shrink-0"
             >
               {isLive && config?.isConnected ? "Live" : isLive ? "Live · untested" : "Not active"}
-            </span>
+            </Badge>
             <button
+              type="button"
               onClick={() => setExpanded(isOpen ? null : provider)}
-              className="p-1 focus-ring rounded shrink-0"
-              aria-label={isOpen ? "Collapse" : "Expand"}
+              className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center hover:bg-slate-100 focus-ring rounded-lg shrink-0"
+              aria-label={isOpen ? `Collapse ${title}` : `Expand ${title}`}
             >
               {isOpen ? (
-                <ChevronDown className="h-4 w-4 text-slate-400" />
+                <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
               ) : (
-                <ChevronRight className="h-4 w-4 text-slate-400" />
+                <ChevronRight className="h-4 w-4 text-slate-500" aria-hidden="true" />
               )}
             </button>
           </div>
 
           {isOpen && (
-            <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+            <div className="mt-3.5 pt-3.5 border-t border-slate-100 space-y-2.5">
               {provider === "S3" ? (
                 <>
                   <Field label="Bucket" value={form.bucket} onChange={(v) => setForm({ ...form, bucket: v })} placeholder="bch-media" disabled={!canEdit} />
@@ -203,7 +217,7 @@ export default function StorageSettingsPage() {
                   <Field label="Access key ID" value={form.accessKeyId} onChange={(v) => setForm({ ...form, accessKeyId: v })} placeholder="AKIA..." disabled={!canEdit} />
                   <Field label="Secret access key" value={form.secretAccessKey} onChange={(v) => setForm({ ...form, secretAccessKey: v })} placeholder={config?.hasSecret ? "unchanged" : "..."} disabled={!canEdit} />
                   <Field label="Public base URL" value={form.publicBaseUrl} onChange={(v) => setForm({ ...form, publicBaseUrl: v })} placeholder="https://cdn.example.com" disabled={!canEdit} />
-                  <p className="text-[10px] text-slate-400 leading-relaxed">
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
                     The public base URL is stored with every uploaded file. Setting it now means
                     you can move to CloudFront later without rewriting database rows.
                   </p>
@@ -211,7 +225,7 @@ export default function StorageSettingsPage() {
               ) : (
                 <>
                   <Field label="Directory" value={form.localDir} onChange={(v) => setForm({ ...form, localDir: v })} placeholder=".storage" disabled={!canEdit} />
-                  <p className="text-[10px] text-amber-700 leading-relaxed bg-amber-50 rounded-lg p-2">
+                  <p className="text-xs text-amber-800 leading-relaxed bg-amber-50 border border-amber-200 rounded-lg p-2.5">
                     Works on a VPS or a container with a mounted volume. <strong>Not on Vercel</strong> —
                     there the filesystem is read-only apart from /tmp, which is wiped between
                     requests, so uploaded files would vanish. The test below checks this and
@@ -222,23 +236,45 @@ export default function StorageSettingsPage() {
 
               {canEdit && (
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Button onClick={save} disabled={saving}>
-                    {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  <Button
+                    type="button"
+                    onClick={save}
+                    disabled={saving}
+                    className="min-h-[44px] sm:min-h-[36px] bg-[#11633e] hover:bg-[#0d4f31] text-white"
+                  >
+                    {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                     {saving ? "Saving..." : "Save"}
                   </Button>
-                  <Button variant="outline" onClick={() => void runTest(provider)} disabled={busy !== ""}>
-                    {busy === "test" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void runTest(provider)}
+                    disabled={busy !== ""}
+                    className="min-h-[44px] sm:min-h-[36px]"
+                  >
+                    {busy === "test" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                     Test connection
                   </Button>
                   {provider === "S3" && (
-                    <Button variant="outline" onClick={() => void applyCors()} disabled={busy !== ""}>
-                      {busy === "cors" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void applyCors()}
+                      disabled={busy !== ""}
+                      className="min-h-[44px] sm:min-h-[36px]"
+                    >
+                      {busy === "cors" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                       Apply CORS
                     </Button>
                   )}
                   {canApprove && !isLive && (
-                    <Button onClick={() => void activate(provider)} disabled={busy !== ""}>
-                      {busy === "activate" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    <Button
+                      type="button"
+                      onClick={() => void activate(provider)}
+                      disabled={busy !== ""}
+                      className="min-h-[44px] sm:min-h-[36px]"
+                    >
+                      {busy === "activate" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : null}
                       Make active
                     </Button>
                   )}
@@ -246,7 +282,7 @@ export default function StorageSettingsPage() {
               )}
 
               {!canEdit && (
-                <p className="text-[10px] text-slate-400">
+                <p className="text-[11px] text-slate-400">
                   You can view these settings but not change them.
                 </p>
               )}
@@ -258,35 +294,31 @@ export default function StorageSettingsPage() {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <Link href="/settings" className="p-1 focus-ring rounded">
-          <ArrowLeft className="h-4 w-4 text-slate-500" />
-        </Link>
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Storage</h1>
-          <p className="text-[11px] text-slate-500">
-            Where uploaded photos and videos are kept
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/settings"
+        backLabel="Settings"
+        eyebrow="Media Infrastructure"
+        title="Storage"
+        subtitle="Where uploaded photos and videos are kept"
+      />
 
       {!config?.configured && (
-        <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+        <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
           Storage is not configured yet, so uploads will fail with a message pointing here.
           Fill in a provider below, test it, then make it active.
         </div>
       )}
 
       {config?.lastTestError && (
-        <div className="text-[11px] text-red-800 bg-red-50 border border-red-200 rounded-xl p-3">
+        <div className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">
           <strong>Last test failed:</strong> {config.lastTestError}
         </div>
       )}
 
       {notice && (
         <div
-          className={`text-[11px] rounded-xl p-3 border ${
+          className={`text-xs rounded-lg p-3 border ${
             notice.ok
               ? "text-green-800 bg-green-50 border-green-200"
               : "text-red-800 bg-red-50 border-red-200"
@@ -299,20 +331,20 @@ export default function StorageSettingsPage() {
       {result && (
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-semibold text-slate-900 mb-2">
+            <p className="text-xs font-bold text-slate-900 mb-2">
               {result.ok ? "Connection test passed" : "Connection test failed"}
             </p>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {result.steps.map((s) => (
                 <div key={s.name} className="flex items-start gap-2">
                   {s.ok ? (
-                    <Check className="h-3.5 w-3.5 text-green-600 shrink-0 mt-0.5" />
+                    <Check className="h-3.5 w-3.5 text-green-600 shrink-0 mt-0.5" aria-hidden="true" />
                   ) : (
-                    <X className="h-3.5 w-3.5 text-red-600 shrink-0 mt-0.5" />
+                    <X className="h-3.5 w-3.5 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
                   )}
                   <div className="min-w-0">
-                    <p className="text-[11px] text-slate-700">{s.name}</p>
-                    {s.detail && <p className="text-[10px] text-slate-500">{s.detail}</p>}
+                    <p className="text-xs text-slate-700">{s.name}</p>
+                    {s.detail && <p className="text-[11px] text-slate-500">{s.detail}</p>}
                   </div>
                 </div>
               ))}
@@ -339,14 +371,17 @@ function Field({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-2">
-      <label className="text-[11px] text-slate-500 w-32 shrink-0">{label}</label>
+    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+      <label className="text-xs font-medium text-slate-600 sm:w-36 shrink-0">{label}</label>
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         disabled={disabled}
-        className="h-8 text-xs"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        className="min-h-[44px] sm:min-h-[38px] text-xs sm:text-sm font-mono"
       />
     </div>
   );

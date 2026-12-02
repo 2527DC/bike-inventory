@@ -6,8 +6,33 @@
 // reason granting someone a feature had no effect on what they could see: the nav ignored
 // grants entirely. They are gone. Only the desktop route helper remains.
 
-/** Map a dashboard href onto its /desktop equivalent. */
+const DESKTOP_EXACT_ROUTES = new Set([
+  "/accounts",
+  "/activity",
+  "/barcode",
+  "/deliveries",
+  "/inbound",
+  "/more",
+  "/reports",
+  "/stock",
+  "/team",
+  "/vendors",
+]);
+
+const DESKTOP_DETAIL_PREFIXES = ["/deliveries/", "/inbound/", "/stock/", "/vendors/"];
+
+/**
+ * Map a dashboard href onto its /desktop equivalent ONLY when that route exists under
+ * `src/app/desktop/`. Unported modules resolve directly to their responsive `(dashboard)` route
+ * so `<Link>` prefetches in `/desktop` do not 404.
+ */
 export function desktopHref(href: string): string {
   if (href === "/") return "/desktop";
-  return `/desktop${href}`;
+  if (DESKTOP_EXACT_ROUTES.has(href)) return `/desktop${href}`;
+  if (DESKTOP_DETAIL_PREFIXES.some((prefix) => href.startsWith(prefix))) {
+    // Only single-segment [id] pages exist under /desktop/{deliveries,inbound,stock,vendors}/[id]
+    const rest = href.slice(href.indexOf("/", 1) + 1);
+    if (rest && !rest.includes("/")) return `/desktop${href}`;
+  }
+  return href;
 }

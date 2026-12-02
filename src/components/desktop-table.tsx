@@ -7,9 +7,7 @@ import { cn } from "@/lib/utils";
 export interface Column<T> {
   header: string;
   cell: (row: T) => React.ReactNode;
-  /** extra classes for the <td>/<th> (e.g. text-right, w-32, hidden xl:table-cell) */
   className?: string;
-  /** header-only classes (defaults to className) */
   headClassName?: string;
 }
 
@@ -17,17 +15,12 @@ interface DesktopTableProps<T> {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
-  /** make each row navigate on click */
   rowHref?: (row: T) => string;
-  /** or a custom click handler */
   onRowClick?: (row: T) => void;
   className?: string;
   emptyText?: string;
 }
 
-// A clean desktop table. Render it with `className="hidden lg:block"` and keep the
-// existing mobile card list wrapped in `lg:hidden` — so mobile is untouched and
-// desktop gets a dense, scannable table.
 export function DesktopTable<T>({
   columns,
   rows,
@@ -46,15 +39,23 @@ export function DesktopTable<T>({
   };
 
   return (
-    <div className={cn("overflow-x-auto rounded-xl border border-slate-200 bg-white", className)}>
+    <div
+      role="region"
+      aria-label="Desktop data table"
+      tabIndex={0}
+      className={cn(
+        "overflow-x-auto rounded-lg border border-slate-200 bg-white focus-visible:outline-2 focus-visible:outline-blue-600",
+        className
+      )}
+    >
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-slate-200 bg-slate-50/80">
+          <tr className="border-b border-slate-300 bg-slate-50">
             {columns.map((c, i) => (
               <th
                 key={i}
                 className={cn(
-                  "px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500",
+                  "px-3.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600 whitespace-nowrap",
                   c.headClassName ?? c.className
                 )}
               >
@@ -63,10 +64,10 @@ export function DesktopTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-slate-200/80">
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-3 py-8 text-center text-sm text-slate-400">
+              <td colSpan={columns.length} className="px-3.5 py-8 text-center text-sm text-slate-400">
                 {emptyText}
               </td>
             </tr>
@@ -75,10 +76,13 @@ export function DesktopTable<T>({
               <tr
                 key={rowKey(row)}
                 onClick={clickable ? () => handleClick(row) : undefined}
-                className={cn("transition-colors", clickable && "cursor-pointer hover:bg-slate-50")}
+                className={cn(
+                  "transition-colors",
+                  clickable && "cursor-pointer hover:bg-slate-50/90"
+                )}
               >
                 {columns.map((c, i) => (
-                  <td key={i} className={cn("px-3 py-2.5 align-middle text-slate-700", c.className)}>
+                  <td key={i} className={cn("px-3.5 py-2.5 align-middle text-slate-800", c.className)}>
                     {c.cell(row)}
                   </td>
                 ))}

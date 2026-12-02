@@ -230,7 +230,7 @@ export default function AdminCoursesPage() {
       {/* Courses */}
       {courses.map((course) => (
         <div key={course.id} className="space-y-3">
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-4 text-white">
+          <div className="bg-gradient-to-r from-[#14243b] to-[#185ad8] rounded-2xl p-4 text-white">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium opacity-70 uppercase tracking-wide">Course</p>

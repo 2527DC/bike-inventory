@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-28",
+  "artifact_scope": "Documentation only; no application source or production changes.",
+  "counts": {
+    "phases": 20,
+    "work_items": 133,
+    "route_entries": 165,
+    "capability_rows": 56,
+    "historical_tickets": 77,
+    "retained_meeting_requirements": 50,
+    "retained_meeting_surfaces": 44,
+    "retained_meeting_acceptance_cases": 20
+  },
+  "checks": {
+    "phase_count_20": true,
+    "phase_files_20": true,
+    "work_item_count_133_unique": true,
+    "all_work_items_in_single_master": true,
+    "route_entries_165_unique_single_phase": true,
+    "ticket_rows_77_unique_dispositioned": true,
+    "capability_rows_56_dispositioned": true,
+    "retained_meeting_requirements_50_mapped_once": true,
+    "retained_surface_contracts_44": true,
+    "retained_cross_flow_tests_20": true,
+    "all_current_execution_needs_baseline": true,
+    "all_current_deployments_unverified": true,
+    "no_automatic_logic_authorization": true,
+    "all_phase_files_referenced_exist": true,
+    "weekly_and_note_import_acceptance": true,
+    "dependency_graph_acyclic": true,
+    "relative_markdown_links_resolve": true,
+    "code_fences_balanced": true,
+    "supplied_style_credential_patterns_absent": true,
+    "portable_local_paths_removed": true
+  },
+  "broken_links": [],
+  "unbalanced_fences": [],
+  "credential_pattern_files": [],
+  "limits": [
+    "No fresh production completeness or completion certification. P01 must match actual deployed branch and current Anti Gravity work.",
+    "Route/state and historical source counts are planning coverage, not missing-feature or delivered-feature counts.",
+    "Attendance/dedicated GST deferred; payroll future-policy dependency; TDS conditional."
+  ],
+  "peer_review": [
+    "Accounts scope and acceptance reviewed; explicit credit/debit-note import and weekly sign-off cases clarified.",
+    "Route coverage verified against164 source pages plus live-only /work; required assembly-photo and single batch-attestation wording clarified.",
+    "Learning and central access phases reviewed against the cross-app appendix; no material omissions or contradictions found."
+  ],
+  "publication": {
+    "destination": "https://github.com/bharathcyclehub-a11y/bike-inventory",
+    "visibility": "public",
+    "authorization": "Owner explicitly confirmed full public PRD publication on 2026-11-28.",
+    "local_paths": "Normalized to portable provenance labels; external source repositories are not bundled.",
+    "branch": "codex/bicycle-ops-phased-development-prd"
+  },
+  "build_validation": {
+    "command": "npm run build",
+    "result": "PASS",
+    "exit_code": 0,
+    "application_commit": "7c692751af78b78393195b923e218e35a5a09b9b",
+    "basis": "Run in the existing checkout on the identical application commit; the publication worktree adds documentation only.",
+    "output_summary": "Prisma generation, Next.js compilation, TypeScript and generation of164 static pages completed successfully.",
+    "runtime_changes": false
+  }
+}

@@ -131,7 +131,7 @@ export function ApprovalSection({ data, deliveryId, canApprove, canRequest, onCh
             <button
               onClick={() => post("request")}
               disabled={busy !== null}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg text-sm font-medium bg-slate-900 text-white disabled:opacity-50"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg text-sm font-medium bg-[#185ad8] hover:bg-[#1047b3] text-white transition-colors disabled:opacity-50"
             >
               {busy === "request" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               {state === "returned" ? "Request approval again" : "Request approval"}

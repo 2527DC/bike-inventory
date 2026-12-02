@@ -96,7 +96,7 @@ export default function PrebookPage() {
         )}
 
         <button onClick={handleSubmit} disabled={!customerName || !invoiceNo || submitting}
-          className="w-full bg-slate-900 text-white py-3 rounded-lg text-sm font-medium disabled:opacity-50">
+          className="w-full bg-[#185ad8] hover:bg-[#1047b3] text-white py-3 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors">
           {submitting ? "Creating..." : "Create Prebook"}
         </button>
       </div>

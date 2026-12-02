@@ -3,6 +3,8 @@ import { prisma } from '@/lib/db';
 import { getLevelTitle, getXpForNextLevel } from '@/lib/xp';
 import { LogoutButton } from './logout-button';
 import { Zap, Flame, HelpCircle, Play, Video, Award, Calendar } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { WorkbenchHeader, KpiTile } from '@/components/ui/workbench';
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();
@@ -26,83 +28,133 @@ export default async function ProfilePage() {
   const earnedIds = new Set(earned.map((e) => e.achievementId));
 
   const ACHIEVEMENT_ICONS: Record<string, string> = {
-    star: '⭐', trophy: '🏆', theater: '🎭', flame: '🔥', fire: '🔥',
-    rocket: '🚀', play: '▶️', 'trending-up': '📈', award: '🎖️', crown: '👑',
+    star: '⭐',
+    trophy: '🏆',
+    theater: '🎭',
+    flame: '🔥',
+    fire: '🔥',
+    rocket: '🚀',
+    play: '▶️',
+    'trending-up': '📈',
+    award: '🎖️',
+    crown: '👑',
   };
 
   return (
-    <div className="space-y-5 pb-4">
-      <div className="bg-white rounded-2xl p-5 shadow-sm text-center">
-        <div className="w-20 h-20 bg-blue-600 rounded-full flex items-center justify-center text-3xl font-bold text-white mx-auto">
-          {(user.name || 'User').charAt(0).toUpperCase()}
-        </div>
-        <h2 className="text-xl font-bold text-gray-900 mt-3">{user.name || 'User'}</h2>
-        {/* CurrentUser carries roleId/roleKey/roleName — there is no `role`, so this rendered
-            blank. roleName is the display label an admin edits on /team/permissions. */}
-        <p className="text-sm text-gray-500">{user.roleName}</p>
-        <div className="mt-3">
-          <p className="text-sm text-gray-500">Level {level}</p>
-          <p className="font-bold text-blue-600">{getLevelTitle(level)}</p>
-          <div className="w-full bg-gray-100 rounded-full h-2.5 mt-2 overflow-hidden">
-            <div className="bg-gradient-to-r from-blue-500 to-blue-600 h-full rounded-full xp-bar-animate" style={{ width: `${progressPercent}%` }} />
+    <div className="max-w-3xl space-y-5 pb-4">
+      <WorkbenchHeader
+        backHref="/staff-lms"
+        backLabel="Staff LMS"
+        eyebrow="Learner Standing"
+        title="Training Profile"
+        subtitle="Earned XP, daily streak, unlocked achievements, and training history"
+      />
+
+      <div className="bg-white rounded-lg border border-slate-200 border-l-4 border-l-[#14243b] p-5">
+        <div className="flex items-center gap-4">
+          <div className="w-14 h-14 bg-[#14243b] rounded-lg flex items-center justify-center text-xl font-bold text-white shrink-0">
+            {(user.name || 'User').charAt(0).toUpperCase()}
           </div>
-          <p className="text-xs text-gray-400 mt-1">{xp} XP · {nextLevel.needed > 0 ? `${nextLevel.needed} to next level` : 'Max level!'}</p>
+          <div className="flex-1 min-w-0">
+            <h2 className="text-lg font-bold text-slate-900">{user.name || 'User'}</h2>
+            {/* CurrentUser carries roleId/roleKey/roleName — there is no `role`, so this rendered
+                blank. roleName is the display label an admin edits on /team/permissions. */}
+            <div className="flex items-center gap-2 flex-wrap mt-1">
+              <Badge variant="default">{user.roleName}</Badge>
+              <Badge variant="info" className="tabular-nums">
+                Level {level} · {getLevelTitle(level)}
+              </Badge>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 pt-3.5 border-t border-slate-100">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-600 mb-1.5 tabular-nums">
+            <span>{xp.toLocaleString()} XP earned</span>
+            <span>
+              {nextLevel.needed > 0 ? `${nextLevel.needed.toLocaleString()} XP to next level` : 'Max level!'}
+            </span>
+          </div>
+          <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div
+              className="bg-[#185ad8] h-full rounded-full transition-all"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        {[
-          { icon: Zap, label: 'Total XP', value: xp, color: 'text-blue-500' },
-          { icon: Flame, label: 'Streak', value: `${streak}d`, color: 'text-orange-500' },
-          { icon: HelpCircle, label: 'Quizzes', value: quizCount, color: 'text-green-500' },
-          { icon: Play, label: 'Practice', value: roleplayCount, color: 'text-purple-500' },
-          { icon: Video, label: 'Videos', value: videosWatched, color: 'text-pink-500' },
-          { icon: Award, label: 'Badges', value: earned.length, color: 'text-yellow-500' },
-        ].map(({ icon: Icon, label, value, color }) => (
-          <div key={label} className="bg-white rounded-xl p-3 shadow-sm text-center">
-            <Icon size={18} className={`mx-auto ${color} mb-1`} />
-            <p className="text-lg font-bold text-gray-900">{value}</p>
-            <p className="text-[10px] text-gray-400">{label}</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <KpiTile label="Total XP" value={xp.toLocaleString()} tone="info" icon={<Zap className="h-4 w-4" />} />
+        <KpiTile label="Streak" value={`${streak}d`} tone="warning" icon={<Flame className="h-4 w-4" />} />
+        <KpiTile label="Quizzes" value={quizCount} tone="success" icon={<HelpCircle className="h-4 w-4" />} />
+        <KpiTile label="Practice" value={roleplayCount} tone="neutral" icon={<Play className="h-4 w-4" />} />
+        <KpiTile label="Videos" value={videosWatched} tone="neutral" icon={<Video className="h-4 w-4" />} />
+        <KpiTile label="Badges" value={earned.length} tone="warning" icon={<Award className="h-4 w-4" />} />
       </div>
 
-      <div>
-        <h3 className="font-bold text-gray-900 mb-3">Achievements</h3>
-        <div className="grid grid-cols-2 gap-2">
+      <section className="space-y-2.5">
+        <h3 className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600">
+          Achievements ({earned.length}/{achievements.length})
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {achievements.map((ach) => {
             const isEarned = earnedIds.has(ach.id);
             return (
-              <div key={ach.id} className={`rounded-xl p-3 border ${isEarned ? 'bg-white border-yellow-200' : 'bg-gray-50 border-gray-100 opacity-50'}`}>
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{ACHIEVEMENT_ICONS[ach.icon] || '🏅'}</span>
-                  <div>
-                    <p className="text-xs font-bold text-gray-900">{ach.name}</p>
-                    <p className="text-[10px] text-gray-500">{ach.description}</p>
+              <div
+                key={ach.id}
+                className={`rounded-lg p-3.5 border ${
+                  isEarned
+                    ? 'bg-white border-amber-300 border-l-4 border-l-amber-500'
+                    : 'bg-slate-50 border-slate-200 opacity-55'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-2xl shrink-0" aria-hidden="true">
+                    {ACHIEVEMENT_ICONS[ach.icon] || '🏅'}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">{ach.name}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{ach.description}</p>
                   </div>
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
 
       {activities.length > 0 && (
-        <div>
-          <h3 className="font-bold text-gray-900 mb-3">Recent Activity</h3>
-          <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-50">
+        <section className="space-y-2.5">
+          <h3 className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600">Recent Activity</h3>
+          <div className="bg-white rounded-lg border border-slate-200 divide-y divide-slate-100">
             {activities.map((a) => (
               <div key={a.id} className="flex items-center gap-3 px-4 py-3">
-                <Calendar size={14} className="text-gray-400" />
-                <div className="flex-1">
-                  <p className="text-sm text-gray-700">{a.activityType.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}</p>
-                  <p className="text-[10px] text-gray-400">{new Date(a.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                <Calendar className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs sm:text-sm font-medium text-slate-800">
+                    {a.activityType
+                      .replace(/_/g, ' ')
+                      .replace(/\b\w/g, (l: string) => l.toUpperCase())}
+                  </p>
+                  <p className="text-[11px] text-slate-500 tabular-nums">
+                    {new Date(a.createdAt).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </p>
                 </div>
-                {a.xpEarned > 0 && <span className="text-xs font-bold text-blue-600">+{a.xpEarned}</span>}
+                {a.xpEarned > 0 && (
+                  <span className="text-xs font-bold text-green-700 tabular-nums shrink-0">
+                    +{a.xpEarned} XP
+                  </span>
+                )}
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       <LogoutButton />

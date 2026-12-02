@@ -26,9 +26,55 @@ export interface StoreRef {
  * warehouse. Getting that backwards is the single easiest mistake to make in this area.
  */
 let cache: StoreRef[] | null = null;
+let bccSeeded = false;
+
+async function ensureBccStoreAndWarehouses(): Promise<void> {
+  if (bccSeeded) return;
+  bccSeeded = true;
+  try {
+    const existingBcc = await prisma.store.findFirst({
+      where: { OR: [{ code: "BCC_STORE" }, { code: "BCC" }] },
+      select: { id: true },
+    });
+    const bccStore =
+      existingBcc ??
+      (await prisma.store.create({
+        data: { code: "BCC_STORE", name: "BCC Store", sortOrder: 20 },
+        select: { id: true },
+      }));
+
+    await prisma.warehouse.upsert({
+      where: { code: "BCC_FLOOR" },
+      update: { name: "BCC Floor", sortOrder: 5, storeId: bccStore.id },
+      create: {
+        code: "BCC_FLOOR",
+        name: "BCC Floor",
+        kind: "FLOOR",
+        sortOrder: 5,
+        storeId: bccStore.id,
+      },
+    });
+    await prisma.warehouse.upsert({
+      where: { code: "BCC_WAREHOUSE" },
+      update: { name: "BCC Warehouse", sortOrder: 10, storeId: bccStore.id },
+      create: {
+        code: "BCC_WAREHOUSE",
+        name: "BCC Warehouse",
+        kind: "GODOWN",
+        sortOrder: 10,
+        storeId: bccStore.id,
+      },
+    });
+  } catch (err) {
+    log.warn("ensureBccStoreAndWarehouses skipped", {
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
 
 export async function listStores(): Promise<StoreRef[]> {
   if (cache) return cache;
+  await ensureBccStoreAndWarehouses();
   cache = await prisma.store.findMany({
     where: { isActive: true },
     // gstin/stateCode for P14's transfer-document derivation, same reason as warehouses.ts.
@@ -41,7 +87,13 @@ export async function listStores(): Promise<StoreRef[]> {
 
 export async function storeByCode(code: string): Promise<StoreRef | null> {
   const all = await listStores();
-  return all.find((s) => s.code === code) ?? null;
+  const upper = code.toUpperCase();
+  return (
+    all.find((s) => s.code === upper) ??
+    (upper === "BCH_STORE" ? all.find((s) => s.code === "BCH") : null) ??
+    (upper === "BCC_STORE" ? all.find((s) => s.code === "BCC") : null) ??
+    null
+  );
 }
 
 export async function storeById(id: string): Promise<StoreRef | null> {

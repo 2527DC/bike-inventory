@@ -15,6 +15,13 @@ type Question = {
   id: string;
   question: string;
   options: string[];
+  explanation: string | null;
+};
+
+type QuizAnswerResult = {
+  id: string;
+  selected: number;
+  correct: boolean;
   correct_index: number;
   explanation: string | null;
 };
@@ -73,6 +80,7 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [quizResult, setQuizResult] = useState<{
     score: number; total: number; percentage: number; passed: boolean; xp_earned: number;
+    results?: QuizAnswerResult[];
   } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -91,10 +99,10 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
   async function markVideoWatched() {
     setSaving(true);
     try {
-      await apiFetch(`/api/staff-lms/modules/${mod.id}/progress`, {
+      await apiFetch(`/api/staff-lms/learning/lessons/${mod.id}/progress`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'video_watched' }),
+        body: JSON.stringify({ videoWatched: true }),
       });
       setVideoWatched(true);
       // Move to next step
@@ -112,10 +120,10 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
     setChecklistState(updated);
 
     try {
-      await apiFetch(`/api/staff-lms/modules/${mod.id}/progress`, {
+      await apiFetch(`/api/staff-lms/learning/lessons/${mod.id}/progress`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'checklist_update', checklist_done: updated }),
+        body: JSON.stringify({ checklistDone: updated }),
       });
     } catch (e: any) {
       setError(e.message);
@@ -126,15 +134,23 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
     if (quizAnswers.some((a) => a === null)) return;
     setSaving(true);
     try {
-      const res = await apiFetch(`/api/staff-lms/modules/${mod.id}/progress`, {
+      const res = await apiFetch(`/api/staff-lms/learning/lessons/${mod.id}/progress`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'quiz_submit', answers: quizAnswers }),
+        body: JSON.stringify({ answers: quizAnswers }),
       });
-      const data = await res.json();
-      setQuizResult(data);
+      const json = await res.json();
+      const payload = json?.data ?? json;
+      setQuizResult({
+        score: payload.quizScore ?? 0,
+        total: payload.quizTotal ?? mod.questions.length,
+        percentage: payload.percentage ?? 0,
+        passed: Boolean(payload.passed ?? payload.quizPassed),
+        xp_earned: payload.xpEarned ?? payload.xp_earned ?? 0,
+        results: payload.results,
+      });
       setQuizSubmitted(true);
-      if (data.passed) {
+      if (payload.passed ?? payload.quizPassed) {
         setTimeout(() => setStep('complete'), 100);
       }
     } catch (e: any) {
@@ -157,7 +173,7 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
 
       {/* Header */}
       <div>
-        <Link href="/learn" className="inline-flex items-center gap-1 text-sm text-gray-500 mb-2">
+        <Link href="/staff-lms/learning" className="inline-flex items-center gap-1 text-sm text-gray-500 mb-2">
           <ArrowLeft size={16} /> {mod.level_title}
         </Link>
         <h1 className="text-xl font-bold text-gray-900">{mod.title}</h1>
@@ -307,9 +323,9 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
       {/* STEP: Quiz */}
       {step === 'quiz' && !quizSubmitted && (
         <div className="space-y-4">
-          <div className="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-2xl p-4 border border-purple-100">
-            <h3 className="font-bold text-purple-800 text-sm">Quick Quiz</h3>
-            <p className="text-xs text-purple-600 mt-0.5">
+          <div className="bg-gradient-to-r from-[#edf4ff] to-[#f5f8ff] rounded-2xl p-4 border border-[#d6e4ff]">
+            <h3 className="font-bold text-[#14243b] text-sm">Quick Quiz</h3>
+            <p className="text-xs text-[#185ad8] mt-0.5">
               Answer all questions correctly (70%+) to complete this module.
             </p>
           </div>
@@ -377,10 +393,11 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
             )}
           </div>
 
-          {/* Show answers */}
+          {/* Show answers (server-graded) */}
           {mod.questions.map((q, qi) => {
             const selected = quizAnswers[qi];
-            const correct = selected === q.correct_index;
+            const row = quizResult.results?.[qi];
+            const correct = row?.correct ?? false;
             return (
               <div key={q.id} className={cn(
                 'bg-white rounded-2xl p-4 shadow-sm border-l-4',
@@ -392,11 +409,11 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
                   </span>
                   {' '}{q.question}
                 </p>
-                {!correct && (
+                {!correct && row && (
                   <p className="text-xs text-gray-500">
                     Your answer: <span className="text-red-500">{q.options[selected!]}</span>
                     <br />
-                    Correct: <span className="text-green-600 font-medium">{q.options[q.correct_index]}</span>
+                    Correct: <span className="text-green-600 font-medium">{q.options[row.correct_index]}</span>
                   </p>
                 )}
                 {q.explanation && (
@@ -440,14 +457,14 @@ export function ModuleClient({ module: mod }: { module: ModuleData }) {
 
           {mod.next_module_id ? (
             <Link
-              href={`/learn/${mod.next_module_id}`}
+              href={`/staff-lms/learning/${mod.next_module_id}`}
               className="w-full py-3 bg-blue-600 text-white rounded-2xl font-semibold text-sm flex items-center justify-center gap-2"
             >
               Next: {mod.next_module_title} <ChevronRight size={18} />
             </Link>
           ) : (
             <Link
-              href="/learn"
+              href="/staff-lms/learning"
               className="w-full py-3 bg-blue-600 text-white rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 block text-center"
             >
               Back to Course <ChevronRight size={18} />

@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useCallback, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Download, Send, MessageSquare, Undo2, XCircle, SendHorizonal, Mail } from "lucide-react";
+import { Check, Download, Send, MessageSquare, Undo2, XCircle, SendHorizonal, Mail, FileText, CheckCircle2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { apiFetch, apiTry } from "@/lib/api-client";
 import { usePermissions } from "@/lib/use-permissions";
@@ -49,7 +50,7 @@ interface PODetail {
     /** The description as ordered — the sheet's item name, or the product's name for older lines. */
     name: string;
     /** Null for a line raised from the vendor's sheet (plan 0909, D2). */
-    product: { name: string; sku: string; currentStock: number } | null;
+    product: { name: string; sku: string; currentStock: number; hsnCode?: string | null; gstRate?: number | null } | null;
   }>;
   createdBy: { name: string };
   approvedBy?: { name: string };
@@ -186,50 +187,48 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
   const whatsappLink = getWhatsAppLink();
 
   return (
-    <div>
+    <div className="space-y-4">
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-xs text-red-700">
           {actionError}
-          <button onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
+          <button type="button" onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
         </div>
       )}
 
-      <div className="flex items-center gap-3 mb-4">
-        <Link href="/purchase-orders" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-bold text-slate-900 tabular-nums truncate">{po.poNumber}</h1>
-          <p className="text-xs text-slate-500 tabular-nums truncate">{po.vendor.name} ({po.vendor.code})</p>
-        </div>
-        <Badge variant={po.status === "RECEIVED" || po.status === "APPROVED" ? "success" : po.status === "CANCELLED" ? "danger" : "warning"}>
-          {po.status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}
-        </Badge>
-        {/* Every status (plan 0909, R10 / Q8 a): a draft printed for a phone call is normal. The
-            PDF becomes an offer only when it is SENT, and sending stays gated on approval. The
-            route serves any status under purchase_orders.view — which this page already needs. */}
-        <a
-          href={`/api/purchase-orders/${id}/pdf`}
-          download
-          aria-label={`Download ${po.poNumber} as PDF`}
-          className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 shrink-0"
-        >
-          <Download className="h-4 w-4" /> <span className="hidden sm:inline">Download</span> PDF
-        </a>
-      </div>
+      <WorkbenchHeader
+        backHref="/purchase-orders"
+        backLabel="Purchase Orders"
+        eyebrow="Purchase Order"
+        title={<span className="tabular-nums">{po.poNumber}</span>}
+        badge={
+          <Badge variant={po.status === "RECEIVED" || po.status === "APPROVED" ? "success" : po.status === "CANCELLED" ? "danger" : "warning"}>
+            {po.status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}
+          </Badge>
+        }
+        subtitle={
+          <span className="tabular-nums">
+            {po.vendor.name} ({po.vendor.code})
+          </span>
+        }
+        actions={
+          <a
+            href={`/api/purchase-orders/${id}/pdf`}
+            download
+            aria-label={`Download ${po.poNumber} as PDF`}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 shrink-0 transition-colors focus-ring"
+          >
+            <Download className="h-4 w-4" />
+            <span>Download PDF</span>
+          </a>
+        }
+      />
 
       {/* ─── Actions, by state ────────────────────────────────────────────────────────────
           Every button here matches an edge in PO_TRANSITIONS (src/lib/purchase-orders/status.ts)
-          and is gated on the SAME permission the route demands. Before P9 there was one
-          Approve button shown on DRAFT as well as PENDING_APPROVAL — so a draft went straight
-          to approved and the review step did not exist — and no permission check at all.
-
-          Approve is deliberately NOT hidden from someone lacking the grant on a PENDING PO:
-          it is disabled with a reason, because a hidden button reads as "this PO cannot be
-          approved" rather than "you cannot approve it". */}
-      <div className="flex flex-wrap gap-2 mb-4">
+          and is gated on the SAME permission the route demands. */}
+      <div className="flex flex-wrap gap-2">
         {po.status === "DRAFT" && mayEdit && (
-          <Button onClick={submitForApproval} disabled={actionLoading} className="flex-1 min-w-[10rem] min-h-[48px] rounded-lg font-medium">
+          <Button variant="primary" onClick={submitForApproval} disabled={actionLoading} className="flex-1 min-w-[10rem] min-h-[44px]">
             <SendHorizonal className="h-4 w-4 mr-1.5" /> Submit for approval
           </Button>
         )}
@@ -237,15 +236,16 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
         {po.status === "PENDING_APPROVAL" && (
           <>
             <Button
+              variant="success"
               onClick={approve}
               disabled={actionLoading || !mayApprove}
               title={mayApprove ? undefined : "You do not have permission to approve purchase orders"}
-              className="flex-1 min-w-[10rem] min-h-[48px] rounded-lg font-medium bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
+              className="flex-1 min-w-[10rem] min-h-[44px] disabled:opacity-50"
             >
               <Check className="h-4 w-4 mr-1.5" /> Approve
             </Button>
             {mayEdit && (
-              <Button onClick={sendBackToDraft} disabled={actionLoading} variant="outline" className="flex-1 min-w-[10rem] min-h-[48px] rounded-lg font-medium">
+              <Button onClick={sendBackToDraft} disabled={actionLoading} variant="outline" className="flex-1 min-w-[10rem] min-h-[44px]">
                 <Undo2 className="h-4 w-4 mr-1.5" /> Send back to draft
               </Button>
             )}
@@ -254,24 +254,19 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
 
         {po.status === "APPROVED" && mayEdit && (
           <>
-            {/* Disabled with a reason rather than hidden when email is not configured: a hidden
-                button reads as "this order cannot be sent", which is a different and wrong
-                statement. */}
             <Button
+              variant="primary"
               onClick={() => setSendOpen(true)}
               disabled={actionLoading || emailReady?.emailReady === false}
               title={emailReady?.emailReady === false ? SMTP_MISSING_TITLE : undefined}
-              className="flex-1 min-w-[10rem] min-h-[48px] rounded-lg font-medium bg-blue-600 hover:bg-blue-700 text-white"
-              
+              className="flex-1 min-w-[10rem] min-h-[44px]"
             >
               <Mail className="h-4 w-4 mr-1.5" /> Send to vendor
             </Button>
-            <Button onClick={() => markSent("MANUAL")} disabled={actionLoading} variant="outline" className="flex-1 min-w-[10rem] min-h-[48px] rounded-lg font-medium">
+            <Button onClick={() => markSent("MANUAL")} disabled={actionLoading} variant="outline" className="flex-1 min-w-[10rem] min-h-[44px]">
               <Send className="h-4 w-4 mr-1.5" /> Mark sent
             </Button>
             {whatsappLink && (
-              // Opens WhatsApp AND records the send, because the old version did neither —
-              // it was a bare link, so a PO sent this way stayed APPROVED for ever.
               <a
                 href={whatsappLink}
                 target="_blank"
@@ -279,37 +274,31 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
                 onClick={() => { void markSent("WHATSAPP"); }}
                 className="flex-1 min-w-[10rem]"
               >
-                <Button variant="outline" className="w-full min-h-[48px] rounded-lg font-medium text-green-600 border-green-300">
+                <Button variant="outline" className="w-full min-h-[44px] text-green-700 border-green-300 hover:bg-green-50">
                   <MessageSquare className="h-4 w-4 mr-1.5" /> Send via WA
                 </Button>
               </a>
             )}
-            <Button onClick={sendBackToDraft} disabled={actionLoading} variant="outline" className="flex-1 min-w-[10rem] min-h-[48px] rounded-lg font-medium">
+            <Button onClick={sendBackToDraft} disabled={actionLoading} variant="outline" className="flex-1 min-w-[10rem] min-h-[44px]">
               <Undo2 className="h-4 w-4 mr-1.5" /> Re-open
             </Button>
           </>
         )}
 
-        {/* SENT_TO_VENDOR had no actions at all before P12 — an order that had gone out could
-            only be cancelled. Note the WhatsApp link here does NOT call markSent: the PO is
-            already SENT_TO_VENDOR and there is no self-transition, so it would 409. */}
         {po.status === "SENT_TO_VENDOR" && mayEdit && (
           <>
-            {/* Disabled with a reason rather than hidden when email is not configured: a hidden
-                button reads as "this order cannot be sent", which is a different and wrong
-                statement. */}
             <Button
               onClick={() => setSendOpen(true)}
               disabled={actionLoading || emailReady?.emailReady === false}
               title={emailReady?.emailReady === false ? SMTP_MISSING_TITLE : undefined}
-              className="flex-1 min-w-[10rem] min-h-[48px] rounded-lg font-medium"
+              className="flex-1 min-w-[10rem] min-h-[44px]"
               variant="outline"
             >
               <Mail className="h-4 w-4 mr-1.5" /> Resend
             </Button>
             {whatsappLink && (
               <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="flex-1 min-w-[10rem]">
-                <Button variant="outline" className="w-full min-h-[48px] rounded-lg font-medium text-green-600 border-green-300">
+                <Button variant="outline" className="w-full min-h-[44px] text-green-700 border-green-300 hover:bg-green-50">
                   <MessageSquare className="h-4 w-4 mr-1.5" /> Send via WA
                 </Button>
               </a>
@@ -317,25 +306,22 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
           </>
         )}
 
-        {/* Cancel is offered from every non-terminal state. It had no route into the UI at
-            all before P9, so a mistaken PO could only be left sitting there. */}
         {mayEdit && po.status !== "RECEIVED" && po.status !== "CANCELLED" && (
           <Button
             onClick={cancel}
             disabled={actionLoading}
             variant="outline"
-            className="flex-1 min-w-[10rem] min-h-[48px] rounded-lg font-medium text-red-600 border-red-300"
+            className="flex-1 min-w-[10rem] min-h-[44px] text-red-700 border-red-300 hover:bg-red-50"
           >
             <XCircle className="h-4 w-4 mr-1.5" /> Cancel PO
           </Button>
         )}
       </div>
 
-      {/* Plan 2309 (R7): when SMTP is not set up, say so plainly wherever the Send / Resend
-          button is shown. The button's tooltip alone was invisible on a phone. */}
+      {/* Warning Banner when SMTP is not set up (S046 W) */}
       {emailReady?.emailReady === false && mayEdit && (po.status === "APPROVED" || po.status === "SENT_TO_VENDOR") && (
-        <div role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 -mt-2 mb-4 text-xs text-amber-800">
-          <Mail className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+        <div role="status" className="flex items-start gap-2.5 rounded-lg border border-[#efdca7] bg-[#fff6dd] px-3.5 py-2.5 text-xs text-[#865400]">
+          <Mail className="h-4 w-4 shrink-0 mt-0.5 text-[#865400]" />
           <p>
             <strong>Email to vendors is not set up.</strong>{" "}
             {maySetUpSmtp ? (
@@ -355,13 +341,11 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
       )}
 
       {po.status === "APPROVED" && !po.sentAt && emailReady?.emailReady !== false && (
-        <p className="text-[11px] text-slate-400 -mt-2 mb-4">
+        <p className="text-xs text-slate-500">
           Approved but not yet sent. Send it to the vendor, or record that you sent it another way.
         </p>
       )}
 
-      {/* Rendered only while open, so each open is a fresh mount and the sheet's own state
-          initialisers do the resetting — no effect, no cascading render. */}
       {sendOpen && (
       <SendToVendorSheet
         open={sendOpen}
@@ -374,8 +358,6 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
         onSent={(result) => {
           setSendOpen(false);
           setSendResult(result);
-          // Refetch rather than patch: the SERVER decides whether the status flipped — only
-          // the first send does — and what sendCount is now.
           load();
         }}
       />
@@ -403,77 +385,132 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
         />
       )}
 
-      {/* Order Info */}
-      <Card className="mb-4">
-        <CardContent className="p-3 space-y-2">
-          <div className="grid grid-cols-2 gap-y-3 gap-x-2 text-sm">
-            <div>
-              <span className="text-[11px] text-slate-500">Order Date</span>
-              <p className="font-semibold text-slate-900 tabular-nums">{new Date(po.orderDate).toLocaleDateString("en-IN")}</p>
-            </div>
-            {po.expectedDate && (
-              <div>
-                <span className="text-[11px] text-slate-500">Expected</span>
-                <p className="font-semibold text-slate-900 tabular-nums">{new Date(po.expectedDate).toLocaleDateString("en-IN")}</p>
-              </div>
-            )}
-            <div>
-              <span className="text-[11px] text-slate-500">Created By</span>
-              <p className="font-semibold text-slate-900">{po.createdBy.name}</p>
-            </div>
-            {po.approvedBy && (
-              <div>
-                <span className="text-[11px] text-slate-500">Approved By</span>
-                <p className="font-semibold text-slate-900">{po.approvedBy.name}</p>
-              </div>
-            )}
-            {/* sentAt / sentVia / sentToEmail / sendCount have been on the header since
-                MIG-1a and, until P12, NOTHING wrote them and nothing showed them. Note this
-                reads correctly against null for any pre-P12 SENT_TO_VENDOR row, of which
-                there can be a few: mark-sent returned 409 for its whole life before the fix,
-                so no purchase order was ever marked sent through the UI. */}
-            {po.sentAt && (
-              <div className="col-span-2">
-                <span className="text-[11px] text-slate-500">Sent</span>
-                <p className="text-slate-700">
-                  {po.sentVia === "EMAIL" && po.sentToEmail
-                    ? `By email to ${po.sentToEmail}`
-                    : `Marked sent via ${(po.sentVia ?? "").toLowerCase() || "another channel"}`}
-                  {" on "}
-                  {new Date(po.sentAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                  {po.sentBy?.name ? ` by ${po.sentBy.name}` : ""}
-                  {(po.sendCount ?? 0) > 1 ? ` (${po.sendCount}×)` : ""}
-                </p>
-              </div>
-            )}
-          </div>
-          {po.notes && <p className="text-xs text-slate-500 border-t pt-2">{po.notes}</p>}
-        </CardContent>
-      </Card>
-
-      {/* Items */}
-      <h2 className="text-sm font-semibold text-slate-900 mb-2">Items</h2>
-      <div className="space-y-2 mb-4">
-        {po.items.map((item) => (
-          <Card key={item.id}>
-            <CardContent className="p-3">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-slate-900 break-words">{item.name || item.product?.name}</p>
-                {/* SKU and stock exist only when the line is a catalogue product; a sheet-built
-                    line has neither (D2) and shows nothing rather than a dash nobody asked for. */}
-                {item.product && (
-                  <p className="text-xs text-slate-500 tabular-nums">{item.product.sku} | Stock: {item.product.currentStock}</p>
+      {/* Main Details Bento Layout (S046 W: 8 cols primary / 4 cols attachment & vendor) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Primary Panel: Metadata & Items */}
+        <div className="lg:col-span-8 space-y-4">
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Order Date</span>
+                  <p className="font-semibold text-slate-900 tabular-nums mt-0.5">{new Date(po.orderDate).toLocaleDateString("en-IN")}</p>
+                </div>
+                {po.expectedDate && (
+                  <div>
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Expected</span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="font-semibold text-slate-900 tabular-nums">{new Date(po.expectedDate).toLocaleDateString("en-IN")}</p>
+                      <Badge variant="info" className="text-[10px]">Promise</Badge>
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Created By</span>
+                  <p className="font-semibold text-slate-900 mt-0.5">{po.createdBy.name}</p>
+                </div>
+                {po.approvedBy && (
+                  <div>
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Approved By</span>
+                    <p className="font-semibold text-slate-900 mt-0.5">{po.approvedBy.name}</p>
+                  </div>
+                )}
+                {po.sentAt && (
+                  <div className="col-span-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">Sent</span>
+                    <p className="text-slate-800 text-xs sm:text-sm mt-0.5 tabular-nums">
+                      {po.sentVia === "EMAIL" && po.sentToEmail
+                        ? `By email to ${po.sentToEmail}`
+                        : `Marked sent via ${(po.sentVia ?? "").toLowerCase() || "another channel"}`}
+                      {" on "}
+                      {new Date(po.sentAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                      {po.sentBy?.name ? ` by ${po.sentBy.name}` : ""}
+                      {(po.sendCount ?? 0) > 1 ? ` (${po.sendCount}×)` : ""}
+                    </p>
+                  </div>
                 )}
               </div>
-              {/* Product and quantity only: no amount, rate or GST, and no totals card below
-                  (plan 1509-po-product-and-quantity-only, R8 / Q8 — every PO, older ones too). */}
-              <div className="flex gap-4 mt-1 text-xs text-slate-500 tabular-nums">
-                <span>Qty: {item.quantity}</span>
-                <span>Rcvd: {item.receivedQty}</span>
+              {po.notes && <p className="text-xs text-slate-600 border-t border-slate-200 pt-2.5">{po.notes}</p>}
+            </CardContent>
+          </Card>
+
+          {/* Items Section */}
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                <h2 className="text-sm font-bold text-slate-900">Items ({po.items.length})</h2>
+                <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                  Total Qty: {po.items.reduce((acc, i) => acc + i.quantity, 0)} units
+                </span>
+              </div>
+              <div className="divide-y divide-slate-200 mt-1">
+                {po.items.map((item) => (
+                  <div key={item.id} className="py-3 flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-slate-900 break-words">{item.name || item.product?.name}</p>
+                      {item.product && (
+                        <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                          {item.product.sku} · Stock: {item.product.currentStock}
+                          {item.product.hsnCode ? ` · HSN: ${item.product.hsnCode}` : ""}
+                          {item.product.gstRate != null ? ` (${item.product.gstRate}% GST)` : ""}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums">
+                      <p className="text-sm font-bold text-slate-900">{item.quantity} units</p>
+                      <p className="text-xs text-slate-500">Rcvd: {item.receivedQty}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
-        ))}
+        </div>
+
+        {/* Secondary Panel: Attachment & Vendor Summary (S046 W) */}
+        <div className="lg:col-span-4 space-y-4">
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <h2 className="text-sm font-bold text-slate-900">Order Document</h2>
+              <div className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                <div className="h-10 w-10 rounded-lg bg-[#edf4ff] border border-[#d5e4ff] text-[#185ad8] inline-flex items-center justify-center shrink-0">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-900 font-mono truncate">{po.poNumber}.pdf</p>
+                  <p className="text-[11px] text-slate-500">Purchase Order PDF</p>
+                </div>
+              </div>
+              <a
+                href={`/api/purchase-orders/${id}/pdf`}
+                download
+                className="flex min-h-[44px] items-center justify-center gap-1.5 w-full rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-900 transition-colors focus-ring"
+              >
+                <Download className="h-4 w-4" />
+                <span>Download PDF</span>
+              </a>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-4 space-y-2.5">
+              <h2 className="text-sm font-bold text-slate-900">Supplier</h2>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                <p className="text-sm font-semibold text-slate-900">{po.vendor.name}</p>
+                <p className="text-xs font-mono text-slate-500">{po.vendor.code}</p>
+                {po.vendor.email && (
+                  <p className="text-xs text-slate-600 break-all">{po.vendor.email}</p>
+                )}
+                {po.sentAt && (
+                  <div className="pt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-green-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Sent</span>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

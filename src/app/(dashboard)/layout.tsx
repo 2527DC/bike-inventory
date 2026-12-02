@@ -1,14 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { redirect } from "next/navigation";
+import { Store } from "lucide-react";
 import { Header } from "@/components/header";
 import { BottomNav } from "@/components/bottom-nav";
 import { AppSidebar } from "@/components/app-sidebar";
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
 import { useBottomNav } from "@/lib/use-bottom-nav";
+import { ApprovalsBadge } from "@/components/approvals-badge";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { PushPromptCard } from "@/components/push-prompt-card";
+import { usePermissions } from "@/lib/use-permissions";
 import { useInboxSync } from "@/stores/inbox";
 import { cn } from "@/lib/utils";
 
@@ -18,19 +22,13 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const { data: session, status } = useSession();
-  // The bar is per-user now, so its height is not a constant any more. The same hook the bar
-  // itself uses decides this, so the two can never disagree; `.nav-hidden` zeroes
-  // --bottom-nav-height for the whole subtree, which is what `pb-nav` here and `.above-nav`
-  // on nine other pages resolve. Custom properties inherit, so one override on the root
-  // corrects every dependent at once — including position:fixed descendants.
   const { hasNav } = useBottomNav();
-  // The inbox count behind both bells and the app-icon badge — read once per navigation and on
-  // each push, never on a timer (plan 2309, Part D).
+  const { role } = usePermissions();
   useInboxSync();
 
   if (status === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="h-8 w-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -40,32 +38,65 @@ export default function DashboardLayout({
     redirect("/login");
   }
 
-  if (!(session?.user as { userId?: string })?.userId) {
+  const sessionUser = session?.user as { userId?: string; name?: string } | undefined;
+  if (!sessionUser?.userId) {
     redirect("/login");
   }
 
+  const userName = sessionUser.name || "Operator";
+  const initials = userName
+    .split(" ")
+    .map((n: string) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+
   return (
-    <div className={cn("flex min-h-screen", !hasNav && "nav-hidden")}>
+    <div className={cn("flex min-h-screen bg-[#f5f7fa]", !hasNav && "nav-hidden")}>
       {/* Desktop sidebar (lg+) */}
       <AppSidebar className="hidden lg:flex" />
 
       <div className="flex flex-col flex-1 min-w-0 min-h-screen">
-        {/* Mobile top header (hidden on desktop — sidebar carries branding/user) */}
+        {/* Mobile top header (< lg) */}
         <div className="lg:hidden">
           <Header />
         </div>
 
-        {/* Laptop bar (lg+): the phone header is hidden there and the sidebar carries the logo,
-            name and menu, so this holds ONLY the bell (owner, 23 Sep 2026, plan 2309 Q19).
-            Deliberately NOT sticky: /stock's table header sticks to the page top from 1280px
-            (stock-table.tsx) and a sticky bar would sit on top of it. */}
-        <div className="hidden lg:flex h-12 items-center justify-end gap-2 border-b border-slate-200 bg-white px-8">
-          <NotificationsBell />
+        {/* Desktop Stitch R2 Top Context Bar (`lg+`, non-sticky so sticky table headers work cleanly) */}
+        <div className="hidden lg:flex h-16 items-center justify-between gap-4 border-b border-[#dce3ed] bg-white px-6 xl:px-8">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#edf4ff] border border-[#d5e4ff] text-xs font-semibold text-[#18283e]">
+              <Store className="h-3.5 w-3.5 text-[#185ad8] shrink-0" aria-hidden="true" />
+              <span>BCH Network</span>
+            </span>
+            <span className="h-4 w-px bg-[#dce3ed]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#526178]">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span>Live Operations</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <ApprovalsBadge />
+            <NotificationsBell />
+            <span className="h-5 w-px bg-[#dce3ed] mx-0.5" aria-hidden="true" />
+            <Link
+              href="/profile"
+              className="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-[#f0f4fa] transition-colors focus-ring"
+            >
+              <div className="text-right leading-tight">
+                <p className="text-xs font-semibold text-[#18283e]">{userName}</p>
+                <p className="text-[11px] font-medium text-[#526178]">{role?.name || "Staff"}</p>
+              </div>
+              <span className="h-8 w-8 rounded-full bg-[#dbe7ff] text-[#184fb5] flex items-center justify-center text-[11px] font-bold shrink-0">
+                {initials}
+              </span>
+            </Link>
+          </div>
         </div>
 
         <main className="flex-1 pb-nav lg:pb-10">
-          <div className="max-w-lg lg:max-w-6xl xl:max-w-7xl mx-auto px-4 py-4 lg:px-8 lg:py-6">
-            {/* Asks for push once per browser, and keeps a granted device's token fresh (plan 2809) */}
+          <div className="w-full max-w-[1440px] mx-auto px-4 py-4 lg:px-6 xl:px-8 lg:py-6">
             <PushPromptCard />
             {children}
           </div>

@@ -147,6 +147,26 @@ export async function requireFeature(
   return user;
 }
 
+/**
+ * Authorise when an endpoint serves a shared workflow across two modules (for example,
+ * Upload Vendor Invoice used from both Purchase Orders and Inbound). Returns the user if
+ * they hold ANY of the listed `(module, action)` grants.
+ */
+export async function requireAnyFeature(
+  grants: Array<{ module: string; action?: PermAction }>
+): Promise<CurrentUser> {
+  const user = await requireAuth();
+
+  for (const g of grants) {
+    if (await userCan(user.id, g.module, g.action ?? "view")) {
+      return user;
+    }
+  }
+
+  const desc = grants.map((g) => `${g.action ?? "view"} ${g.module}`).join(" or ");
+  throw new AuthError(`You do not have permission to ${desc}`, 403);
+}
+
 /** The user's full resolved access — for endpoints that return the permission set itself. */
 export async function requireAccess() {
   const user = await requireAuth();

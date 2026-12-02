@@ -174,8 +174,8 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-            <QrCode className="h-4 w-4 text-indigo-600" />
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <QrCode className="h-4 w-4 text-[#185ad8]" />
             <span>Item labels</span>
           </div>
           <p className="text-xs text-slate-500">
@@ -191,7 +191,7 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
             size="sm"
             onClick={handlePrint}
             disabled={loading || labels.length === 0}
-            className="h-9 gap-1.5 bg-indigo-600 text-xs text-white hover:bg-indigo-700"
+            className="h-9 gap-1.5 bg-[#185ad8] text-xs text-white hover:bg-[#1047b3]"
           >
             <Printer className="h-4 w-4" /> Print
           </Button>
@@ -199,7 +199,7 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
             <button
               onClick={onClose}
               aria-label="Close"
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
             >
               <X className="h-5 w-5" />
             </button>
@@ -208,12 +208,12 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
       </div>
 
       {warning && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-700">
           {warning}
         </div>
       )}
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
           {error}
         </div>
       )}
@@ -221,7 +221,7 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
       {loading && query ? (
         <div className="py-10 text-center text-xs text-slate-400">Preparing labels…</div>
       ) : labels.length === 0 && !error ? (
-        <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400 dark:border-slate-800">
+        <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400">
           Nothing to print here yet.
         </div>
       ) : (
@@ -229,20 +229,20 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
           {labels.map((label) => (
             <div
               key={label.id}
-              className="rounded-xl border border-slate-200 bg-white p-3 text-center dark:border-slate-800 dark:bg-slate-900"
+              className="rounded-xl border border-slate-200 bg-white p-3 text-center"
             >
               {label.barcode ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a data: URI, not a file to optimise
                 <img src={label.barcode} alt={label.unitCode} className="mx-auto h-12 w-full object-contain" />
               ) : (
-                <div className="flex h-12 items-center justify-center rounded bg-slate-50 text-[10px] text-slate-400 dark:bg-slate-800">
+                <div className="flex h-12 items-center justify-center rounded bg-slate-50 text-[10px] text-slate-400">
                   no barcode
                 </div>
               )}
-              <div className="mt-1 font-mono text-base font-bold tracking-tight text-slate-900 tabular-nums dark:text-white">
+              <div className="mt-1 font-mono text-base font-bold tracking-tight text-slate-900 tabular-nums">
                 {label.unitCode}
               </div>
-              <div className="truncate text-[11px] text-slate-600 dark:text-slate-300" title={label.productName}>
+              <div className="truncate text-[11px] text-slate-600" title={label.productName}>
                 {label.productName}
               </div>
               <div className="font-mono text-[10px] text-slate-400">{label.sku}</div>
@@ -263,7 +263,7 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl duration-200 animate-in slide-in-from-bottom-5 sm:rounded-2xl sm:zoom-in-95 dark:bg-slate-900">
+      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl duration-200 animate-in slide-in-from-bottom-5 sm:rounded-2xl sm:zoom-in-95">
         {body}
       </div>
     </div>

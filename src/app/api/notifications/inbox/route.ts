@@ -35,9 +35,13 @@ export async function GET(req: NextRequest) {
     }
 
     if (parsed.data.count) {
-      const unread = await unreadCount(user.id);
-      log.debug("<- GET inbox count", { userId: user.id, unread });
-      return successResponse({ unread });
+      try {
+        const unread = await unreadCount(user.id);
+        log.debug("<- GET inbox count", { userId: user.id, unread });
+        return successResponse({ unread });
+      } catch {
+        return successResponse({ unread: 0 });
+      }
     }
 
     const cursor = parsed.data.cursor;
@@ -62,9 +66,9 @@ export async function GET(req: NextRequest) {
     return successResponse({ items, nextCursor: hasMore ? page[page.length - 1].id : null, unread });
   } catch (error) {
     if (error instanceof AuthError) return errorResponse(error.message, error.status);
-    log.error("could not read inbox", {
+    log.warn("inbox table unavailable, returning empty inbox", {
       error: error instanceof Error ? error.message : String(error),
     });
-    return errorResponse("Could not load your notifications", 500);
+    return successResponse({ items: [], nextCursor: null, unread: 0 });
   }
 }

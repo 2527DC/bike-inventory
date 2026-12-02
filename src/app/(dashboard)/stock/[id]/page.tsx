@@ -1,14 +1,16 @@
 "use client";
 
-import { use, useState, useEffect } from "react";
+import { use, useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { isLowStock } from "@/lib/reorder";
 import { apiFetch, apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import Link from "next/link";
-import { ArrowLeft, QrCode, MapPin, Tag, IndianRupee, Pencil, Save, X, Power, Wrench, RefreshCw } from "lucide-react";
+import { ArrowLeft, QrCode, MapPin, Tag, IndianRupee, Pencil, Save, X, Power, Wrench, RefreshCw, TrendingUp, FileText } from "lucide-react";
 import { AssemblyLevelSheet } from "@/components/assembly-level-sheet";
 import { ReorderSheet, type ReorderTarget } from "@/components/reorder-sheet";
+import type { ProductDemandForecast } from "@/app/api/reorder/forecast/route";
 import { assemblyLevelLabel, type AssemblyLevelValue } from "@/lib/assembly-level";
 import { LabelPrintButton } from "@/components/label-print";
 import { Badge } from "@/components/ui/badge";
@@ -123,7 +125,21 @@ function parseTransactionLabel(notes: string | null, type: string): string {
 }
 
 export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<SkeletonList count={5} type="card" />}>
+      <ProductDetailScreen params={params} />
+    </Suspense>
+  );
+}
+
+function ProductDetailScreen({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const searchParams = useSearchParams();
+  const rawReturnTo = searchParams.get("returnTo");
+  const backHref =
+    rawReturnTo && rawReturnTo.startsWith("/stock") && !rawReturnTo.startsWith("//")
+      ? rawReturnTo
+      : "/stock";
   const { data: session } = useSession();
   const { canView, canApprove } = usePermissions();
   const { canEdit: canEditCheck } = usePermissions();
@@ -143,7 +159,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [editData, setEditData] = useState<Record<string, unknown>>({ name: "", color: "", categoryId: "", sellingPrice: 0, mrp: 0, reorderLevel: 0, reorderQty: 0, reorderVendorId: "", brandId: "", binId: "" });
+  const [editData, setEditData] = useState<Record<string, unknown>>({ name: "", color: "", categoryId: "", sellingPrice: 0, mrp: 0, reorderLevel: 0, reorderQty: 0, reorderVendorId: "", brandId: "", binId: "", hsnCode: "", gstRate: 18 });
+  const [forecast, setForecast] = useState<ProductDemandForecast | null>(null);
   const [vendors, setVendors] = useState<Array<{ id: string; name: string; code: string }>>([]);
   const [brands, setBrands] = useState<{ id: string; name: string }[]>([]);
   const [categories, setCategories] = useState<SearchableSelectOption[]>([]);
@@ -184,6 +201,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       else log.error("could not load product", { productId: id, message: error });
       setLoading(false);
     });
+    apiTry<{ items: ProductDemandForecast[] }>(`/api/reorder/forecast?productId=${id}`).then(({ data }) => {
+      if (data?.items?.[0]) setForecast(data.items[0]);
+    });
   }, [id]);
 
   if (loading) {
@@ -198,7 +218,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     return (
       <div className="text-center py-12">
         <p className="text-slate-500">Product not found</p>
-        <Link href="/stock" className="text-blue-600 text-sm mt-2 inline-block">Back to Stock</Link>
+        <Link href={backHref} className="text-blue-600 text-sm mt-2 inline-block">Back to Stock</Link>
       </div>
     );
   }
@@ -235,6 +255,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       reorderVendorId: product!.reorderVendorId || "",
       brandId: product!.brandId || "",
       binId: product!.binId || "",
+      hsnCode: product!.hsnCode || "",
+      gstRate: product!.gstRate ?? 18,
     });
     setEditing(true);
   }
@@ -249,11 +271,9 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       for (const [k, v] of Object.entries(editData)) {
         if (v !== "" && v !== undefined) payload[k] = v;
       }
-      // reorderVendorId is the one field where "" is a CHOICE — "No vendor" — not an
-      // untouched box. The loop above drops empty strings, which is right for text fields and
-      // wrong here: it would make clearing a vendor silently do nothing. Sent as null, which
-      // is what the schema and the column both take.
+      // reorderVendorId and hsnCode are fields where "" is a CHOICE — clearing the value.
       if (editData.reorderVendorId === "") payload.reorderVendorId = null;
+      if (editData.hsnCode === "") payload.hsnCode = null;
       // apiFetch throws with the API's own sentence on a refusal, which is what the old
       // `data.error` branch showed.
       await apiFetch(`/api/products/${id}`, { method: "PUT", json: payload });
@@ -280,7 +300,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       )}
 
       <div className="flex items-center gap-2 mb-4">
-        <Link href="/stock" aria-label="Back" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring"><ArrowLeft className="h-5 w-5 text-slate-600" /></Link>
+        <Link href={backHref} aria-label="Back to Stock" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring"><ArrowLeft className="h-5 w-5 text-slate-600" /></Link>
         <div className="flex-1 min-w-0">
           <h1 className="text-lg font-bold text-slate-900 truncate">{product.name}</h1>
           <p className="text-xs text-slate-500 tabular-nums truncate">{product.sku}</p>
@@ -396,13 +416,66 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                     <select
                       value={editData.reorderVendorId as string}
                       onChange={(e) => setEditData({ ...editData, reorderVendorId: e.target.value })}
-                      className="w-full min-h-[44px] rounded-lg border border-slate-300 px-2 text-sm"
+                      className="w-full py-2 rounded-lg border border-slate-300 px-2 text-sm bg-white"
                     >
                       <option value="">No vendor</option>
                       {vendors.map((v) => (
                         <option key={v.id} value={v.id}>{v.name} ({v.code})</option>
                       ))}
                     </select>
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-blue-200/80">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-blue-900">Accountant-Approved HSN & GST Slab</label>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditData({ ...editData, hsnCode: "87120010", gstRate: 12 })}
+                        className="px-1.5 py-0.5 rounded bg-white border border-blue-200 text-[10px] font-medium text-blue-700 hover:bg-blue-100"
+                      >
+                        Bicycle (87120010 · 12%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditData({ ...editData, hsnCode: "87116020", gstRate: 5 })}
+                        className="px-1.5 py-0.5 rounded bg-white border border-blue-200 text-[10px] font-medium text-blue-700 hover:bg-blue-100"
+                      >
+                        E-Cycle (87116020 · 5%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditData({ ...editData, hsnCode: "87149990", gstRate: 18 })}
+                        className="px-1.5 py-0.5 rounded bg-white border border-blue-200 text-[10px] font-medium text-blue-700 hover:bg-blue-100"
+                      >
+                        Spare/Acc (87149990 · 18%)
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[11px] text-slate-500">HSN Code (4–8 digits)</label>
+                      <Input
+                        value={(editData.hsnCode as string) ?? ""}
+                        onChange={(e) => setEditData({ ...editData, hsnCode: e.target.value.replace(/\D/g, "").slice(0, 8) })}
+                        placeholder="e.g. 87120010"
+                        className="font-mono tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] text-slate-500">Approved GST Slab</label>
+                      <select
+                        value={String(editData.gstRate ?? 18)}
+                        onChange={(e) => setEditData({ ...editData, gstRate: Number(e.target.value) })}
+                        className="w-full py-2 rounded-lg border border-slate-300 px-2 text-sm bg-white tabular-nums"
+                      >
+                        <option value="0">0% (Exempt)</option>
+                        <option value="5">5% (E-Cycle / EV Slab)</option>
+                        <option value="12">12% (Standard Bicycle Slab)</option>
+                        <option value="18">18% (Spares / Accessories / Service)</option>
+                        <option value="28">28% (Luxury / Special)</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
               </>
@@ -479,11 +552,20 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             <div>
               <p className={`text-2xl font-bold tabular-nums ${
                 product.currentStock <= 0 ? "text-red-600" :
-                isLowStock(product) ? "text-yellow-600" : "text-green-600"
+                isLowStock(product) ? "text-amber-600" : "text-green-600"
               }`}>{product.currentStock}</p>
-              <p className="text-xs text-slate-500">In Stock</p>
+              <p className="text-xs text-slate-500">On Hand</p>
+              <div className="mt-1">
+                {product.currentStock <= 0 ? (
+                  <Badge variant="danger" className="text-[10px]">Out of stock</Badge>
+                ) : isLowStock(product) ? (
+                  <Badge variant="warning" className="text-[10px]">Low stock</Badge>
+                ) : (
+                  <Badge variant="success" className="text-[10px]">In stock</Badge>
+                )}
+              </div>
               {product.reservedStock > 0 && (
-                <p className="text-[11px] text-orange-600 mt-0.5 tabular-nums">{product.currentStock - product.reservedStock} avail · {product.reservedStock} reserved</p>
+                <p className="text-[11px] text-orange-600 mt-1 tabular-nums">{product.currentStock - product.reservedStock} avail · {product.reservedStock} reserved</p>
               )}
             </div>
             <div>
@@ -570,6 +652,78 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               </p>
             </div>
           </div>
+
+          {forecast && (
+            <div className="mt-3 pt-2.5 border-t border-slate-100">
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+                  <TrendingUp className="h-3.5 w-3.5 text-blue-600" />
+                  Demand Forecast & Velocity ({forecast.sourceWindow.from30d} → {forecast.sourceWindow.asOf})
+                </p>
+                <Badge variant="info" className="text-[10px]">Advisory Forecast</Badge>
+              </div>
+              <div className="grid grid-cols-4 gap-2 text-center bg-slate-50 rounded-lg p-2 tabular-nums">
+                <div>
+                  <p className="text-[10px] text-slate-500">Observed (30d/90d)</p>
+                  <p className="text-xs font-bold text-slate-900">
+                    {forecast.observed.outwardUnits30d} / {forecast.observed.outwardUnits90d}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500">Lead Time ({forecast.leadDays}d)</p>
+                  <p className="text-xs font-bold text-slate-900">
+                    {forecast.forecast.leadTimeDemandUnits} u
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500">30d Projected</p>
+                  <p className="text-xs font-bold text-blue-700">
+                    ~{forecast.forecast.projected30dDemandUnits} u
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500">Suggested Order</p>
+                  <p className="text-xs font-bold text-emerald-700">
+                    {forecast.forecast.suggestedOrderQty} u
+                  </p>
+                </div>
+              </div>
+              {forecast.forecast.missingHistoryNote && (
+                <p className="text-[11px] text-amber-700 mt-1.5">
+                  Note: {forecast.forecast.missingHistoryNote}
+                </p>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Approved HSN & Tax Classification Card (INV-085) — visible to all staff without inventing rates */}
+      <Card className="mb-3">
+        <CardContent className="p-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <FileText className={`h-4 w-4 shrink-0 ${product.hsnCode ? "text-emerald-600" : "text-amber-500"}`} />
+            <div className="min-w-0">
+              <p className="text-[11px] text-slate-500">Tax & HSN Classification</p>
+              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                <span className={`text-sm font-mono font-semibold tabular-nums ${product.hsnCode ? "text-slate-900" : "text-amber-700"}`}>
+                  HSN: {product.hsnCode || "Unassigned (Accountant review needed)"}
+                </span>
+                <Badge variant={product.hsnCode ? "success" : "warning"} className="text-[10px] tabular-nums">
+                  GST Slab: {product.gstRate}%
+                </Badge>
+              </div>
+            </div>
+          </div>
+          {canEdit && !editing && (
+            <button
+              type="button"
+              onClick={startEdit}
+              className="min-h-[38px] px-3 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 focus-ring shrink-0"
+            >
+              <Pencil className="h-3.5 w-3.5" /> Edit HSN / Tax
+            </button>
+          )}
         </CardContent>
       </Card>
 

@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { Plus, ClipboardCheck, AlertTriangle, RotateCcw, ChevronDown } from "lucide-react";
+import { Plus, ClipboardCheck, AlertTriangle, RotateCcw, ChevronDown, Clock, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { FilterSheet } from "@/components/filter-sheet";
 import { usePermissions } from "@/lib/use-permissions";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { useStores } from "@/hooks/use-sites";
 import { createLogger } from "@/lib/logger";
@@ -87,19 +88,20 @@ function WarehouseResetCard() {
   };
 
   return (
-    <div className="mb-3 rounded-xl border border-red-200 bg-white">
+    <div className="rounded-lg border border-red-200 border-l-4 border-l-red-600 bg-white">
       <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center gap-2 px-3 min-h-[44px] text-sm font-medium text-red-700 focus-ring rounded-xl"
+        className="w-full flex items-center gap-2 px-3.5 min-h-[44px] text-xs font-semibold text-red-700 hover:bg-red-50/40 focus-ring rounded-lg cursor-pointer"
         aria-expanded={open}
       >
-        <RotateCcw className="h-4 w-4" />
+        <RotateCcw className="h-4 w-4" aria-hidden="true" />
         <span className="flex-1 text-left">Reset a warehouse for a unit-level audit</span>
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
 
       {open && (
-        <div className="px-3 pb-3 space-y-3">
+        <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-red-100">
           <p className="text-xs text-slate-600">
             Sets every product in the chosen warehouse to 0, releases its holds, empties its bins and clears its unit
             records. Then count it again with a new audit — assembled and unassembled per product.
@@ -108,7 +110,7 @@ function WarehouseResetCard() {
           {storesError && <p className="text-xs text-red-600">{storesError}</p>}
 
           <div>
-            <p className="text-[11px] font-medium text-slate-500 mb-1">1 · Store</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500 mb-1.5">1 · Store</p>
             <div className="flex flex-wrap gap-1.5">
               {loading ? (
                 <span className="text-xs text-slate-400">Loading…</span>
@@ -116,8 +118,11 @@ function WarehouseResetCard() {
                 stores.map((s) => (
                   <button
                     key={s.id}
+                    type="button"
                     onClick={() => { setStoreId(s.id); setWarehouseId(""); setResult(null); }}
-                    className={`px-3 min-h-[40px] rounded-lg text-xs font-medium ${storeId === s.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`}
+                    className={`px-3 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer ${
+                      storeId === s.id ? "bg-[#185ad8] text-white" : "bg-[#f0f4fa] text-[#18283e] hover:bg-[#dbe7ff]"
+                    }`}
                   >
                     {s.name}
                   </button>
@@ -128,13 +133,16 @@ function WarehouseResetCard() {
 
           {store && (
             <div>
-              <p className="text-[11px] font-medium text-slate-500 mb-1">2 · Warehouse</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500 mb-1.5">2 · Warehouse</p>
               <div className="flex flex-wrap gap-1.5">
                 {store.warehouses.map((w) => (
                   <button
                     key={w.id}
+                    type="button"
                     onClick={() => { setWarehouseId(w.id); setResult(null); }}
-                    className={`px-3 min-h-[40px] rounded-lg text-xs font-medium ${warehouseId === w.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`}
+                    className={`px-3 min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer ${
+                      warehouseId === w.id ? "bg-[#185ad8] text-white" : "bg-[#f0f4fa] text-[#18283e] hover:bg-[#dbe7ff]"
+                    }`}
                   >
                     {w.name} <span className="opacity-70">· {w.kind === "FLOOR" ? "Floor" : "Godown"}</span>
                   </button>
@@ -145,7 +153,7 @@ function WarehouseResetCard() {
 
           {warehouse && !result && (
             <div>
-              <label htmlFor="reset-confirm" className="text-[11px] font-medium text-slate-500 mb-1 block">
+              <label htmlFor="reset-confirm" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500 mb-1.5 block">
                 3 · Type RESET_STOCK to reset {warehouse.name}
               </label>
               <input
@@ -154,15 +162,18 @@ function WarehouseResetCard() {
                 onChange={(e) => setTyped(e.target.value.trim())}
                 autoCapitalize="characters"
                 autoComplete="off"
-                className="w-full rounded-lg border border-slate-300 px-3 min-h-[44px] text-sm font-mono"
+                autoCorrect="off"
+                spellCheck={false}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 min-h-[44px] text-sm font-mono"
                 placeholder="RESET_STOCK"
               />
               <button
+                type="button"
                 onClick={() => void reset()}
                 disabled={!ready}
-                className="mt-2 w-full flex items-center justify-center gap-2 bg-red-600 text-white min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50 focus-ring"
+                className="mt-2 w-full flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white min-h-[48px] rounded-lg text-sm font-semibold disabled:opacity-50 focus-ring cursor-pointer"
               >
-                <RotateCcw className="h-4 w-4" /> {busy ? "Resetting…" : `Reset ${warehouse.name}`}
+                <RotateCcw className="h-4 w-4" aria-hidden="true" /> {busy ? "Resetting…" : `Reset ${warehouse.name}`}
               </button>
             </div>
           )}
@@ -177,7 +188,7 @@ function WarehouseResetCard() {
               </p>
               <Link
                 href="/stock-audit/new"
-                className="w-full flex items-center justify-center gap-2 bg-slate-900 text-white min-h-[44px] rounded-lg text-sm font-medium focus-ring"
+                className="w-full flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white min-h-[44px] rounded-lg text-sm font-medium focus-ring"
               >
                 <Plus className="h-4 w-4" /> Start unit-level audit for this warehouse
               </Link>
@@ -250,45 +261,91 @@ export default function StockAuditPage() {
     return ["PENDING", "IN_PROGRESS"].includes(c.status) && new Date(c.dueDate) < now;
   };
 
+  const activeCount = counts.filter((c) => c.status === "PENDING" || c.status === "IN_PROGRESS").length;
+  const completedCount = counts.filter((c) => c.status === "COMPLETED").length;
+  const approvedCount = counts.filter((c) => c.status === "APPROVED").length;
+  const overdueCount = counts.filter(isOverdue).length;
+
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-lg font-bold text-slate-900">Stock Audit</h1>
-        <div className="flex gap-2">
-          {canCreate && (
-            <Link href="/stock-audit/brand-count"
-              className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2.5 rounded-lg text-xs font-medium">
-              Brand Count
-            </Link>
-          )}
-          {canCreate && (
-            <Link href="/stock-audit/new"
-              className="flex items-center gap-1.5 bg-slate-900 text-white px-3 py-2.5 rounded-lg text-xs font-medium">
-              <Plus className="h-3.5 w-3.5" /> New Audit
-            </Link>
-          )}
+    <div className="space-y-3.5 pb-8">
+      <WorkbenchHeader
+        eyebrow="Stock Audit & Verification"
+        title="Stock Audit"
+        subtitle="Bin-level physical counts, unit condition verification, and variance sign-off"
+        actions={
+          canCreate ? (
+            <>
+              <Link
+                href="/stock-audit/brand-count"
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-900 px-3.5 rounded-lg text-xs font-semibold transition-colors focus-ring"
+              >
+                <span>Brand Count</span>
+              </Link>
+              <Link
+                href="/stock-audit/new"
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3.5 rounded-lg text-xs font-semibold transition-colors focus-ring"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>New Audit</span>
+              </Link>
+            </>
+          ) : undefined
+        }
+      />
+
+      {!loading && !loadError && counts.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <KpiTile
+            label="Active Counts"
+            value={activeCount.toLocaleString("en-IN")}
+            hint="Pending & in progress"
+            tone="info"
+            icon={<Clock className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Awaiting Review"
+            value={completedCount.toLocaleString("en-IN")}
+            hint="Ready for sign-off"
+            tone={completedCount > 0 ? "warning" : "neutral"}
+            icon={<ClipboardCheck className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Approved"
+            value={approvedCount.toLocaleString("en-IN")}
+            hint="Verified sheets"
+            tone="success"
+            icon={<CheckCircle2 className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Overdue"
+            value={overdueCount.toLocaleString("en-IN")}
+            hint="Past due date"
+            tone={overdueCount > 0 ? "danger" : "neutral"}
+            icon={<AlertTriangle className="h-4 w-4" />}
+          />
         </div>
-      </div>
+      )}
 
       {canReset && <WarehouseResetCard />}
 
-      <FilterSheet
-        className="mb-3"
-        groups={[{
-          label: "Status",
-          value: filter,
-          defaultValue: "ALL",
-          options: [
-            { key: "ALL", label: "All" },
-            { key: "PENDING", label: "Pending" },
-            { key: "IN_PROGRESS", label: "In Progress" },
-            { key: "COMPLETED", label: "Completed" },
-            { key: "APPROVED", label: "Approved" },
-            { key: "REJECTED", label: "Rejected" },
-          ],
-          onChange: (key) => setFilter(key),
-        }]}
-      />
+      <search aria-label="Filter stock audits">
+        <FilterSheet
+          groups={[{
+            label: "Status",
+            value: filter,
+            defaultValue: "ALL",
+            options: [
+              { key: "ALL", label: "All" },
+              { key: "PENDING", label: "Pending" },
+              { key: "IN_PROGRESS", label: "In Progress" },
+              { key: "COMPLETED", label: "Completed" },
+              { key: "APPROVED", label: "Approved" },
+              { key: "REJECTED", label: "Rejected" },
+            ],
+            onChange: (key) => setFilter(key),
+          }]}
+        />
+      </search>
 
       {loadError && (
         <ErrorBanner
@@ -301,9 +358,9 @@ export default function StockAuditPage() {
       {loading ? (
         <SkeletonList count={6} type="card" />
       ) : loadError ? null : sortedCounts.length === 0 ? (
-        <div className="text-center py-12">
-          <ClipboardCheck className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-400">No stock audits found</p>
+        <div className="rounded-lg border border-slate-200 bg-white text-center py-12 px-4">
+          <ClipboardCheck className="h-10 w-10 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-500">No stock audits found</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -311,53 +368,56 @@ export default function StockAuditPage() {
             const progress = c.totalItems > 0 ? Math.round((c.countedItems / c.totalItems) * 100) : 0;
             const overdue = isOverdue(c);
             const accent = overdue || c.status === "REJECTED"
-              ? "border-l-red-500"
+              ? "border-l-red-600"
               : c.status === "PENDING"
-              ? "border-l-amber-400"
+              ? "border-l-amber-500"
               : c.status === "IN_PROGRESS"
-              ? "border-l-blue-400"
+              ? "border-l-blue-600"
               : c.status === "COMPLETED" || c.status === "APPROVED"
-              ? "border-l-green-500"
-              : "border-l-slate-200";
+              ? "border-l-green-600"
+              : "border-l-slate-300";
             return (
               <Link
                 key={c.id}
                 href={`/stock-audit/${c.id}`}
-                className={`block rounded-xl border border-slate-200 border-l-4 ${accent} bg-white shadow-sm transition-colors active:bg-slate-50 focus-ring`}
+                className={`block rounded-lg border border-slate-200 border-l-4 ${accent} bg-white hover:border-slate-300 transition-colors active:bg-slate-50 focus-ring`}
               >
-                <div className="p-3">
-                  <div className="flex items-start justify-between mb-1">
-                    <div className="flex-1 min-w-0 mr-2">
-                      <div className="flex items-center gap-1.5">
-                        {c.countNo && <span className="text-xs font-mono text-slate-400 tabular-nums shrink-0">{c.countNo}</span>}
+                <div className="p-3.5">
+                  <div className="flex items-start justify-between mb-1 gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {c.countNo && (
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-slate-700 tabular-nums shrink-0">
+                            {c.countNo}
+                          </span>
+                        )}
                         <p className="text-sm font-semibold text-slate-900 truncate">{c.title}</p>
                         {overdue && (
                           <Badge variant="danger" className="shrink-0 flex items-center gap-0.5 text-xs px-1.5 py-0.5">
-                            <AlertTriangle className="h-2.5 w-2.5" /> Overdue
+                            <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" /> Overdue
                           </Badge>
                         )}
                       </div>
-                      <p className="text-xs text-slate-500">
-                        Assigned: {c.assignedTo.name} <span className="tabular-nums">| Due: {new Date(c.dueDate).toLocaleDateString("en-IN")}</span>
-                        {/* WHERE. A list of audits that does not say which store or
-                            warehouse each one covers cannot be acted on. */}
-                        {c.scopeLabel && <span> | {c.scopeLabel}</span>}
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Assigned: <span className="font-medium text-slate-700">{c.assignedTo.name}</span>{" "}
+                        <span className="tabular-nums">· Due: {new Date(c.dueDate).toLocaleDateString("en-IN")}</span>
+                        {c.scopeLabel && <span> · {c.scopeLabel}</span>}
                       </p>
                     </div>
                     <Badge variant={STATUS_STYLE[c.status] as "warning" | "info" | "success" | "danger"}>
                       {c.status === "IN_PROGRESS" ? "In Progress" : c.status.charAt(0) + c.status.slice(1).toLowerCase()}
                     </Badge>
                   </div>
-                  <div className="flex items-center gap-2 mt-2">
+                  <div className="flex items-center gap-2.5 mt-2.5">
                     <div className="flex-1 bg-slate-200 rounded-full h-1.5">
                       <div
                         className={`h-1.5 rounded-full transition-all ${
-                          progress === 100 ? "bg-green-500" : progress > 0 ? "bg-blue-500" : "bg-slate-300"
+                          progress === 100 ? "bg-green-600" : progress > 0 ? "bg-blue-600" : "bg-slate-300"
                         }`}
                         style={{ width: `${progress}%` }}
                       />
                     </div>
-                    <span className="text-lg font-bold text-slate-700 tabular-nums shrink-0">
+                    <span className="text-sm font-bold text-slate-900 tabular-nums shrink-0">
                       {c.countedItems}/{c.totalItems}
                     </span>
                   </div>

@@ -69,23 +69,52 @@ export default function MorePage() {
   const rowClass = "flex items-center gap-3 px-4 py-2.5 min-h-[44px] hover:bg-slate-50 transition-colors";
 
   return (
-    <div>
+    <div className="space-y-4 pb-6">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+          Workspace &amp; Operator Settings
+        </p>
+        <h1 className="text-xl font-bold tracking-tight text-slate-900">More</h1>
+      </div>
+
       {/* User Card — opens /profile: push on this device, my devices, my notification mutes
           (plan 2809; the mutes moved there from here) */}
-      <Link href="/profile" className="block mb-4 focus-ring rounded-xl">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-12 w-12 rounded-full bg-slate-200 flex items-center justify-center">
-              <User className="h-6 w-6 text-slate-500" />
+      <Link href="/profile" className="block focus-ring rounded-lg">
+        <Card className="hover:border-slate-300 transition-colors">
+          <CardContent className="p-4 flex items-center gap-3.5">
+            <div className="h-12 w-12 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <User className="h-6 w-6" />
             </div>
-            <div className="flex-1">
-              <p className="text-base font-semibold text-slate-900">
-                {user?.name || "User"}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-base font-bold text-slate-900 truncate">
+                  {user?.name || "User"}
+                </p>
+                <Badge variant="info">{role?.name || "No role"}</Badge>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">Profile, push notifications and devices</p>
+            </div>
+            <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+          </CardContent>
+        </Card>
+      </Link>
+
+      {/* INV-095: 8 Oct Srinu & Owner Recovered Requirements Registry */}
+      <Link href="/more/requirements" className="block mb-4 focus-ring rounded-xl">
+        <Card className="border-[#d6e4ff] bg-[#f4f8ff]">
+          <CardContent className="p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-bold text-slate-900">
+                  8 Oct Srinu &amp; Owner Requirements Registry
+                </p>
+                <Badge className="bg-[#e9f1ff] text-[#1852ba] text-[10px]">INV-095</Badge>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                Recovered R1–R28 &amp; floor operations requirements linked to bounded INV-* tickets and live screens
               </p>
-              <Badge variant="info">{role?.name || "No role"}</Badge>
-              <p className="text-[11px] text-slate-500 mt-1">Profile, push notifications and devices</p>
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
+            <ChevronRight className="h-4 w-4 text-[#185ad8] shrink-0" />
           </CardContent>
         </Card>
       </Link>

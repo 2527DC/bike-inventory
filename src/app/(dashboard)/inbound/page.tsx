@@ -3,10 +3,11 @@
 import { Suspense, useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Truck, Loader2, Calendar, Cloud, Download } from "lucide-react";
+import { Search, Truck, Loader2, Calendar, Cloud, Download, X, Clock, CheckCircle2, BookmarkCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { useDebounce } from "@/hooks/use-debounce";
 import { type DateRangeKey } from "@/components/date-filter";
 import { FilterSheet } from "@/components/filter-sheet";
@@ -16,6 +17,8 @@ import { SkeletonList } from "@/components/ui/skeleton";
 import { apiFetch, apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import { isInboundQuickFilter, type InboundQuickFilter } from "@/lib/inbound/filters";
+import { InvoiceReviewModal } from "../purchase-orders/new/_components/invoice-review-modal";
+import type { VendorOption } from "../purchase-orders/new/_components/vendor-section";
 
 const log = createLogger("inbound");
 
@@ -134,10 +137,23 @@ function InboundScreen() {
   const rawChip = searchParams.get("filter");
   const chip: QuickChip = isInboundQuickFilter(rawChip) ? rawChip : "all";
 
-  const { canFetch } = usePermissions();
+  const { canFetch, canCreate } = usePermissions();
   // 1 Inbound › Fetch — the tick the pull routes check for `module: "inbound"` (plan
   // 1410-per-module-fetch-permissions). One tick fetches and imports.
   const canFetchBills = canFetch("inbound");
+  const canUploadVendorInvoice = canCreate("purchase_orders") || canCreate("inbound");
+  const [vendors, setVendors] = useState<VendorOption[]>([]);
+
+  useEffect(() => {
+    if (!canUploadVendorInvoice) return;
+    let cancelled = false;
+    apiTry<VendorOption[]>("/api/vendors?limit=500").then(({ data }) => {
+      if (!cancelled && data) setVendors(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canUploadVendorInvoice]);
 
   const [shipments, setShipments] = useState<InboundShipment[]>([]);
   const [counts, setCounts] = useState<Partial<Record<QuickChip, number>>>({});
@@ -159,7 +175,6 @@ function InboundScreen() {
   };
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search);
-  const [showSearch, setShowSearch] = useState(false);
   const [dateFilter, setDateFilter] = useState<DateRangeKey>("all");
   const [dateFrom, setDateFrom] = useState<string | undefined>();
   const [dateTo, setDateTo] = useState<string | undefined>();
@@ -379,57 +394,73 @@ function InboundScreen() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Inwards</h1>
-          <p className="text-xs text-slate-500">Zoho bills & shipment tracking</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {!showSearch && (
-            <button onClick={() => setShowSearch(true)} className="p-2 rounded-lg hover:bg-slate-100 text-slate-500">
-              <Search className="h-4 w-4" />
-            </button>
-          )}
-          {canFetchBills && fetchStep !== "pickDate" && (
-            <button
-              onClick={() => setFetchStep("pickDate")}
-              disabled={fetchStep === "fetching" || fetchStep === "importing"}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-white disabled:opacity-50"
-            >
-              {fetchStep === "fetching" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
-              {fetchStep === "fetching" ? "Fetching..." : "Fetch Inbound"}
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="space-y-3.5 pb-8">
+      <WorkbenchHeader
+        eyebrow="Inbound Operations"
+        title="Inwards & Shipments"
+        subtitle="Vendor invoice intake, Zoho bills, transit tracking, and bin putaway"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {canUploadVendorInvoice && (
+              <InvoiceReviewModal
+                vendors={vendors}
+                onSuccess={() => {
+                  fetchData();
+                }}
+              />
+            )}
+            {canFetchBills && fetchStep !== "pickDate" && (
+              <button
+                type="button"
+                onClick={() => setFetchStep("pickDate")}
+                disabled={fetchStep === "fetching" || fetchStep === "importing"}
+                className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold bg-[#185ad8] hover:bg-[#1047b3] text-white disabled:opacity-50 transition-colors focus-ring cursor-pointer"
+              >
+                {fetchStep === "fetching" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{fetchStep === "fetching" ? "Fetching…" : "Fetch Inbound"}</span>
+              </button>
+            )}
+          </div>
+        }
+      />
 
       {/* Fetch Date Picker */}
       {fetchStep === "pickDate" && (
-        <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-2">
+        <div className="bg-white border border-slate-300 rounded-lg p-3.5 space-y-3">
           {/* Bill Number Search */}
-          <div className="mb-3">
-            <p className="text-xs font-medium text-slate-700 mb-1.5">Search specific bill:</p>
+          <div>
+            <label htmlFor="inbound-bill-search" className="text-xs font-semibold text-slate-700 block mb-1.5">
+              Search specific Zoho bill:
+            </label>
             <div className="flex gap-2">
               <Input
+                id="inbound-bill-search"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 placeholder="e.g. EB/10311/FY27"
                 value={billSearchNo}
                 onChange={(e) => setBillSearchNo(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && billSearchNo.trim()) handleFetchBills("search"); }}
-                className="flex-1 text-xs h-8"
+                onKeyDown={(e) => { if (e.key === "Enter" && billSearchNo.trim()) void handleFetchBills("search"); }}
+                className="flex-1 text-xs min-h-[40px] font-mono"
               />
               <button
-                onClick={() => handleFetchBills("search")}
+                type="button"
+                onClick={() => void handleFetchBills("search")}
                 disabled={!billSearchNo.trim()}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white disabled:opacity-50 shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-semibold bg-[#185ad8] hover:bg-[#1047b3] text-white disabled:opacity-50 shrink-0 cursor-pointer"
               >
-                <Search className="h-3.5 w-3.5" /> Find
+                <Search className="h-3.5 w-3.5" aria-hidden="true" /> Find
               </button>
             </div>
           </div>
 
           <div className="border-t border-slate-200 pt-3">
-            <p className="text-xs font-medium text-slate-700 mb-2">Or fetch by date range:</p>
+            <p className="text-xs font-semibold text-slate-700 mb-2">Or fetch by date range:</p>
             <div className="flex flex-wrap gap-2 mb-3">
               {[
                 { label: "3 days", value: 3 },
@@ -440,11 +471,12 @@ function InboundScreen() {
               ].map((opt) => (
                 <button
                   key={opt.value}
+                  type="button"
                   onClick={() => setFetchDays(opt.value)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  className={`px-3 min-h-[38px] rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     fetchDays === opt.value
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-600 border-slate-300 hover:border-slate-400"
+                      ? "bg-[#185ad8] text-white border-[#185ad8]"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                   }`}
                 >
                   {opt.label}
@@ -452,33 +484,43 @@ function InboundScreen() {
               ))}
             </div>
             {fetchDays === -1 && (
-              <div className="flex gap-2 mb-3">
+              <div className="flex flex-wrap gap-2 mb-3">
                 <div>
-                  <label className="text-[10px] text-slate-500 block mb-0.5">From</label>
-                  <input type="date" value={fetchCustomFrom} onChange={(e) => setFetchCustomFrom(e.target.value)}
-                    className="px-2 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                  <label htmlFor="inbound-fetch-from" className="text-[11px] font-semibold text-slate-500 block mb-0.5">From</label>
+                  <input
+                    id="inbound-fetch-from"
+                    type="date"
+                    value={fetchCustomFrom}
+                    onChange={(e) => setFetchCustomFrom(e.target.value)}
+                    className="px-2.5 min-h-[40px] text-xs border border-slate-300 rounded-lg bg-white"
+                  />
                 </div>
-                {/* CREATED here — this screen never had a To date, so a custom range always
-                    ran to today whether or not that was wanted. */}
                 <div>
-                  <label className="text-[10px] text-slate-500 block mb-0.5">To (default today)</label>
-                  <input type="date" value={fetchCustomTo} onChange={(e) => setFetchCustomTo(e.target.value)}
-                    className="px-2 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                  <label htmlFor="inbound-fetch-to" className="text-[11px] font-semibold text-slate-500 block mb-0.5">To (default today)</label>
+                  <input
+                    id="inbound-fetch-to"
+                    type="date"
+                    value={fetchCustomTo}
+                    onChange={(e) => setFetchCustomTo(e.target.value)}
+                    className="px-2.5 min-h-[40px] text-xs border border-slate-300 rounded-lg bg-white"
+                  />
                 </div>
               </div>
             )}
           </div>
           <div className="flex gap-2">
             <button
-              onClick={() => handleFetchBills("range")}
+              type="button"
+              onClick={() => void handleFetchBills("range")}
               disabled={fetchDays === -1 && !fetchCustomFrom}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-lg text-xs font-semibold bg-[#185ad8] hover:bg-[#1047b3] text-white transition-colors disabled:opacity-50 cursor-pointer"
             >
-              <Cloud className="h-3.5 w-3.5" /> Fetch
+              <Cloud className="h-3.5 w-3.5" aria-hidden="true" /> Fetch
             </button>
             <button
+              type="button"
               onClick={() => { setFetchStep("idle"); setBillSearchNo(""); }}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-500 border border-slate-300"
+              className="px-3.5 min-h-[40px] rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 cursor-pointer"
             >
               Cancel
             </button>
@@ -488,14 +530,13 @@ function InboundScreen() {
 
       {/* Fetch Progress */}
       {fetchStep === "fetching" && fetchProgress && (
-        <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg p-2.5 mb-2">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 shrink-0" />
-          <span className="text-xs text-blue-700 font-medium">{fetchProgress}</span>
+        <div role="status" className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg p-2.5">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 shrink-0" aria-hidden="true" />
+          <span className="text-xs text-blue-800 font-medium">{fetchProgress}</span>
         </div>
       )}
 
-      {/* Loading the shipment LIST failed — a different failure from a Zoho fetch, with a
-          different retry. Sharing one banner meant Retry ran the wrong thing. */}
+      {/* Loading the shipment LIST failed */}
       {listError && (
         <ErrorBanner
           message={listError}
@@ -510,35 +551,33 @@ function InboundScreen() {
         <ErrorBanner
           message={fetchError}
           type={typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "error"}
-          onRetry={() => { setFetchError(""); handleFetchBills(lastFetchRef.current); }}
+          onRetry={() => { setFetchError(""); void handleFetchBills(lastFetchRef.current); }}
           onDismiss={() => setFetchError("")}
         />
       )}
 
-      {/* What the window found, including what is NOT in the selection panel below. */}
+      {/* What the window found */}
       {fetchSummary && (
-        <div className="mb-3 bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-600">
+        <div className="bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-600 tabular-nums">
           {fetchSummary}
         </div>
       )}
 
-      {/* ALREADY IMPORTED — a neutral card, not an error banner.
-          The server used to push these into `errors[]`, which turned an ordinary re-fetch of
-          a window into a red "partial pull" warning listing bills that were perfectly fine. */}
+      {/* ALREADY IMPORTED */}
       {alreadyImported.length > 0 && (
-        <Card className="mb-3">
-          <CardContent className="p-3">
-            <p className="text-xs font-semibold text-slate-700 mb-1.5">
+        <Card className="border-slate-200 rounded-lg shadow-none bg-white">
+          <CardContent className="p-3.5">
+            <p className="text-xs font-semibold text-slate-800 mb-1.5 tabular-nums">
               Already imported ({alreadyImported.length})
             </p>
             <ul className="space-y-1">
               {alreadyImported.map((it) => (
-                <li key={it.ref} className="text-[11px] text-slate-600 flex items-center gap-1.5 flex-wrap">
+                <li key={it.ref} className="text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
                   <span className="font-mono">{it.ref}</span>
                   {it.no && it.id ? (
                     <>
-                      <span className="text-slate-400">→</span>
-                      <Link href={`/inbound/${it.id}`} className="text-blue-600 underline font-mono">
+                      <span className="text-slate-400" aria-hidden="true">→</span>
+                      <Link href={`/inbound/${it.id}`} className="text-blue-700 underline font-mono font-medium">
                         {it.no}
                       </Link>
                       {it.status && <Badge variant="default" className="text-[10px]">{it.status}</Badge>}
@@ -555,39 +594,54 @@ function InboundScreen() {
 
       {/* Bill Selection Panel */}
       {fetchStep === "selecting" && billPreviews.length > 0 && (
-        <Card className="mb-3 border-blue-200 bg-blue-50/50">
-          <CardContent className="p-3">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-semibold text-blue-800">
+        <Card className="border-slate-300 rounded-lg shadow-none bg-white">
+          <CardContent className="p-3.5">
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <p className="text-xs font-bold text-slate-900 tabular-nums">
                 {billPreviews.length} new bill{billPreviews.length !== 1 ? "s" : ""} from Zoho
               </p>
-              <div className="flex gap-2">
-                <button onClick={() => { setFetchStep("idle"); setBillPreviews([]); }}
-                  className="text-xs text-slate-500 underline">Cancel</button>
-                <button onClick={handleImportSelected} disabled={selectedBills.size === 0}
-                  className="flex items-center gap-1 bg-blue-600 text-white px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-50">
-                  <Download className="h-3 w-3" /> Import {selectedBills.size}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setFetchStep("idle"); setBillPreviews([]); }}
+                  className="min-h-[36px] px-2.5 text-xs font-medium text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleImportSelected()}
+                  disabled={selectedBills.size === 0}
+                  className="inline-flex items-center gap-1.5 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3.5 min-h-[38px] rounded-lg text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" /> Import {selectedBills.size}
                 </button>
               </div>
             </div>
             <div className="space-y-1.5 max-h-64 overflow-y-auto">
               {billPreviews.map((bill) => (
-                <label key={bill.id}
-                  className={`flex items-start gap-2 p-2 rounded-lg cursor-pointer transition-colors ${
-                    selectedBills.has(bill.id) ? "bg-blue-100 border border-blue-300" : "bg-white border border-slate-200"
-                  }`}>
-                  <input type="checkbox" checked={selectedBills.has(bill.id)}
-                    onChange={() => toggleBill(bill.id)} className="mt-0.5 rounded" />
+                <label
+                  key={bill.id}
+                  className={`flex items-start gap-2.5 p-2.5 rounded-lg cursor-pointer transition-colors min-h-[44px] border ${
+                    selectedBills.has(bill.id) ? "bg-blue-50/70 border-blue-400" : "bg-white border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedBills.has(bill.id)}
+                    onChange={() => toggleBill(bill.id)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-slate-900"
+                  />
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-slate-900">{bill.data.billNumber}</span>
-                      <span className="text-xs font-semibold text-slate-700">{formatINR(bill.data.total)}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-mono font-semibold text-slate-900">{bill.data.billNumber}</span>
+                      <span className="text-xs font-bold text-slate-900 tabular-nums">{formatINR(bill.data.total)}</span>
                     </div>
-                    <p className="text-[10px] text-slate-600 truncate">{bill.data.vendorName}</p>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[11px] text-slate-600 truncate">{bill.data.vendorName}</p>
+                    <p className="text-[11px] text-slate-500 tabular-nums">
                       {bill.data.date && new Date(bill.data.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
                       {bill.data.lineItems.length > 0 && (
-                        <span className="ml-1.5">{bill.data.lineItems.reduce((s, li) => s + li.quantity, 0)} items ({bill.data.lineItems.length} lines)</span>
+                        <span className="ml-1.5">· {bill.data.lineItems.reduce((s, li) => s + li.quantity, 0)} items ({bill.data.lineItems.length} lines)</span>
                       )}
                     </p>
                   </div>
@@ -600,109 +654,128 @@ function InboundScreen() {
 
       {/* Importing indicator */}
       {fetchStep === "importing" && (
-        <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg p-3 mb-3">
-          <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-          <span className="text-xs text-blue-700 font-medium">Importing bills & creating shipments...</span>
+        <div role="status" className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg p-3">
+          <Loader2 className="h-4 w-4 animate-spin text-blue-600" aria-hidden="true" />
+          <span className="text-xs text-blue-800 font-medium">Importing bills &amp; creating shipments…</span>
         </div>
       )}
 
       {/* Stats — tap a card to filter the list */}
       {stats && (
-        <div className="grid grid-cols-4 gap-2 mb-3">
-          <button
-            type="button"
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <KpiTile
+            label="In Transit"
+            value={stats.inTransit.items.toLocaleString("en-IN")}
+            hint={`${stats.inTransit.shipments} bills`}
+            tone="warning"
+            icon={<Truck className="h-4 w-4" />}
+            active={filter === "IN_TRANSIT" && chip === "all"}
             onClick={() => selectStatus(filter === "IN_TRANSIT" && chip === "all" ? "ALL" : "IN_TRANSIT")}
-            className={`rounded-xl border p-2.5 text-center transition-colors min-h-[44px] ${filter === "IN_TRANSIT" && chip === "all" ? "border-amber-400 bg-amber-50 ring-1 ring-amber-300" : "border-slate-200 bg-white hover:border-amber-300"}`}
-          >
-            <p className="text-xl font-bold text-amber-600 tabular-nums leading-none">{stats.inTransit.items}</p>
-            <p className="text-[11px] font-medium text-slate-600 mt-1">In Transit</p>
-            <p className="text-[10px] text-slate-400 tabular-nums">{stats.inTransit.shipments} bills</p>
-          </button>
-          <button
-            type="button"
+          />
+          <KpiTile
+            label="This Week"
+            value={stats.arrivingThisWeek.items.toLocaleString("en-IN")}
+            hint={`${stats.arrivingThisWeek.shipments} bills due`}
+            tone="info"
+            icon={<Clock className="h-4 w-4" />}
+            active={chip === "this_week"}
             onClick={() => selectChip(chip === "this_week" ? "all" : "this_week")}
-            className={`rounded-xl border p-2.5 text-center transition-colors min-h-[44px] ${chip === "this_week" ? "border-blue-400 bg-blue-50 ring-1 ring-blue-300" : "border-slate-200 bg-white hover:border-blue-300"}`}
-          >
-            <p className="text-xl font-bold text-blue-600 tabular-nums leading-none">{stats.arrivingThisWeek.items}</p>
-            <p className="text-[11px] font-medium text-slate-600 mt-1">This Week</p>
-            <p className="text-[10px] text-slate-400 tabular-nums">{stats.arrivingThisWeek.shipments} bills</p>
-          </button>
-          <div className="rounded-xl border border-slate-200 bg-white p-2.5 text-center flex flex-col justify-center">
-            <p className="text-xl font-bold text-slate-700 tabular-nums leading-none">{stats.preBookingsWaiting}</p>
-            <p className="text-[11px] font-medium text-slate-600 mt-1">Pre-booked</p>
-            <p className="text-[10px] text-slate-400">Waiting</p>
-          </div>
-          <button
-            type="button"
+          />
+          <KpiTile
+            label="Pre-booked"
+            value={stats.preBookingsWaiting.toLocaleString("en-IN")}
+            hint="Waiting reservations"
+            tone="neutral"
+            icon={<BookmarkCheck className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Completed"
+            value={stats.deliveredThisMonth.toLocaleString("en-IN")}
+            hint="Received this month"
+            tone="success"
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            active={chip === "completed"}
             onClick={() => selectChip(chip === "completed" ? "all" : "completed")}
-            className={`rounded-xl border p-2.5 text-center transition-colors min-h-[44px] ${chip === "completed" ? "border-green-400 bg-green-50 ring-1 ring-green-300" : "border-slate-200 bg-white hover:border-green-300"}`}
-          >
-            <p className="text-xl font-bold text-green-600 tabular-nums leading-none">{stats.deliveredThisMonth}</p>
-            <p className="text-[11px] font-medium text-slate-600 mt-1">Completed</p>
-            <p className="text-[10px] text-slate-400">This Month</p>
-          </button>
+          />
         </div>
       )}
 
-      {/* Search */}
-      {showSearch && (
-        <div className="relative mb-2">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input placeholder="Search bill no, shipment..." value={search}
-            onChange={(e) => setSearch(e.target.value)} className="pl-9 pr-9" autoFocus />
-          <button onClick={() => { setShowSearch(false); setSearch(""); }}
-            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600">
-            ✕
-          </button>
+      {/* Search + Filters */}
+      <search aria-label="Search and filter inbound shipments" className="space-y-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="relative flex-1">
+            <label htmlFor="inbound-search" className="sr-only">
+              Search bill number or shipment number
+            </label>
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+            <Input
+              id="inbound-search"
+              name="search"
+              type="search"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="Search bill number, shipment code, or brand…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 pr-9 min-h-[44px] lg:min-h-[40px] bg-white border-slate-200 rounded-lg"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 focus-ring rounded"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <FilterSheet
+            dateValue={dateFilter}
+            onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
+            groups={[{
+              label: "Status",
+              value: chip === "all" ? filter : "ALL",
+              defaultValue: "ALL",
+              options: STATUS_OPTIONS,
+              onChange: (key) => selectStatus(key as StatusFilter),
+            }]}
+          />
         </div>
-      )}
 
-      {/* Filters */}
-      <FilterSheet
-        className="mb-3"
-        dateValue={dateFilter}
-        onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
-        groups={[{
-          label: "Status",
-          value: chip === "all" ? filter : "ALL",
-          defaultValue: "ALL",
-          options: STATUS_OPTIONS,
-          onChange: (key) => selectStatus(key as StatusFilter),
-        }]}
-      />
-
-      {/* Quick filters (R30). Horizontal, scrolls sideways on a phone rather than wrapping into
-          three rows; the page itself never scrolls horizontally. */}
-      <div
-        role="group"
-        aria-label="Quick filters"
-        className="mb-3 flex gap-2 overflow-x-auto pb-1"
-      >
-        {QUICK_CHIPS.map((c) => {
-          const active = chip === c.key && (c.key !== "all" || filter === "ALL");
-          const n = counts[c.key];
-          // "Not approved · 4" (Q23a) — the approver's to-do number. The other chips show a
-          // count too, but only when the server sent one.
-          return (
-            <button
-              key={c.key}
-              type="button"
-              aria-pressed={active}
-              onClick={() => selectChip(c.key)}
-              className={`shrink-0 min-h-[36px] rounded-full border px-3 text-xs font-medium whitespace-nowrap tabular-nums transition-colors focus-ring ${
-                active
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : c.key === "not_approved" && (n ?? 0) > 0
-                    ? "bg-amber-50 text-amber-800 border-amber-300"
-                    : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
-              }`}
-            >
-              {c.label}
-              {n !== undefined && c.key !== "all" ? ` · ${n}` : ""}
-            </button>
-          );
-        })}
-      </div>
+        {/* Quick filters (R30). Horizontal, scrolls sideways on a phone rather than wrapping into
+            three rows; the page itself never scrolls horizontally. */}
+        <div
+          role="group"
+          aria-label="Quick filters"
+          className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5"
+        >
+          {QUICK_CHIPS.map((c) => {
+            const active = chip === c.key && (c.key !== "all" || filter === "ALL");
+            const n = counts[c.key];
+            return (
+              <button
+                key={c.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => selectChip(c.key)}
+                className={`shrink-0 min-h-[40px] rounded-full border px-3 text-xs font-semibold whitespace-nowrap tabular-nums transition-colors focus-ring cursor-pointer ${
+                  active
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
+                    : c.key === "not_approved" && (n ?? 0) > 0
+                      ? "bg-[#fff6dd] text-[#865400] border-[#efdca7]"
+                      : "bg-white text-[#526178] border-[#dce3ed] hover:bg-[#f0f4fa]"
+                }`}
+              >
+                {c.label}
+                {n !== undefined && c.key !== "all" ? ` · ${n}` : ""}
+              </button>
+            );
+          })}
+        </div>
+      </search>
 
       {/* List */}
       {loading ? (
@@ -747,8 +820,10 @@ function InboundScreen() {
           <Truck className="h-10 w-10 text-slate-300 mx-auto mb-3" />
           <p className="text-sm text-slate-400">No shipments found</p>
           {canFetchBills && (
-            <button onClick={() => setFetchStep("pickDate")}
-              className="mt-3 px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium">
+            <button
+              onClick={() => setFetchStep("pickDate")}
+              className="mt-3 px-4 py-2 bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-sm font-medium transition-colors cursor-pointer"
+            >
               Fetch Inbound from Zoho
             </button>
           )}
@@ -771,28 +846,28 @@ function InboundScreen() {
               <Link
                 key={s.id}
                 href={`/inbound/${s.id}`}
-                className={`block rounded-xl border border-slate-200 border-l-4 ${accent} bg-white shadow-sm transition-colors active:bg-slate-50 focus-ring`}
+                className={`block rounded-lg border border-slate-200 border-l-4 ${accent} bg-white hover:border-slate-300 transition-colors active:bg-slate-50 focus-ring`}
               >
-                <div className="p-3">
+                <div className="p-3.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-slate-900 truncate">{s.shipmentNo}</p>
-                      <p className="text-xs text-slate-500 tabular-nums truncate">Bill {s.billNo}</p>
+                      <p className="text-sm font-bold text-slate-900 truncate font-mono tabular-nums">{s.shipmentNo}</p>
+                      <p className="text-xs text-slate-500 tabular-nums truncate">Bill <span className="font-mono text-slate-700">{s.billNo}</span></p>
                     </div>
                     <Badge variant={badge.variant} className="shrink-0">{badge.label}</Badge>
                   </div>
 
                   <div className="mt-2 flex items-center gap-3 text-xs">
                     <span className="text-slate-500 tabular-nums">Billed {formatDate(s.billDate)}</span>
-                    <span className="text-slate-400 tabular-nums">{s.lineItems.length} items</span>
+                    <span className="text-slate-500 font-medium tabular-nums">{s.lineItems.length} items</span>
                     {s.status === "IN_TRANSIT" && (
-                      <span className={`ml-auto inline-flex items-center gap-1 font-semibold tabular-nums ${overdue ? "text-red-600" : "text-amber-600"}`}>
-                        <Calendar className="h-3.5 w-3.5" />
+                      <span className={`ml-auto inline-flex items-center gap-1 font-semibold tabular-nums ${overdue ? "text-red-700" : "text-amber-700"}`}>
+                        <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                         {daysUntil(s.expectedDeliveryDate)}
                       </span>
                     )}
                     {s.status === "DELIVERED" && s.deliveredAt && (
-                      <span className="ml-auto text-green-600 tabular-nums">{formatDate(s.deliveredAt)}</span>
+                      <span className="ml-auto text-green-700 font-medium tabular-nums">{formatDate(s.deliveredAt)}</span>
                     )}
                   </div>
 

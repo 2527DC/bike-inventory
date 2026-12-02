@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Users, Plus, Shield, Search, Pencil, UserCheck, UserX, Trash2,
+  Users, Plus, Shield, Search, Pencil, UserCheck, UserX, Trash2, Clock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { useDebounce } from "@/hooks/use-debounce";
 import { usePermissions } from "@/lib/use-permissions";
 import { apiFetch, apiFetchEnvelope, apiTry, type PageMeta } from "@/lib/api-client";
@@ -166,38 +167,58 @@ export default function TeamPage() {
   }
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Team</h1>
-          <p className="text-xs text-slate-500 tabular-nums">{meta.total} members</p>
-        </div>
-        <div className="flex gap-2">
-          {canView("roles") && (
-            <Link href="/team/permissions">
-              <Button size="sm" variant="outline" className="text-xs">
-                <Shield className="h-3.5 w-3.5 mr-1" />Roles
+    <div className="space-y-4">
+      <WorkbenchHeader
+        eyebrow="Organization & Access"
+        title="Team"
+        badge={
+          <Badge variant="default" className="tabular-nums">
+            {meta.total} members
+          </Badge>
+        }
+        subtitle="Manage staff accounts, site assignments, roles, and biometric attendance"
+        actions={
+          <>
+            <Link href="/team/attendance">
+              <Button size="sm" variant="outline" className="min-h-[44px] sm:min-h-[36px] text-xs">
+                <Clock className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
+                Attendance &amp; Payroll
               </Button>
             </Link>
-          )}
-          {canCreate("team") && (
-            <Link href="/team/new">
-              <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
-                <Plus className="h-3.5 w-3.5 mr-1" />Add
-              </Button>
-            </Link>
-          )}
-        </div>
-      </div>
+            {canView("roles") && (
+              <Link href="/team/permissions">
+                <Button size="sm" variant="outline" className="min-h-[44px] sm:min-h-[36px] text-xs">
+                  <Shield className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
+                  Roles
+                </Button>
+              </Link>
+            )}
+            {canCreate("team") && (
+              <Link href="/team/new">
+                <Button variant="primary" size="sm" className="min-h-[44px] sm:min-h-[36px]">
+                  <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                  Add Member
+                </Button>
+              </Link>
+            )}
+          </>
+        }
+      />
 
-      <div className="flex flex-col sm:flex-row gap-2 mb-3">
+      <search className="flex flex-col sm:flex-row gap-2.5 rounded-lg border border-slate-200 bg-white p-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search
+            className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"
+            aria-hidden="true"
+          />
           <Input
-            placeholder="Search team..."
+            placeholder="Search team by name or email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="pl-9 min-h-[44px] sm:min-h-[38px]"
           />
         </div>
         {roleOptions.length > 1 && (
@@ -205,7 +226,7 @@ export default function TeamPage() {
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             aria-label="Filter by role"
-            className="min-h-[44px] sm:w-52 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus-ring"
+            className="min-h-[44px] sm:min-h-[38px] sm:w-52 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus-ring"
           >
             <option value="">All roles</option>
             {roleOptions.map((r) => (
@@ -213,31 +234,36 @@ export default function TeamPage() {
             ))}
           </select>
         )}
-      </div>
+      </search>
 
       {error && <ErrorBanner message={error} onRetry={() => void load()} />}
 
       {loading ? (
         <SkeletonList count={5} type="card" />
       ) : members.length === 0 ? (
-        <div className="text-center py-12">
-          <Users className="h-12 w-12 text-slate-300 mx-auto mb-3" />
+        <div className="rounded-lg border border-slate-200 bg-white text-center py-12">
+          <Users className="h-10 w-10 text-slate-300 mx-auto mb-2.5" aria-hidden="true" />
           <p className="text-sm text-slate-500">No team members found</p>
         </div>
       ) : (
         <>
           {/* Desktop and tablet: the table. */}
-          <div className="hidden sm:block">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Team members"
+            className="hidden sm:block rounded-lg border border-slate-200 bg-white overflow-x-auto"
+          >
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-slate-50">
-                  <TableHead>Name</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Store · Warehouse</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Txns</TableHead>
-                  <TableHead>Created</TableHead>
-                  {showActions && <TableHead className="text-right">Actions</TableHead>}
+                <TableRow className="bg-slate-50 border-b border-slate-300 hover:bg-slate-50">
+                  <TableHead className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">Name</TableHead>
+                  <TableHead className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">Role</TableHead>
+                  <TableHead className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">Store · Warehouse</TableHead>
+                  <TableHead className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">Status</TableHead>
+                  <TableHead className="text-right text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">Txns</TableHead>
+                  <TableHead className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">Created</TableHead>
+                  {showActions && <TableHead className="text-right text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -249,7 +275,7 @@ export default function TeamPage() {
                         <span className="block text-[11px] text-slate-500 truncate">{m.email}</span>
                       </Link>
                     </TableCell>
-                    <TableCell className="text-xs">{m.role?.name || "No role"}</TableCell>
+                    <TableCell className="text-xs font-medium text-slate-700">{m.role?.name || "No role"}</TableCell>
                     <TableCell className="text-xs text-slate-600">{siteLabel(m)}</TableCell>
                     <TableCell>
                       {m.isActive ? (
@@ -258,7 +284,7 @@ export default function TeamPage() {
                         <Badge variant="danger">Inactive</Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right text-xs tabular-nums">{m._count.transactions}</TableCell>
+                    <TableCell className="text-right text-xs font-medium tabular-nums">{m._count.transactions}</TableCell>
                     <TableCell className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
                       {new Date(m.createdAt).toLocaleDateString("en-IN")}
                     </TableCell>
@@ -284,18 +310,23 @@ export default function TeamPage() {
           </div>
 
           {/* Below sm: the same rows and the same three actions, as cards. */}
-          <div className="sm:hidden space-y-1.5">
+          <div className="sm:hidden space-y-2">
             {members.map((m) => (
-              <Card key={m.id} className={m.isActive ? "" : "opacity-60"}>
-                <CardContent className="p-3">
-                  <div className="flex items-start gap-2">
+              <Card
+                key={m.id}
+                className={`border-l-4 ${
+                  m.isActive ? "border-l-green-600" : "border-l-slate-300 opacity-60"
+                }`}
+              >
+                <CardContent className="p-3.5">
+                  <div className="flex items-start gap-2.5">
                     <Link href={`/team/${m.id}`} className="flex-1 min-w-0 focus-ring rounded">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-slate-900 truncate">{m.name}</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-semibold text-slate-900">{m.name}</p>
                         {!m.isActive && <Badge variant="danger" className="text-[11px]">Inactive</Badge>}
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate">{m.email}</p>
-                      <p className="text-[11px] text-slate-600 mt-0.5">
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">{m.email}</p>
+                      <p className="text-xs text-slate-600 mt-1">
                         {m.role?.name || "No role"} · {siteLabel(m)}
                       </p>
                       <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
@@ -303,7 +334,7 @@ export default function TeamPage() {
                       </p>
                     </Link>
                     {showActions && (
-                      <div className="flex flex-col gap-1 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
                         <RowActions
                           user={m}
                           busy={busyId === m.id}
@@ -360,7 +391,7 @@ function RowActions({
   onDelete: () => void;
 }) {
   const btn =
-    "min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 focus-ring";
+    "min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 focus-ring";
 
   return (
     <>

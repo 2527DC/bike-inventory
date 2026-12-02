@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { WorkbenchHeader } from "@/components/ui/workbench";
+import { SupervisorHelpButton } from "@/components/ui/supervisor-help-button";
 import { getStatusColor, getStatusLabel } from "@/lib/status-colors";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -241,42 +243,50 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
   const hasActions = order.actions.some((a) => a !== "attach_document");
 
   return (
-    <div className="pb-40">
-      <div className="flex items-center gap-3 mb-4">
-        <Link href="/transfers" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-bold text-slate-900 truncate tabular-nums">{order.orderNo}</h1>
-          <p className="text-xs text-slate-500 truncate">{routeLabel}</p>
-        </div>
-        <Badge
-          className={
-            order.status === "RETURNED"
-              ? "bg-orange-100 text-orange-700 border-orange-200"
-              : getStatusColor(order.status)
-          }
-        >
-          {getStatusLabel(order.status)}
-        </Badge>
-      </div>
+    <div className="space-y-4 pb-40">
+      <WorkbenchHeader
+        eyebrow="Warehouse Operations · Transfer Manifest"
+        title={<span className="font-mono tabular-nums">{order.orderNo}</span>}
+        backHref="/transfers"
+        backLabel="Transfer orders"
+        badge={
+          <Badge
+            className={
+              order.status === "RETURNED"
+                ? "bg-orange-100 text-orange-800 border-orange-200"
+                : getStatusColor(order.status)
+            }
+          >
+            {getStatusLabel(order.status)}
+          </Badge>
+        }
+        subtitle={routeLabel}
+        actions={
+          <SupervisorHelpButton
+            moduleKey="transfers"
+            recordId={order.id}
+            recordRef={order.orderNo}
+            warehouseId={order.fromWarehouse?.id ?? order.toWarehouse?.id}
+            storeId={order.fromWarehouse?.store.id ?? order.toWarehouse?.store.id}
+            onResolved={() => { void refresh(); }}
+          />
+        }
+      />
 
-      {/* ── Returned: the note is the first thing on the page ──────────────────────────────
-          An approver sent this back. Everything the creator needs — what is wrong, and the two
-          things to do about it — sits above the record rather than inside the timeline. */}
+      {/* Returned: the note is the first thing on the page */}
       {order.status === "RETURNED" && (
-        <div className="mb-3 rounded-lg border border-orange-200 bg-orange-50 p-3">
-          <div className="flex items-start gap-2">
-            <Undo2 className="h-4 w-4 text-orange-600 shrink-0 mt-0.5" />
+        <div className="rounded-lg border border-orange-300 border-l-4 border-l-orange-600 bg-orange-50/70 p-3.5">
+          <div className="flex items-start gap-2.5">
+            <Undo2 className="h-4 w-4 text-orange-700 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-orange-900">
+              <p className="text-xs font-bold text-orange-950">
                 Sent back for correction{order.reviewedBy?.name ? ` by ${order.reviewedBy.name}` : ""}
               </p>
-              <p className="text-xs text-orange-800 mt-0.5 whitespace-pre-wrap">
+              <p className="text-xs text-orange-900 mt-0.5 whitespace-pre-wrap">
                 {order.rejectionNote || "No reason was given."}
               </p>
               {can("edit") && (
-                <p className="text-[11px] text-orange-700 mt-1.5">
+                <p className="text-[11px] font-medium text-orange-800 mt-1.5">
                   Fix the lines or the document below, then Resubmit.
                 </p>
               )}
@@ -285,270 +295,307 @@ export default function TransferDetailPage({ params }: { params: Promise<{ id: s
         </div>
       )}
 
-      {/* Raised by Find stock for a customer's outward (R45): somebody is waiting on this one. */}
+      {/* Raised by Find stock for a customer's outward (R45) */}
       {order.deliveryId && (
         <Link
           href={`/deliveries/${order.deliveryId}`}
-          className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2.5 focus-ring"
+          className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 border-l-4 border-l-blue-600 bg-blue-50/70 p-3 min-h-[44px] focus-ring"
         >
-          <span className="text-xs text-blue-800">
+          <span className="text-xs font-medium text-blue-900">
             Raised for an outward — this stock is needed for a customer order
           </span>
-          <ArrowRight className="h-4 w-4 text-blue-500 shrink-0" />
+          <ArrowRight className="h-4 w-4 text-blue-600 shrink-0" aria-hidden="true" />
         </Link>
       )}
 
       {banner && (
-        <div className="mb-3 flex items-start justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-2.5">
-          <p className="text-xs text-green-800">{banner}</p>
-          <button onClick={() => setBanner(null)} aria-label="Dismiss" className="text-green-600 focus-ring">
-            <X className="h-4 w-4" />
+        <div role="status" className="flex items-start justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-3">
+          <p className="text-xs font-medium text-green-800">{banner}</p>
+          <button type="button" onClick={() => setBanner(null)} aria-label="Dismiss" className="text-green-700 focus-ring rounded p-0.5">
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}
       {actionError && (
-        <div className="mb-3">
-          <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
-        </div>
+        <ErrorBanner message={actionError} onDismiss={() => setActionError(null)} />
       )}
 
-      {/* ── Route ──────────────────────────────────────────────────────────────────────── */}
-      <Card className="mb-3">
-        <CardContent className="p-4">
-          <p className="text-sm font-semibold text-slate-900 mb-3">Route</p>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 min-w-0">
-              <p className="text-[11px] text-slate-400 uppercase tracking-wide">From</p>
-              <p className="text-sm font-medium text-slate-900 truncate">{order.fromWarehouse?.name ?? "—"}</p>
-              <p className="text-xs text-slate-500 truncate">{order.fromWarehouse?.store.name ?? ""}</p>
-            </div>
-            <ArrowRight className="h-4 w-4 text-purple-500 shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="text-[11px] text-slate-400 uppercase tracking-wide">To</p>
-              <p className="text-sm font-medium text-slate-900 truncate">{order.toWarehouse?.name ?? "—"}</p>
-              <p className="text-xs text-slate-500 truncate">{order.toWarehouse?.store.name ?? ""}</p>
-            </div>
-          </div>
-
-          {/* The chip reads `mode` first — the column the create form writes from the two
-              buttons (plan 0909-transfer-mode-and-document-attachment, Q10). Orders raised
-              before the column existed have `mode: null` and keep the older wording, which
-              was derived from the GSTIN comparison in `transferType`. */}
-          {(order.mode || order.transferType) && (
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                <Building2 className="h-3 w-3" />
-                {modeLabel(order.mode, order.transferType)}
-              </span>
-              {order.requiredDocType && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
-                  <FileText className="h-3 w-3" />
-                  {order.requiredDocType === "TAX_INVOICE" ? "Tax invoice" : "Delivery challan"}
-                </span>
-              )}
-              {order.eWayBillRequired && (
-                <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-                  E-way bill required
-                </span>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <DocumentCard
-        orderId={order.id}
-        orderNo={order.orderNo}
-        requiredDocType={order.requiredDocType}
-        docType={order.docType}
-        docNumber={order.docNumber}
-        docDate={order.docDate}
-        docUrl={order.docUrl}
-        docUploadedByName={order.docUploadedByName}
-        docUploadedAt={order.docUploadedAt}
-        canAttach={can("attach_document")}
-        onAttached={() => { setBanner("Document attached"); void refresh(); }}
-      />
-
-      {/* ── Items ──────────────────────────────────────────────────────────────────────── */}
-      <Card className="mb-3">
-        <CardContent className="p-4">
-          <p className="text-sm font-semibold text-slate-900 mb-3">
-            Items <span className="text-slate-400 font-normal tabular-nums">({order.items.length})</span>
-          </p>
-          <div className="space-y-2">
-            {order.items.map((item) => {
-              const received = item.receivedQty;
-              const short = received != null && received < item.quantity;
-              return (
-                <div key={item.id} className="rounded-lg border border-slate-200 p-3">
-                  <p className="text-sm font-medium text-slate-900">{item.product.name}</p>
-                  <p className="text-xs text-slate-500 tabular-nums">{item.product.sku}</p>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
-                    <span className="text-slate-500">
-                      Sent <span className="font-semibold text-slate-900">{item.quantity}</span>
-                    </span>
-                    {received != null && (
-                      <span className={short ? "text-red-600" : "text-green-700"}>
-                        Received <span className="font-semibold">{received}</span>
-                      </span>
-                    )}
-                    {short && (
-                      <span className="text-red-600 font-semibold">
-                        {item.quantity - received!} short
-                      </span>
-                    )}
-                    {/* Only with cost_price.view — the server omits it entirely otherwise. */}
-                    {item.unitCost != null && (
-                      <span className="text-slate-500">
-                        @ ₹{item.unitCost.toLocaleString("en-IN")}
-                      </span>
-                    )}
-                  </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* LEFT MAIN COLUMN (8 cols): Route & Line Manifest */}
+        <div className="lg:col-span-8 space-y-3.5 min-w-0">
+          {/* Route */}
+          <Card className="rounded-lg border-slate-200 shadow-none bg-white">
+            <CardContent className="p-4">
+              <p className="text-xs font-bold uppercase tracking-[0.04em] text-slate-500 mb-3">Route &amp; Compliance</p>
+              <div className="flex items-center gap-3 rounded-lg bg-slate-50 border border-slate-100 p-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">From</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">{order.fromWarehouse?.name ?? "—"}</p>
+                  <p className="text-xs text-slate-500 truncate">{order.fromWarehouse?.store.name ?? ""}</p>
                 </div>
-              );
-            })}
-          </div>
-          {order.consignmentValue != null && (
-            <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-              <span className="text-xs text-slate-500">Consignment value</span>
-              <span className="text-sm font-semibold text-slate-900 tabular-nums">
-                ₹{order.consignmentValue.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
-              </span>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                <ArrowRight className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">To</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">{order.toWarehouse?.name ?? "—"}</p>
+                  <p className="text-xs text-slate-500 truncate">{order.toWarehouse?.store.name ?? ""}</p>
+                </div>
+              </div>
 
-      {/* ── Timeline ───────────────────────────────────────────────────────────────────── */}
-      <Card className="mb-3">
-        <CardContent className="p-4">
-          <p className="text-sm font-semibold text-slate-900 mb-3">Timeline</p>
-          <div className="space-y-2 text-xs">
-            <Row label="Created" who={order.createdBy?.name} at={order.createdAt} />
-            {order.reviewedAt && (
-              <Row
-                label={order.status === "RETURNED" ? "Sent back" : order.status === "REJECTED" ? "Rejected" : "Approved"}
-                who={order.reviewedBy?.name}
-                at={order.reviewedAt}
-              />
-            )}
-            {order.resubmittedAt && <Row label="Resubmitted" at={order.resubmittedAt} who={order.createdBy?.name} />}
-            {order.dispatchedAt && <Row label="Dispatched" who={order.dispatchedByName} at={order.dispatchedAt} />}
-            {order.receivedAt && <Row label="Received" who={order.receivedByName} at={order.receivedAt} />}
-            {order.vehicleNo && <Row label="Vehicle" value={order.vehicleNo} />}
-            {order.transporterName && <Row label="Transporter" value={order.transporterName} />}
-            {order.eWayBillNo && <Row label="E-way bill" value={order.eWayBillNo} />}
-          </div>
+              {(order.mode || order.transferType) && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                    <Building2 className="h-3 w-3" aria-hidden="true" />
+                    {modeLabel(order.mode, order.transferType)}
+                  </span>
+                  {order.requiredDocType && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+                      <FileText className="h-3 w-3" aria-hidden="true" />
+                      {order.requiredDocType === "TAX_INVOICE" ? "Tax invoice" : "Delivery challan"}
+                    </span>
+                  )}
+                  {order.eWayBillNo ? (
+                    <span className="inline-flex items-center rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-[11px] font-semibold text-green-700 font-mono tabular-nums">
+                      E-Way Bill: {order.eWayBillNo}
+                    </span>
+                  ) : order.eWayBillRequired || (order.consignmentValue ?? 0) >= 50000 ? (
+                    <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                      E-Way Bill Required — Unresolved
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                      E-Way Bill Optional (&lt; ₹50,000)
+                    </span>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-          {order.notes && (
-            <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-600 whitespace-pre-wrap">
-              {order.notes}
-            </p>
-          )}
-          {/* Already shown in full at the top while the order is RETURNED — repeating it here
-              would say the same thing twice on the one screen where it matters most. */}
-          {order.rejectionNote && order.status !== "RETURNED" && (
-            <p className="mt-2 rounded-lg bg-red-50 border border-red-200 p-2.5 text-xs text-red-700 whitespace-pre-wrap">
-              {order.rejectionNote}
-            </p>
-          )}
-          {order.receiveNote && (
-            <p className="mt-2 rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-xs text-slate-600 whitespace-pre-wrap">
-              {order.receiveNote}
-            </p>
-          )}
-        </CardContent>
-      </Card>
+          {/* Items */}
+          <Card className="rounded-lg border-slate-200 shadow-none bg-white">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-xs font-bold uppercase tracking-[0.04em] text-slate-500">
+                  Line Manifest
+                </p>
+                <span className="text-xs font-semibold text-slate-600 tabular-nums">
+                  {order.items.length} item{order.items.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {order.items.map((item) => {
+                  const received = item.receivedQty;
+                  const short = received != null && received < item.quantity;
+                  const accent = short
+                    ? "border-l-red-600"
+                    : received != null
+                    ? "border-l-green-600"
+                    : "border-l-slate-300";
+                  return (
+                    <div key={item.id} className={`rounded-lg border border-slate-200 border-l-4 ${accent} p-3`}>
+                      <p className="text-sm font-semibold text-slate-900">{item.product.name}</p>
+                      <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                        <p className="text-xs font-mono text-slate-600 tabular-nums">{item.product.sku}</p>
+                        {item.product.hsnCode && (
+                          <span className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-700 tabular-nums">
+                            HSN: {item.product.hsnCode}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
+                        <span className="text-slate-600">
+                          Sent <span className="font-bold text-slate-900">{item.quantity}</span>
+                        </span>
+                        {received != null && (
+                          <span className={short ? "text-red-700" : "text-green-700"}>
+                            Received <span className="font-bold">{received}</span>
+                          </span>
+                        )}
+                        {short && (
+                          <span className="text-red-700 font-bold">
+                            {item.quantity - received!} short
+                          </span>
+                        )}
+                        {item.unitCost != null && (
+                          <span className="text-slate-500">
+                            @ ₹{item.unitCost.toLocaleString("en-IN")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {order.consignmentValue != null && (
+                <div className="mt-3 flex items-center justify-between border-t border-slate-200 pt-3">
+                  <span className="text-xs font-semibold text-slate-600">Consignment value</span>
+                  <span className="text-sm font-bold text-slate-900 tabular-nums">
+                    ₹{order.consignmentValue.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
-      {/* ── Action bar ─────────────────────────────────────────────────────────────────────
-          Rendered from the server's `actions[]`. Nothing here derives a button from a role
-          name or from the status — that is the server's answer, and the routes re-check it. */}
+        {/* RIGHT SIDEBAR COLUMN (4 cols): Document & Timeline */}
+        <div className="lg:col-span-4 space-y-3.5 min-w-0">
+          <DocumentCard
+            orderId={order.id}
+            orderNo={order.orderNo}
+            requiredDocType={order.requiredDocType}
+            docType={order.docType}
+            docNumber={order.docNumber}
+            docDate={order.docDate}
+            docUrl={order.docUrl}
+            docUploadedByName={order.docUploadedByName}
+            docUploadedAt={order.docUploadedAt}
+            canAttach={can("attach_document")}
+            onAttached={() => { setBanner("Document attached"); void refresh(); }}
+          />
+
+          {/* Timeline */}
+          <Card className="rounded-lg border-slate-200 shadow-none bg-white">
+            <CardContent className="p-4">
+              <p className="text-xs font-bold uppercase tracking-[0.04em] text-slate-500 mb-3">Timeline</p>
+              <div className="space-y-2.5 text-xs">
+                <Row label="Created" who={order.createdBy?.name} at={order.createdAt} />
+                {order.reviewedAt && (
+                  <Row
+                    label={order.status === "RETURNED" ? "Sent back" : order.status === "REJECTED" ? "Rejected" : "Approved"}
+                    who={order.reviewedBy?.name}
+                    at={order.reviewedAt}
+                  />
+                )}
+                {order.resubmittedAt && <Row label="Resubmitted" at={order.resubmittedAt} who={order.createdBy?.name} />}
+                {order.dispatchedAt && <Row label="Dispatched" who={order.dispatchedByName} at={order.dispatchedAt} />}
+                {order.receivedAt && <Row label="Received" who={order.receivedByName} at={order.receivedAt} />}
+                {order.vehicleNo && <Row label="Vehicle" value={order.vehicleNo} />}
+                {order.transporterName && <Row label="Transporter" value={order.transporterName} />}
+                {order.eWayBillNo && <Row label="E-way bill" value={order.eWayBillNo} />}
+              </div>
+
+              {order.notes && (
+                <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-600 whitespace-pre-wrap">
+                  {order.notes}
+                </p>
+              )}
+              {order.rejectionNote && order.status !== "RETURNED" && (
+                <p className="mt-2 rounded-lg bg-red-50 border border-red-200 p-2.5 text-xs text-red-700 whitespace-pre-wrap">
+                  {order.rejectionNote}
+                </p>
+              )}
+              {order.receiveNote && (
+                <p className="mt-2 rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-xs text-slate-600 whitespace-pre-wrap">
+                  {order.receiveNote}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Action bar — rendered from server's `actions[]` */}
       {hasActions && (
         <div className="fixed above-nav left-0 right-0 bg-white border-t border-slate-200 p-4 pb-safe z-50">
-          <div className="flex gap-2">
-            {can("reject") && (
-              <Button
-                variant="outline"
-                onClick={() => { setRejecting(true); setRejectNote(""); }}
-                disabled={working !== null}
-                className="flex-1 min-h-[48px] border-red-200 text-red-600 hover:bg-red-50"
-              >
-                {working === "reject" ? <Loader2 className="h-4 w-4 animate-spin" /> : <><X className="h-4 w-4 mr-1.5" />Reject</>}
-              </Button>
-            )}
-            {can("edit") && (
-              <Button
-                variant="outline"
-                onClick={() => setEditingItems(true)}
-                disabled={working !== null}
-                className="flex-1 min-h-[48px]"
-              >
-                <Pencil className="h-4 w-4 mr-1.5" />Edit items
-              </Button>
-            )}
-            {can("resubmit") && (
-              <Button
-                onClick={resubmit}
-                disabled={working !== null}
-                className="flex-1 min-h-[48px] bg-slate-900 hover:bg-slate-800"
-              >
-                {working === "resubmit" ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Undo2 className="h-4 w-4 mr-1.5" />Resubmit</>}
-              </Button>
-            )}
-            {can("approve") && (
-              <Button
-                onClick={() => review("approve")}
-                disabled={working !== null}
-                className="flex-1 min-h-[48px] bg-green-600 hover:bg-green-700"
-              >
-                {working === "approve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Check className="h-4 w-4 mr-1.5" />Approve</>}
-              </Button>
-            )}
-            {can("dispatch") && (
-              <Button onClick={() => setSheet("dispatch")} disabled={working !== null} className="flex-1 min-h-[48px]">
-                <Truck className="h-4 w-4 mr-1.5" />Dispatch
-              </Button>
-            )}
-            {can("receive") && (
-              <Button onClick={() => setSheet("receive")} disabled={working !== null} className="flex-1 min-h-[48px] bg-green-600 hover:bg-green-700">
-                <PackageCheck className="h-4 w-4 mr-1.5" />Receive
-              </Button>
-            )}
-            {can("cancel") && !can("approve") && (
-              <Button
-                variant="outline"
+          <div className="max-w-4xl mx-auto">
+            <div className="flex gap-2">
+              {can("reject") && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => { setRejecting(true); setRejectNote(""); }}
+                  disabled={working !== null}
+                  className="flex-1 min-h-[48px] border-red-200 text-red-600 hover:bg-red-50 font-semibold"
+                >
+                  {working === "reject" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <><X className="h-4 w-4 mr-1.5" aria-hidden="true" />Reject</>}
+                </Button>
+              )}
+              {can("edit") && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingItems(true)}
+                  disabled={working !== null}
+                  className="flex-1 min-h-[48px] font-semibold"
+                >
+                  <Pencil className="h-4 w-4 mr-1.5" aria-hidden="true" />Edit items
+                </Button>
+              )}
+              {can("resubmit") && (
+                <Button
+                  type="button"
+                  onClick={() => void resubmit()}
+                  disabled={working !== null}
+                  variant="primary"
+                  className="flex-1 min-h-[48px] font-semibold"
+                >
+                  {working === "resubmit" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <><Undo2 className="h-4 w-4 mr-1.5" aria-hidden="true" />Resubmit</>}
+                </Button>
+              )}
+              {can("approve") && (
+                <Button
+                  type="button"
+                  onClick={() => void review("approve")}
+                  disabled={working !== null}
+                  variant="success"
+                  className="flex-1 min-h-[48px] font-semibold"
+                >
+                  {working === "approve" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <><Check className="h-4 w-4 mr-1.5" aria-hidden="true" />Approve</>}
+                </Button>
+              )}
+              {can("dispatch") && (
+                <Button
+                  type="button"
+                  onClick={() => setSheet("dispatch")}
+                  disabled={working !== null}
+                  variant="primary"
+                  className="flex-1 min-h-[48px] font-semibold"
+                >
+                  <Truck className="h-4 w-4 mr-1.5" aria-hidden="true" />Dispatch
+                </Button>
+              )}
+              {can("receive") && (
+                <Button
+                  type="button"
+                  onClick={() => setSheet("receive")}
+                  disabled={working !== null}
+                  variant="success"
+                  className="flex-1 min-h-[48px] font-semibold"
+                >
+                  <PackageCheck className="h-4 w-4 mr-1.5" aria-hidden="true" />Receive
+                </Button>
+              )}
+              {can("cancel") && !can("approve") && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setConfirmCancel(true)}
+                  disabled={working !== null}
+                  className="flex-1 min-h-[48px] font-semibold"
+                >
+                  <XCircle className="h-4 w-4 mr-1.5" aria-hidden="true" />Cancel
+                </Button>
+              )}
+            </div>
+
+            {can("cancel") && can("approve") && (
+              <button
+                type="button"
                 onClick={() => setConfirmCancel(true)}
                 disabled={working !== null}
-                className="flex-1 min-h-[48px]"
+                className="w-full mt-2 min-h-[44px] text-xs text-slate-600 hover:text-slate-900 font-semibold focus-ring rounded cursor-pointer"
               >
-                <XCircle className="h-4 w-4 mr-1.5" />Cancel
-              </Button>
+                Cancel this transfer
+              </button>
+            )}
+
+            {order.status === "APPROVED" && !can("dispatch") && order.requiredDocType && !order.docUrl && (
+              <p className="mt-2 text-center text-xs font-medium text-amber-800">
+                Attach the {order.requiredDocType === "TAX_INVOICE" ? "tax invoice" : "delivery challan"} to dispatch.
+              </p>
             )}
           </div>
-
-          {/* Approve and Reject already fill the bar, so Cancel moves below rather than
-              squeezing three buttons onto a 360 px phone. */}
-          {can("cancel") && can("approve") && (
-            <button
-              onClick={() => setConfirmCancel(true)}
-              disabled={working !== null}
-              className="w-full mt-2 min-h-[44px] text-xs text-slate-500 font-medium focus-ring"
-            >
-              Cancel this transfer
-            </button>
-          )}
-
-          {/* The one case where the server withholds Dispatch and the reason is fixable right
-              here — without this the button is simply absent and reads as "not allowed".
-              It matters more since P16: the document is optional at CREATE now, so an approved
-              transfer with no file is an ordinary state rather than a data fault, and this line
-              is the only thing that says what to do about it. */}
-          {order.status === "APPROVED" && !can("dispatch") && order.requiredDocType && !order.docUrl && (
-            <p className="mt-2 text-center text-xs text-amber-700">
-              Attach the {order.requiredDocType === "TAX_INVOICE" ? "tax invoice" : "delivery challan"} to dispatch.
-            </p>
-          )}
         </div>
       )}
 

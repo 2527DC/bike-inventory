@@ -185,6 +185,50 @@ export class InventoryClient extends IntegrationClient {
   }
 
   /**
+   * Direct lookup by exact SKU + free-text search across ALL Zoho items (including Inactive),
+   * so staff searching a SKU like `1387` immediately see if it is Inactive in Zoho or newly added.
+   */
+  async searchItems(query: string): Promise<{ items: ZohoItem[]; apiCalls: number }> {
+    const q = query.trim();
+    if (!q) return { items: [], apiCalls: 0 };
+
+    const encoded = encodeURIComponent(q);
+    const [bySkuRes, byTextRes] = await Promise.all([
+      this.apiCall<{ items?: ZohoItem[] }>(
+        "GET",
+        `/items?sku=${encoded}&filter_by=Status.All&per_page=50`,
+        undefined,
+        "items.search.inventory"
+      ).catch(() => ({ items: [] as ZohoItem[] })),
+      this.apiCall<{ items?: ZohoItem[] }>(
+        "GET",
+        `/items?search_text=${encoded}&filter_by=Status.All&per_page=50`,
+        undefined,
+        "items.search.inventory"
+      ).catch(() => ({ items: [] as ZohoItem[] })),
+    ]);
+
+    const seen = new Map<string, ZohoItem>();
+    for (const row of [...(bySkuRes.items || []), ...(byTextRes.items || [])]) {
+      if (row.item_id && !seen.has(row.item_id)) {
+        seen.set(row.item_id, row);
+      }
+    }
+
+    const qLower = q.toLowerCase();
+    const merged = Array.from(seen.values()).sort((a, b) => {
+      const aExactSku = (a.sku || "").trim().toLowerCase() === qLower ? 0 : 1;
+      const bExactSku = (b.sku || "").trim().toLowerCase() === qLower ? 0 : 1;
+      if (aExactSku !== bExactSku) return aExactSku - bExactSku;
+      const aActive = a.status?.toLowerCase() === "active" ? 0 : 1;
+      const bActive = b.status?.toLowerCase() === "active" ? 0 : 1;
+      return aActive - bActive;
+    });
+
+    return { items: merged, apiCalls: 2 };
+  }
+
+  /**
    * Active items only, following `page_context.has_more_page`.
    * Uses windowed pagination matching listAllItems with filter_by=Status.Active.
    */

@@ -156,11 +156,21 @@ export default function ApprovalsPage() {
 
   return (
     <div className="pb-6">
-      <div className="mb-4">
-        <h1 className="text-lg font-bold text-slate-900">Requests</h1>
-        <p className="text-[11px] text-slate-500">
-          Everything waiting for an approval you can give
-        </p>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#526178]">
+            Supervisor Gate · Sign-Off Queue
+          </p>
+          <div className="flex items-center gap-2.5 mt-0.5">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18283e]">Requests</h1>
+            {requests.length > 0 && (
+              <Badge variant="warning">{requests.length} pending</Badge>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-[#526178] mt-0.5">
+            Everything waiting for an approval you can give
+          </p>
+        </div>
       </div>
 
       {banner && (
@@ -231,7 +241,7 @@ export default function ApprovalsPage() {
                                 )}
                                 {/* Over a day waiting is the number this page exists to show. */}
                                 <span
-                                  className={`text-[11px] tabular-nums ${r.ageHours >= 24 ? "text-red-600 font-medium" : "text-slate-400"}`}
+                                  className={`text-[11px] tabular-nums ${r.ageHours >= 24 ? "text-[#865400] font-semibold" : "text-[#526178]"}`}
                                 >
                                   {ageLabel(r.ageHours)}
                                 </span>
@@ -264,9 +274,10 @@ export default function ApprovalsPage() {
                                 </Button>
                                 <Button
                                   size="sm"
+                                  variant="success"
                                   disabled={busy}
                                   onClick={() => act(r, "approve")}
-                                  className="flex-1 min-h-[44px] bg-green-600 hover:bg-green-700"
+                                  className="flex-1 min-h-[44px]"
                                 >
                                   {busy ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />

@@ -24,6 +24,7 @@ export async function GET() {
         description: true,
         isSystem: true,
         isActive: true,
+        hierarchyLevel: true,
         createdAt: true,
         _count: { select: { permissions: true, users: true } },
       },
@@ -63,11 +64,12 @@ export async function POST(req: NextRequest) {
         // Roles created through the UI are never system roles — only the seed creates those,
         // so an admin cannot accidentally mint an undeletable role.
         isSystem: false,
+        hierarchyLevel: data.hierarchyLevel ?? 3,
         permissions: data.permissionIds?.length
           ? { create: data.permissionIds.map((permissionId) => ({ permissionId })) }
           : undefined,
       },
-      select: { id: true, key: true, name: true, description: true, isActive: true },
+      select: { id: true, key: true, name: true, description: true, isActive: true, hierarchyLevel: true },
     });
 
     return successResponse(role, 201);

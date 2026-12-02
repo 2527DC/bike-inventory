@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Search, Phone, Building2, Star } from "lucide-react";
+import { Search, Phone, Building2, Star, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { ExportButtons } from "@/components/export-buttons";
@@ -110,59 +112,76 @@ export default function VendorsPage() {
   });
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-lg font-bold text-slate-900">Vendors</h1>
-        <div className="flex items-center gap-2">
-          <ZohoVendorSheet onDone={() => void fetchData()} />
-          <ExportButtons
-            onExcel={() => exportToExcel(vendors as unknown as Record<string, unknown>[], VENDOR_COLUMNS, "vendors")}
-            onPDF={() => exportToPDF("Vendors List", vendors as unknown as Record<string, unknown>[], VENDOR_COLUMNS, "vendors")}
-          />
-        </div>
-      </div>
-
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <Input
-          placeholder="Search vendor name, code, or city..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
-      </div>
-
-      <FilterSheet
-        className="mb-2"
-        groups={[{
-          label: "Status",
-          value: activeFilter,
-          defaultValue: "ALL",
-          options: [
-            { key: "ALL", label: "All" },
-            { key: "ACTIVE", label: "Active" },
-            { key: "INACTIVE", label: "Inactive" },
-          ],
-          onChange: (key) => setActiveFilter(key as VendorFilter),
-        }]}
+    <div className="space-y-4">
+      <WorkbenchHeader
+        eyebrow="Supplier Directory"
+        title="Vendors"
+        subtitle={
+          <span className="tabular-nums">
+            Showing {filtered.length} of {total} registered suppliers
+          </span>
+        }
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link href="/vendors/new">
+              <Button variant="primary" size="sm" className="min-h-[40px]">
+                <Plus className="h-3.5 w-3.5 mr-1" /> Add Vendor
+              </Button>
+            </Link>
+            <ZohoVendorSheet onDone={() => void fetchData()} />
+            <ExportButtons
+              onExcel={() => exportToExcel(vendors as unknown as Record<string, unknown>[], VENDOR_COLUMNS, "vendors")}
+              onPDF={() => exportToPDF("Vendors List", vendors as unknown as Record<string, unknown>[], VENDOR_COLUMNS, "vendors")}
+            />
+          </div>
+        }
       />
 
-      <div className="flex gap-1.5 mb-3 pb-1">
-        {([
-          { key: "name", label: "Name A-Z" },
-          { key: "highest_due", label: "Highest Due" },
-          { key: "lowest_due", label: "Lowest Due" },
-        ] as { key: VendorSort; label: string }[]).map((s) => (
-          <button key={s.key} onClick={() => setSortBy(s.key)}
-            className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
-              sortBy === s.key ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-            }`}>
-            {s.label}
-          </button>
-        ))}
-      </div>
+      <search aria-label="Search, filter, and sort vendors" className="space-y-2.5">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder="Search vendor name, code, or city..."
+            value={search}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 min-h-[44px]"
+          />
+        </div>
 
-      <p className="text-xs text-slate-500 mb-2">Showing {filtered.length} of {total} vendors</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <FilterSheet
+            groups={[{
+              label: "Status",
+              value: activeFilter,
+              defaultValue: "ALL",
+              options: [
+                { key: "ALL", label: "All" },
+                { key: "ACTIVE", label: "Active" },
+                { key: "INACTIVE", label: "Inactive" },
+              ],
+              onChange: (key) => setActiveFilter(key as VendorFilter),
+            }]}
+          />
+
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide" role="group" aria-label="Sort vendors">
+            {([
+              { key: "name", label: "Name A–Z" },
+              { key: "highest_due", label: "Highest Due" },
+              { key: "lowest_due", label: "Lowest Due" },
+            ] as { key: VendorSort; label: string }[]).map((s) => (
+              <button key={s.key} type="button" aria-pressed={sortBy === s.key} onClick={() => setSortBy(s.key)}
+                className={`shrink-0 min-h-[38px] px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                  sortBy === s.key ? "bg-[#185ad8] text-white border-[#185ad8]" : "bg-white text-[#526178] border-[#dce3ed] hover:bg-[#f0f4fa]"
+                }`}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </search>
 
       {error ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-center">

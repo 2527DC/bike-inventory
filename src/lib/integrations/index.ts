@@ -1,5 +1,6 @@
 // The only entry point callers should import.
 import { cache } from "react";
+import { prisma } from "@/lib/db";
 import { BooksClient } from "./books";
 import { ZakyaClient } from "./zakya";
 import { InventoryClient } from "./inventory";
@@ -72,3 +73,29 @@ export const getZakya = cache(async (): Promise<ZakyaClient | null> => {
   const client = new ZakyaClient();
   return (await client.init()) ? client : null;
 });
+
+/** Zoho Books client pinned to a specific organization ID (multi-org BCH vs BCC). */
+export const getBooksForOrg = cache(
+  async (organizationId?: string | null): Promise<BooksClient | null> => {
+    const client = new BooksClient();
+    return (await client.init(organizationId)) ? client : null;
+  }
+);
+
+/** Zoho Inventory client pinned to a specific organization ID. */
+export const getInventoryForOrg = cache(
+  async (organizationId?: string | null): Promise<InventoryClient | null> => {
+    const client = new InventoryClient();
+    return (await client.init(organizationId)) ? client : null;
+  }
+);
+
+/** Resolve a store's optional `zohoOrganizationId` and initialize Books for it. */
+export async function getBooksForStore(storeId?: string | null): Promise<BooksClient | null> {
+  if (!storeId) return getBooks();
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    select: { zohoOrganizationId: true },
+  });
+  return getBooksForOrg(store?.zohoOrganizationId);
+}

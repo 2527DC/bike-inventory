@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { prisma } from "@/lib/db";
-import { userCan, usersWithPermission } from "@/lib/rbac";
+import { userCan, usersWithPermission, assertApprovalHierarchy } from "@/lib/rbac";
 import { recordApprovalEvent } from "@/lib/approvals/events";
 import { logActivity } from "@/lib/activity-log";
 import { notify } from "@/lib/notify";
@@ -35,9 +35,17 @@ export async function approveInbound(
 
   const shipment = await prisma.inboundShipment.findUnique({
     where: { id: shipmentId },
-    select: { id: true, shipmentNo: true, approvedAt: true, rejectedAt: true, status: true },
+    select: { id: true, shipmentNo: true, createdById: true, approvedAt: true, rejectedAt: true, status: true },
   });
   if (!shipment) return { ok: false, error: "Shipment not found", httpStatus: 404 };
+  if (shipment.createdById === actor.id) {
+    log.warn("inbound self-approval blocked", { shipmentId: shipment.id, actorId: actor.id });
+    return { ok: false, error: "Self-approval is blocked: you cannot approve an inbound shipment you created.", httpStatus: 403 };
+  }
+  const tierCheck = await assertApprovalHierarchy(actor.id, shipment.createdById);
+  if (!tierCheck.ok) {
+    return { ok: false, error: tierCheck.error, httpStatus: 403 };
+  }
   if (shipment.approvedAt) return { ok: false, error: "Already approved", httpStatus: 400 };
   // A returned shipment is the creator's to fix. Approving it over their head would leave the
   // rejection note on a shipment that is now approved — two facts that contradict each other.
@@ -114,6 +122,10 @@ export async function rejectInbound(
     },
   });
   if (!shipment) return { ok: false, error: "Shipment not found", httpStatus: 404 };
+  if (shipment.createdById === actor.id) {
+    log.warn("inbound self-return blocked", { shipmentId: shipment.id, actorId: actor.id });
+    return { ok: false, error: "You cannot return an inbound shipment you created.", httpStatus: 403 };
+  }
   // Once it is approved the stock is receivable and may already be in the building. Returning
   // it then would say "fix this" about goods on a shelf; the way back is DELETE, which reverses
   // the stock and writes a REVERSED event.

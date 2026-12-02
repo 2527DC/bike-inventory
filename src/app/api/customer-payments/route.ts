@@ -45,12 +45,15 @@ export async function POST(req: NextRequest) {
     const data = customerPaymentSchema.parse(body);
 
     const result = await prisma.$transaction(async (tx) => {
-      // Validate invoice balance if invoiceId provided
+      // Validate invoice ownership & balance if invoiceId provided
       if (data.invoiceId) {
         const invoice = await tx.customerInvoice.findUnique({ where: { id: data.invoiceId } });
         if (!invoice) throw new Error("Invoice not found");
+        if (invoice.customerId !== data.customerId) {
+          throw new Error("Invoice does not belong to the selected customer");
+        }
         const remaining = invoice.amount - invoice.paidAmount;
-        if (data.amount > remaining) {
+        if (data.amount > remaining + 0.01) {
           throw new Error(`Payment exceeds invoice balance. Remaining: ${remaining}`);
         }
       }

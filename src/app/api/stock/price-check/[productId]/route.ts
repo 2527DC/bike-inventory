@@ -12,6 +12,7 @@ export async function PUT(
 ) {
   try {
     const user = await requireFeature("stock", "edit");
+    await requireFeature("cost_price", "view");
     const { productId } = await params;
 
     const body = await req.json();

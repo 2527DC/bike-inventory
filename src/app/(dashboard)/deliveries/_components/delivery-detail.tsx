@@ -25,6 +25,7 @@ import { WhatsAppActions } from "../[id]/_components/whatsapp-actions";
 import { SelfFillLinkButton } from "../[id]/_components/self-fill-link-button";
 import { DetailActions } from "../[id]/_components/detail-actions";
 import { StockHoldCard } from "../[id]/_components/stock-hold-card";
+import { OutwardComplianceCard } from "../[id]/_components/outward-compliance-card";
 
 const log = createLogger("deliveries:detail");
 
@@ -142,11 +143,13 @@ export function DeliveryDetail({ id, backHref }: DeliveryDetailProps) {
   const customerSaved = !!data.customerId;
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 space-y-3">
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700" role="alert">
-          {actionError}
-          <button onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2" role="alert">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError("")} className="underline font-semibold shrink-0 cursor-pointer">
+            dismiss
+          </button>
         </div>
       )}
 
@@ -157,9 +160,9 @@ export function DeliveryDetail({ id, backHref }: DeliveryDetailProps) {
       <DetailHeader data={data} backHref={backHref} />
 
       {isDummy && (
-        <div className="flex items-start gap-2 bg-red-50 border border-red-300 rounded-lg p-3 mb-3" role="alert">
-          <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
-          <p className="text-sm text-red-800 font-medium">
+        <div className="flex items-start gap-2.5 bg-red-50 border border-red-300 border-l-4 border-l-red-600 rounded-lg p-3.5" role="alert">
+          <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+          <p className="text-sm text-red-900 font-medium">
             Dummy delivery — no floor warehouse matched this invoice number. No actions are available.
           </p>
         </div>
@@ -167,51 +170,62 @@ export function DeliveryDetail({ id, backHref }: DeliveryDetailProps) {
 
       <SummaryCard data={data} />
 
-      <CustomerInfoCard data={data} onSaved={handleRefetch} />
+      {/* Two-Column Stitch Workbench Split (S019_W_Deliveries): Left Manifest & Profile + Right Dispatch Execution */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className={`${isDummy ? "lg:col-span-12" : "lg:col-span-7 xl:col-span-8"} min-w-0`}>
+          <CustomerInfoCard data={data} onSaved={handleRefetch} />
 
-      <LineItemsCard lineItems={data.lineItems} />
+          <LineItemsCard lineItems={data.lineItems} />
 
-      {!isDummy && (
-        <>
-          <StockHoldCard
-            data={data}
-            deliveryId={id}
-            knownShort={stockShort}
-            onReserved={() => {
-              setStockShort([]);
-              handleRefetch();
-            }}
-          />
+          {!isDummy && (
+            <>
+              <StockHoldCard
+                data={data}
+                deliveryId={id}
+                knownShort={stockShort}
+                onReserved={() => {
+                  setStockShort([]);
+                  handleRefetch();
+                }}
+              />
 
-          {(data.status === "PENDING" || data.status === "VERIFIED") && (
-            <SelfFillLinkButton
-              deliveryId={id}
-              customerPhone={data.customerPhone}
-              customerSaved={customerSaved}
-              selfFillCompletedAt={data.selfFillCompletedAt}
-            />
+              <DeliveryDetailsCard data={data} deliveryId={id} onSaved={handleRefetch} onError={setActionError} />
+              <OutwardComplianceCard delivery={data} onDeliveryRefresh={handleRefetch} />
+            </>
           )}
+        </div>
 
-          <div className="mb-3">
-            <DetailActions
-              data={data}
-              deliveryId={id}
-              customerSaved={customerSaved}
-              templates={templates}
-              onStatusChange={handleStatusChange}
-              onRefetch={handleRefetch}
-              onStockShort={setStockShort}
-              onError={setActionError}
-              onConfirmation={setConfirmation}
-            />
+        {!isDummy && (
+          <div className="lg:col-span-5 xl:col-span-4 min-w-0 lg:sticky lg:top-20">
+            {(data.status === "PENDING" || data.status === "VERIFIED") && (
+              <SelfFillLinkButton
+                deliveryId={id}
+                customerPhone={data.customerPhone}
+                customerSaved={customerSaved}
+                selfFillCompletedAt={data.selfFillCompletedAt}
+              />
+            )}
+
+            <div className="mb-3">
+              <DetailActions
+                data={data}
+                deliveryId={id}
+                customerSaved={customerSaved}
+                templates={templates}
+                onStatusChange={handleStatusChange}
+                onRefetch={handleRefetch}
+                onStockShort={setStockShort}
+                onError={setActionError}
+                onConfirmation={setConfirmation}
+              />
+            </div>
+
+            <DeliveryDateEditor data={data} deliveryId={id} onSaved={handleRefetch} onError={setActionError} />
+            <CourierInfoCard data={data} deliveryId={id} onSaved={handleRefetch} onError={setActionError} />
+            <WhatsAppActions data={data} deliveryId={id} templates={templates} onSent={handleRefetch} />
           </div>
-
-          <DeliveryDetailsCard data={data} deliveryId={id} onSaved={handleRefetch} onError={setActionError} />
-          <DeliveryDateEditor data={data} deliveryId={id} onSaved={handleRefetch} onError={setActionError} />
-          <CourierInfoCard data={data} deliveryId={id} onSaved={handleRefetch} onError={setActionError} />
-          <WhatsAppActions data={data} deliveryId={id} templates={templates} onSent={handleRefetch} />
-        </>
-      )}
+        )}
+      </div>
 
       <ActionConfirmation
         open={!!confirmation}

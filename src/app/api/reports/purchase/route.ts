@@ -21,12 +21,25 @@ export async function GET(req: NextRequest) {
       ...(vendorId && { vendorId }),
     };
 
-    const orders = await prisma.purchaseOrder.findMany({
-      where,
-      include: {
-        vendor: { select: { id: true, name: true, code: true } },
-      },
-    });
+    const [orders, unlinkedBills] = await Promise.all([
+      prisma.purchaseOrder.findMany({
+        where,
+        include: {
+          vendor: { select: { id: true, name: true, code: true } },
+          bills: { select: { amount: true, status: true } },
+        },
+      }),
+      prisma.vendorBill.findMany({
+        where: {
+          purchaseOrderId: null,
+          billDate: { gte: dateFrom, lte: dateTo },
+          ...(vendorId && { vendorId }),
+        },
+        include: {
+          vendor: { select: { id: true, name: true, code: true } },
+        },
+      }),
+    ]);
 
     const vendorMap = new Map<string, { name: string; code: string; orderCount: number; totalAmount: number; receivedAmount: number; pendingAmount: number }>();
 
@@ -35,7 +48,10 @@ export async function GET(req: NextRequest) {
 
     for (const order of orders) {
       totalOrders++;
-      totalAmount += order.grandTotal;
+      // Since P9 PO lines omit prices (`grandTotal === 0`), use linked VendorBill amounts when present.
+      const billedTotal = order.bills.reduce((sum, b) => sum + b.amount, 0);
+      const effectiveTotal = order.grandTotal > 0 ? order.grandTotal : billedTotal;
+      totalAmount += effectiveTotal;
 
       const key = order.vendorId;
       const existing = vendorMap.get(key) || {
@@ -44,12 +60,28 @@ export async function GET(req: NextRequest) {
         orderCount: 0, totalAmount: 0, receivedAmount: 0, pendingAmount: 0,
       };
       existing.orderCount++;
-      existing.totalAmount += order.grandTotal;
-      if (order.status === "RECEIVED") {
-        existing.receivedAmount += order.grandTotal;
+      existing.totalAmount += effectiveTotal;
+      if (order.status === "RECEIVED" || (effectiveTotal > 0 && order.bills.every((b) => b.status === "PAID"))) {
+        existing.receivedAmount += effectiveTotal;
       } else if (order.status !== "CANCELLED") {
-        existing.pendingAmount += order.grandTotal;
+        existing.pendingAmount += effectiveTotal;
       }
+      vendorMap.set(key, existing);
+    }
+
+    for (const bill of unlinkedBills) {
+      totalOrders++;
+      totalAmount += bill.amount;
+      const key = bill.vendorId;
+      const existing = vendorMap.get(key) || {
+        name: bill.vendor.name,
+        code: bill.vendor.code,
+        orderCount: 0, totalAmount: 0, receivedAmount: 0, pendingAmount: 0,
+      };
+      existing.orderCount++;
+      existing.totalAmount += bill.amount;
+      if (bill.status === "PAID") existing.receivedAmount += bill.amount;
+      else existing.pendingAmount += bill.amount;
       vendorMap.set(key, existing);
     }
 

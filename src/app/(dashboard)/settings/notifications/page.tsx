@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft, Mail, Smartphone, Loader2, Check, X, AlertTriangle, RefreshCw, Trash2, Info,
+  Mail, Smartphone, Loader2, Check, X, AlertTriangle, RefreshCw, Trash2, Info,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { usePermissions } from "@/lib/use-permissions";
 import { createLogger } from "@/lib/logger";
@@ -103,20 +103,16 @@ export default function NotificationSettingsPage() {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <Link href="/settings" className="p-1 focus-ring rounded" aria-label="Back to settings">
-          <ArrowLeft className="h-4 w-4 text-slate-500" />
-        </Link>
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Notifications</h1>
-          <p className="text-[11px] text-slate-500">
-            Push notifications for staff, and the SMTP used to email purchase orders to vendors
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/settings"
+        backLabel="Settings"
+        eyebrow="Alerts & Messaging"
+        title="Notifications"
+        subtitle="Push notifications for staff, and the SMTP used to email purchase orders to vendors"
+      />
 
-      <div role="tablist" aria-label="Channel" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+      <div role="tablist" aria-label="Channel" className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
         <TabButton active={tab === "EMAIL"} onClick={() => setTab("EMAIL")} icon={Mail} label="Email (PO sending)" />
         <TabButton active={tab === "PUSH"} onClick={() => setTab("PUSH")} icon={Smartphone} label="Push" />
       </div>
@@ -131,7 +127,7 @@ export default function NotificationSettingsPage() {
       <EventsTable events={events} canEdit={canEdit} onSaved={setEvents} />
 
       {!canEdit && (
-        <p className="text-[10px] text-slate-400 text-center">
+        <p className="text-xs text-slate-400 text-center">
           You can view these settings but not change them.
         </p>
       )}
@@ -150,11 +146,11 @@ function TabButton({
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`min-h-[44px] rounded-lg text-sm font-medium flex items-center justify-center gap-1.5 focus-ring transition-colors ${
-        active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+      className={`min-h-[44px] sm:min-h-[38px] rounded-md text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 focus-ring transition-colors ${
+        active ? "bg-[#185ad8] text-white" : "text-slate-600 hover:text-slate-900"
       }`}
     >
-      <Icon className="h-4 w-4" />
+      <Icon className="h-4 w-4" aria-hidden="true" />
       {label}
     </button>
   );
@@ -342,12 +338,12 @@ function EmailTab({ config, canEdit, onConfigChange, refreshConfig }: TabProps) 
         </p>
 
         {/* Test SMTP Section */}
-        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5 space-y-3">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-3">
           <div>
-            <p className="text-xs font-semibold text-indigo-950 flex items-center gap-1.5">
-              <Mail className="h-3.5 w-3.5 text-indigo-600" /> Test SMTP Connection & Delivery
+            <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <Mail className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" /> Test SMTP Connection &amp; Delivery
             </p>
-            <p className="text-[11px] text-indigo-700 mt-0.5">
+            <p className="text-[11px] text-slate-500 mt-0.5">
               Type any recipient email address and test sending directly through your configured SMTP credentials.
             </p>
           </div>
@@ -359,9 +355,12 @@ function EmailTab({ config, canEdit, onConfigChange, refreshConfig }: TabProps) 
                 type="email"
                 value={testToEmail}
                 onChange={(ev) => setTestToEmail(ev.target.value)}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 placeholder="recipient@example.com"
                 disabled={!canEdit || busy}
-                className="mt-1 h-10 bg-white text-sm"
+                className="mt-1 min-h-[44px] sm:min-h-[38px] bg-white text-sm"
               />
             </div>
 
@@ -373,7 +372,7 @@ function EmailTab({ config, canEdit, onConfigChange, refreshConfig }: TabProps) 
                 onChange={(ev) => setTestMessage(ev.target.value)}
                 placeholder="BCH Ops — SMTP verification test message"
                 disabled={!canEdit || busy}
-                className="mt-1 h-10 bg-white text-sm"
+                className="mt-1 min-h-[44px] sm:min-h-[38px] bg-white text-sm"
               />
             </div>
           </div>
@@ -381,11 +380,11 @@ function EmailTab({ config, canEdit, onConfigChange, refreshConfig }: TabProps) 
           <Button
             type="button"
             variant="outline"
-            className="min-h-[40px] text-xs font-semibold border-indigo-300 text-indigo-700 bg-white hover:bg-indigo-50 shadow-sm"
+            className="min-h-[44px] sm:min-h-[38px] text-xs font-semibold border-slate-300 text-slate-800 bg-white hover:bg-slate-100"
             onClick={() => void runTest()}
             disabled={busy || !testToEmail.trim()}
           >
-            {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Mail className="h-3.5 w-3.5 mr-1.5" />}
+            {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden="true" /> : <Mail className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />}
             {testing ? "Sending test email..." : "Send test email"}
           </Button>
         </div>
@@ -817,10 +816,10 @@ function StatusLine({
         {enabled !== undefined && (
           <Badge variant={enabled ? "info" : "default"}>{enabled ? "Enabled" : "Disabled"}</Badge>
         )}
-        <span>Last tested: {lastTestedAt ? fmtDate(lastTestedAt) : "never"}</span>
+        <span className="tabular-nums">Last tested: {lastTestedAt ? fmtDate(lastTestedAt) : "never"}</span>
       </div>
       {lastTestError && (
-        <div className="text-[11px] text-red-800 bg-red-50 border border-red-200 rounded-xl p-3 break-words">
+        <div className="text-[11px] text-red-800 bg-red-50 border border-red-200 rounded-lg p-3 break-words">
           <strong>Last test failed:</strong> {lastTestError}
         </div>
       )}
@@ -832,7 +831,7 @@ function NoticeBox({ notice }: { notice: Notice }) {
   if (!notice) return null;
   return (
     <div
-      className={`text-[11px] rounded-xl p-3 border ${
+      className={`text-[11px] rounded-lg p-3 border ${
         notice.ok ? "text-green-800 bg-green-50 border-green-200" : "text-red-800 bg-red-50 border-red-200"
       }`}
     >
@@ -844,11 +843,11 @@ function NoticeBox({ notice }: { notice: Notice }) {
 function TestOutcome({ result }: { result: TestSendResult | null }) {
   if (!result) return null;
   return (
-    <div className="flex items-start gap-2 text-[11px] rounded-xl p-3 border bg-slate-50 border-slate-200">
+    <div className="flex items-start gap-2 text-[11px] rounded-lg p-3 border bg-slate-50 border-slate-200">
       {result.ok ? (
-        <Check className="h-3.5 w-3.5 text-green-600 shrink-0 mt-0.5" />
+        <Check className="h-3.5 w-3.5 text-green-600 shrink-0 mt-0.5" aria-hidden="true" />
       ) : (
-        <X className="h-3.5 w-3.5 text-red-600 shrink-0 mt-0.5" />
+        <X className="h-3.5 w-3.5 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
       )}
       <div className="min-w-0">
         <p className="font-medium text-slate-900">{result.ok ? "Test message sent" : "Test failed"}</p>
@@ -870,9 +869,10 @@ function Field({
   inputMode?: "text" | "numeric" | "email";
   autoComplete?: string;
 }) {
+  const isProse = label === "From name";
   return (
     <div className="min-w-0">
-      <label className="text-[11px] text-slate-500">{label}</label>
+      <label className="text-[11px] font-medium text-slate-600">{label}</label>
       <Input
         type={type}
         value={value}
@@ -881,7 +881,10 @@ function Field({
         disabled={disabled}
         inputMode={inputMode}
         autoComplete={autoComplete}
-        className="mt-1 h-11 text-sm"
+        autoCorrect={isProse ? undefined : "off"}
+        autoCapitalize={isProse ? undefined : "none"}
+        spellCheck={isProse ? undefined : false}
+        className={`mt-1 min-h-[44px] sm:min-h-[38px] text-sm ${inputMode === "numeric" ? "tabular-nums" : ""}`}
       />
     </div>
   );
@@ -908,7 +911,7 @@ function Toggle({
       <span
         aria-hidden
         className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-slate-900" : "bg-slate-300"
+          checked ? "bg-[#11633e]" : "bg-slate-300"
         }`}
       >
         <span

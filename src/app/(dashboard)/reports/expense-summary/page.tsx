@@ -9,12 +9,11 @@
 // Loads when the filters change and when someone taps Retry. No polling.
 
 import { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { DateFilter, type DateRangeKey } from "@/components/date-filter";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import { usePermissions } from "@/lib/use-permissions";
@@ -123,17 +122,19 @@ function ExpenseSummaryScreen() {
   const shown = !loading && !error ? data : null;
 
   return (
-    <div>
-      <div className="mb-3 flex items-center gap-3">
-        <Link href="/reports" aria-label="Back to reports" className="-ml-2 rounded-lg p-2 hover:bg-slate-100 focus-ring">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <h1 className="text-lg font-bold text-slate-900">Expense Summary</h1>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/reports"
+        backLabel="Reports"
+        eyebrow="Financial Analytics"
+        title="Expense Summary"
+        subtitle="Group and drill into expenses by who paid, store location, and category"
+      />
 
-      <DateFilter value={filters.range} onChange={onDateChange} className="mb-3" />
-
-      <FilterBar filters={filters} options={data?.options ?? null} labelFor={labelFor} onChange={update} />
+      <search className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-3">
+        <DateFilter value={filters.range} onChange={onDateChange} />
+        <FilterBar filters={filters} options={data?.options ?? null} labelFor={labelFor} onChange={update} />
+      </search>
 
       {error && <ErrorBanner message={error} onRetry={() => setReloadKey((k) => k + 1)} />}
 

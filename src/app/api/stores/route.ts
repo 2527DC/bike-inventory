@@ -45,6 +45,7 @@ export async function GET() {
         // why this route stays requireAuth (see the comment above).
         gstin: true,
         stateCode: true,
+        zohoOrganizationId: true,
         sortOrder: true,
         warehouses: {
           where: { isActive: true },
@@ -93,6 +94,7 @@ export async function POST(req: NextRequest) {
         // an empty string would satisfy a "has a GSTIN" check while carrying no number.
         gstin: data.gstin?.trim().toUpperCase() || null,
         stateCode: data.stateCode?.trim() || null,
+        zohoOrganizationId: data.zohoOrganizationId?.trim() || null,
       },
       // The retired Store.invoicePrefix column is not echoed back (plan 1609, T1).
       omit: { invoicePrefix: true },

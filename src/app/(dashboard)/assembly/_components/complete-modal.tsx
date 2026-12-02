@@ -23,6 +23,7 @@ export function CompleteModal({ task, onClose, onCompleted }: CompleteModalProps
   const [destinationBinId, setDestinationBinId] = useState<string>("");
   const [availableBins, setAvailableBins] = useState<Bin[]>([]);
   const [completing, setCompleting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load the warehouse's bins when the modal opens.
@@ -47,18 +48,26 @@ export function CompleteModal({ task, onClose, onCompleted }: CompleteModalProps
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => setPhotoDataUrl(reader.result as string);
+    reader.onload = () => {
+      setPhotoDataUrl(reader.result as string);
+      setErrorMsg("");
+    };
     reader.onerror = () => log.warn("photo read failed", { taskId: task.id });
     reader.readAsDataURL(file);
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!photoDataUrl.trim()) {
+      setErrorMsg("A build photo is required to complete assembly.");
+      return;
+    }
     setCompleting(true);
+    setErrorMsg("");
     const { error, status } = await apiTry(`/api/assembly/tasks/${task.id}/complete`, {
       method: "POST",
       json: {
-        photoUrl: photoDataUrl || undefined,
+        photoUrl: photoDataUrl,
         destinationBinId: destinationBinId || undefined,
         frameNumber: frameNumber.trim() || undefined,
       },
@@ -66,7 +75,7 @@ export function CompleteModal({ task, onClose, onCompleted }: CompleteModalProps
     setCompleting(false);
     if (error) {
       log.error("complete failed", { taskId: task.id, status });
-      alert(error);
+      setErrorMsg(error);
       return;
     }
     onCompleted(task.unit.unitCode);
@@ -148,6 +157,12 @@ export function CompleteModal({ task, onClose, onCompleted }: CompleteModalProps
               ))}
             </select>
           </div>
+
+          {errorMsg && (
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+              {errorMsg}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button size="sm" type="button" variant="outline" onClick={onClose} className="min-h-[44px]">

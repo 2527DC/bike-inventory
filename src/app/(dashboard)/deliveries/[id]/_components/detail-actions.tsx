@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Truck, Package } from "lucide-react";
+import { CheckCircle2, Truck, Package, AlertTriangle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { usePermissions } from "@/lib/use-permissions";
 import { DeliveryData, StockShortLine, isOutstationDelivery } from "./types";
@@ -77,6 +77,16 @@ export function DetailActions({
 
   return (
     <div className="space-y-2">
+      {/* Non-blocking accessory / charger packing reminder before handover or dispatch (Q7) */}
+      {(data.status === "PENDING" || data.status === "VERIFIED" || data.status === "SCHEDULED" || data.status === "PACKED") && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" aria-hidden="true" />
+          <span>
+            <strong>Accessory Check:</strong> Verify charger, bell, stand, mudguards &amp; promised accessories are packed before dispatch/handover.
+          </span>
+        </div>
+      )}
+
       {/* Flag Banner + Flag button */}
       <FlagSection
         data={data}
@@ -203,15 +213,34 @@ export function DetailActions({
         </div>
       )}
 
-      {/* Inside Bangalore: SCHEDULED -> DELIVERED directly */}
+      {/* Inside Bangalore: SCHEDULED -> OUT_FOR_DELIVERY / Batch Dispatch / DELIVERED (INV-050, INV-053) */}
       {data.status === "SCHEDULED" && !isOuts && !showHandover && (
-        <button
-          onClick={() => setShowHandover("DELIVERED")}
-          disabled={actionLoading}
-          className="w-full flex items-center justify-center gap-2 bg-green-600 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
-        >
-          <CheckCircle2 className="h-4 w-4" /> Mark Delivered
-        </button>
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <button
+              onClick={() => handleStatusUpdate("OUT_FOR_DELIVERY")}
+              disabled={actionLoading || blockedByApproval}
+              title={dispatchTitle}
+              className="flex-1 flex items-center justify-center gap-2 bg-orange-600 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
+            >
+              <Truck className="h-4 w-4" /> Out for Delivery
+            </button>
+            <button
+              onClick={() => router.push(`/deliveries/dispatch?select=${encodeURIComponent(deliveryId)}`)}
+              disabled={actionLoading}
+              className="flex-1 flex items-center justify-center gap-2 bg-blue-600 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
+            >
+              <Truck className="h-4 w-4" /> Batch Dispatch
+            </button>
+          </div>
+          <button
+            onClick={() => setShowHandover("DELIVERED")}
+            disabled={actionLoading}
+            className="w-full flex items-center justify-center gap-2 bg-green-600 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
+          >
+            <CheckCircle2 className="h-4 w-4" /> Mark Delivered
+          </button>
+        </div>
       )}
 
       {/* Outstation: SCHEDULED -> dispatch form */}
@@ -311,7 +340,7 @@ export function DetailActions({
         <button
           onClick={() => handleStatusUpdate("PENDING")}
           disabled={actionLoading}
-          className="w-full bg-slate-900 text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium disabled:opacity-50"
+          className="w-full bg-[#185ad8] hover:bg-[#1047b3] text-white py-2.5 min-h-[48px] rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
         >
           Resolve Flag
         </button>

@@ -56,6 +56,27 @@ export async function POST(
     if (task.status === "COMPLETED") {
       return errorResponse("Task is already completed", 400);
     }
+    if (task.status === "CANCELLED" || !["PENDING", "IN_PROGRESS", "ON_HOLD"].includes(task.status)) {
+      log.warn("complete refused: task cancelled or not open", { taskId: id, status: task.status });
+      return errorResponse("Cannot complete a cancelled assembly task", 400);
+    }
+    if (["SOLD", "LOST", "RESET", "TRANSFERRED", "ASSEMBLED"].includes(task.unit.status)) {
+      log.warn("complete refused: unit no longer buildable", {
+        taskId: id,
+        unitId: task.unitId,
+        unitStatus: task.unit.status,
+      });
+      return errorResponse(
+        `Cannot complete assembly: cycle ${task.unit.unitCode} is already ${task.unit.status.toLowerCase()}`,
+        409
+      );
+    }
+
+    const finalPhotoUrl = photoUrl?.trim() || task.photoUrl?.trim() || "";
+    if (!finalPhotoUrl) {
+      log.warn("complete refused: photo required", { taskId: id, userId: user.id });
+      return errorResponse("A build photo is required to complete assembly", 400);
+    }
 
     // Calculate final hold seconds if it was ON_HOLD
     let finalHoldAdd = 0;
@@ -66,23 +87,29 @@ export async function POST(
     const completedAt = new Date();
 
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Mark AssemblyTask completed
-      const updatedTask = await tx.assemblyTask.update({
-        where: { id },
+      // 1. Claim AssemblyTask completion atomically so a concurrent cancel or double-submit cannot pass
+      const taskClaim = await tx.assemblyTask.updateMany({
+        where: { id, status: { in: ["PENDING", "IN_PROGRESS", "ON_HOLD"] } },
         data: {
           status: "COMPLETED",
           completedAt,
-          photoUrl: photoUrl || task.photoUrl || null,
+          photoUrl: finalPhotoUrl,
           notes: notes?.trim() || task.notes,
           holdStartedAt: null,
           totalHoldSeconds: { increment: finalHoldAdd },
         },
       });
+      if (taskClaim.count !== 1) {
+        throw new Error("Assembly task is no longer open for completion.");
+      }
 
-      // 2. Update InventoryUnit
+      // 2. Update InventoryUnit only if still live and unbuilt (never revive a SOLD/LOST/TRANSFERRED unit)
       const targetBinId = destinationBinId || task.unit.binId;
-      await tx.inventoryUnit.update({
-        where: { id: task.unitId },
+      const unitClaim = await tx.inventoryUnit.updateMany({
+        where: {
+          id: task.unitId,
+          status: { in: ["RECEIVED", "PUT_AWAY", "ASSIGNED", "IN_ASSEMBLY", "RESERVED", "RETURNED", "DAMAGED"] },
+        },
         data: {
           status: "ASSEMBLED",
           assembledById: task.assignedToId,
@@ -92,6 +119,11 @@ export async function POST(
           binId: targetBinId,
         },
       });
+      if (unitClaim.count !== 1) {
+        throw new Error(`Cycle ${task.unit.unitCode} is no longer in a buildable state.`);
+      }
+
+      const updatedTask = await tx.assemblyTask.findUniqueOrThrow({ where: { id } });
 
       // 3. If relocated to a destination bin, log movement
       if (destinationBinId && destinationBinId !== task.unit.binId) {
@@ -116,7 +148,7 @@ export async function POST(
           assemblyType: task.level,
           bikeModel: task.unit.product.name,
           notes: `Build completed on Assembly Line (${task.unit.unitCode})`,
-          photos: photoUrl ? [photoUrl] : [],
+          photos: [finalPhotoUrl],
           createdAt: completedAt,
         },
       });

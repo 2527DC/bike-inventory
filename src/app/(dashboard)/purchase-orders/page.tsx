@@ -8,6 +8,7 @@ import { Plus, ShoppingCart, Search, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { ExportButtons } from "@/components/export-buttons";
 import { DesktopTable } from "@/components/desktop-table";
 import { exportToExcel, exportToPDF, type ExportColumn } from "@/lib/export";
@@ -19,6 +20,8 @@ import { apiTry } from "@/lib/api-client";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { usePermissions } from "@/lib/use-permissions";
 import { ReorderTab } from "./_components/reorder-tab";
+import { InvoiceReviewModal } from "./new/_components/invoice-review-modal";
+import type { VendorOption } from "./new/_components/vendor-section";
 
 const PO_COLUMNS: ExportColumn[] = [
   { header: "PO Number", key: "poNumber" },
@@ -95,6 +98,14 @@ function PurchaseOrdersScreen() {
   const mayOrders = canView("purchase_orders");
   const mayReorder = canView("reorder");
 
+  const [vendors, setVendors] = useState<VendorOption[]>([]);
+
+  useEffect(() => {
+    apiTry<VendorOption[]>("/api/vendors?limit=500").then(({ data }) => {
+      if (data) setVendors(data);
+    });
+  }, []);
+
   const requested: TabKey = searchParams.get("tab") === "reorder" ? "reorder" : "orders";
   const tab: TabKey =
     requested === "reorder"
@@ -110,21 +121,33 @@ function PurchaseOrdersScreen() {
   ];
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-lg font-bold text-slate-900">Purchase Orders</h1>
-        <Link href="/purchase-orders/new">
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
-            <Plus className="h-4 w-4 mr-1" /> New PO
-          </Button>
-        </Link>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        eyebrow="Procurement"
+        title="Purchase Orders"
+        subtitle="Raise supplier purchase orders, extract vendor tax invoices with AI, and manage reorder queues."
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <InvoiceReviewModal
+              vendors={vendors}
+              onSuccess={() => {
+                window.location.reload();
+              }}
+            />
+            <Link href="/purchase-orders/new">
+              <Button variant="primary" size="md" className="min-h-[44px]">
+                <Plus className="h-4 w-4 mr-1" /> New PO
+              </Button>
+            </Link>
+          </div>
+        }
+      />
 
       {/* Top tab bar — the assembly/page.tsx pattern. Only when both tabs are granted; with one,
           the bar would be a single button that does nothing. Scrolls sideways on a phone. */}
       {tabs.length > 1 && (
-        <div className="-mx-1 overflow-x-auto px-1 mb-3">
-          <div role="tablist" aria-label="Purchase order views" className="flex min-w-max gap-1 rounded-xl bg-slate-100 p-1">
+        <div className="overflow-x-auto scrollbar-hide">
+          <div role="tablist" aria-label="Purchase order views" className="inline-flex min-w-max gap-1 rounded-lg border border-slate-200 bg-white p-1">
             {tabs.map((t) => {
               const Icon = t.icon;
               const selected = tab === t.key;
@@ -135,8 +158,10 @@ function PurchaseOrdersScreen() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => selectTab(t.key)}
-                  className={`flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-semibold transition-all focus-ring ${
-                    selected ? "bg-white text-blue-700 shadow-xs" : "text-slate-600 hover:text-slate-900"
+                  className={`relative flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-md px-4 text-xs font-semibold transition-colors focus-ring ${
+                    selected
+                      ? "bg-[#185ad8] text-white after:content-[''] after:absolute after:inset-x-3 after:bottom-1 after:border-b-2 after:border-white/80"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -204,35 +229,39 @@ function OrdersTab() {
   }, [query, requestKey]);
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-3">
-        <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input
-            placeholder="Search PO number or vendor..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+    <div className="space-y-3">
+      <search aria-label="Search and filter purchase orders" className="space-y-2.5">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Input
+              placeholder="Search PO number or vendor..."
+              value={search}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 min-h-[44px]"
+            />
+          </div>
+          <ExportButtons
+            onExcel={() => exportToExcel(orders as unknown as Record<string, unknown>[], PO_COLUMNS, "purchase-orders")}
+            onPDF={() => exportToPDF("Purchase Orders", orders as unknown as Record<string, unknown>[], PO_COLUMNS, "purchase-orders")}
           />
         </div>
-        <ExportButtons
-          onExcel={() => exportToExcel(orders as unknown as Record<string, unknown>[], PO_COLUMNS, "purchase-orders")}
-          onPDF={() => exportToPDF("Purchase Orders", orders as unknown as Record<string, unknown>[], PO_COLUMNS, "purchase-orders")}
-        />
-      </div>
 
-      <FilterSheet
-        className="mb-4"
-        dateValue={dateFilter}
-        onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
-        groups={[{
-          label: "Status",
-          value: statusFilter,
-          defaultValue: "ALL",
-          options: STATUS_FILTERS.map((s) => ({ key: s, label: s === "ALL" ? "All" : statusLabel(s) })),
-          onChange: (key) => setStatusFilter(key),
-        }]}
-      />
+        <FilterSheet
+          dateValue={dateFilter}
+          onDateChange={(key, from, to) => { setDateFilter(key); setDateFrom(from); setDateTo(to); }}
+          groups={[{
+            label: "Status",
+            value: statusFilter,
+            defaultValue: "ALL",
+            options: STATUS_FILTERS.map((s) => ({ key: s, label: s === "ALL" ? "All" : statusLabel(s) })),
+            onChange: (key) => setStatusFilter(key),
+          }]}
+        />
+      </search>
 
       {!loading && loadError && (
         <div className="mb-3">

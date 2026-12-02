@@ -3,11 +3,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { usePermissions } from "@/lib/use-permissions";
 import { useRouter } from "next/navigation";
-import { Loader2, AlertTriangle, Check, Search, IndianRupee } from "lucide-react";
+import { Loader2, AlertTriangle, Check, Search, IndianRupee, Package, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 
 interface PriceCheckItem {
   productId: string;
@@ -67,7 +68,7 @@ export default function PriceCorrectionPage() {
     // Wait for the grants before deciding. Redirecting while permsLoading is true bounces
     // every user off the page on first paint, including those who may open it.
     if (permsLoading) return;
-    if (!canView("stock")) {
+    if (!canView("stock") || !canView("cost_price")) {
       router.replace("/more");
       return;
     }
@@ -134,84 +135,106 @@ export default function PriceCorrectionPage() {
     : items;
 
   if (permsLoading) return null;
-  if (!canView("stock")) return null;
+  if (!canView("stock") || !canView("cost_price")) return null;
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-bold text-slate-900">Price Correction</h1>
+    <div className="space-y-4 pb-8">
+      <WorkbenchHeader
+        eyebrow="Stock & Inventory · Cost Reconciliation"
+        title="Price Correction"
+        backHref="/stock"
+        backLabel="Stock & inventory"
+        subtitle="Compare live catalog cost prices against the latest vendor bill rates."
+      />
 
-      {/* Summary Card */}
+      {/* KPI Strip */}
       {summary && (
-        <Card className={summary.mismatchCount > 0 ? "border-orange-300 bg-orange-50" : "border-green-300 bg-green-50"}>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-1">
-              {summary.mismatchCount > 0 ? (
-                <AlertTriangle className="h-5 w-5 text-orange-600" />
-              ) : (
-                <Check className="h-5 w-5 text-green-600" />
-              )}
-              <span className="font-semibold text-sm">
-                {summary.mismatchCount > 0
-                  ? `${summary.mismatchCount} items with price mismatch`
-                  : "All prices match"}
-              </span>
-            </div>
-            {summary.mismatchCount > 0 && (
-              <p className="text-xs text-slate-600 ml-7">
-                Total impact: <span className="font-bold text-orange-700">₹{summary.totalImpact.toLocaleString("en-IN")}</span>
-              </p>
-            )}
-            <p className="text-xs text-slate-500 ml-7 mt-1">
-              {summary.totalChecked} active items checked
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Controls */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <Input
-            placeholder="Search by name or SKU..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-9 text-sm"
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <KpiTile
+            label="Items Checked"
+            value={summary.totalChecked.toLocaleString("en-IN")}
+            hint="Active SKUs with stock"
+            icon={<Package className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Price Mismatches"
+            value={summary.mismatchCount.toLocaleString("en-IN")}
+            hint={summary.mismatchCount > 0 ? "App vs last bill rate" : "All prices match"}
+            tone={summary.mismatchCount > 0 ? "danger" : "success"}
+            icon={summary.mismatchCount > 0 ? <AlertTriangle className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Total Impact"
+            value={`₹${summary.totalImpact.toLocaleString("en-IN")}`}
+            hint="Valuation delta"
+            tone={summary.mismatchCount > 0 ? "warning" : "neutral"}
+            icon={<IndianRupee className="h-4 w-4" />}
+            className="col-span-2 sm:col-span-1"
           />
         </div>
-      </div>
+      )}
 
-      <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={mismatchOnly}
-          onChange={(e) => setMismatchOnly(e.target.checked)}
-          className="rounded border-slate-300"
-        />
-        Show mismatches only
-      </label>
+      {/* Search & Filter Controls */}
+      <search aria-label="Search and filter price mismatches" className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="relative flex-1">
+          <label htmlFor="price-check-search" className="sr-only">
+            Search by product name or SKU
+          </label>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+          <Input
+            id="price-check-search"
+            name="search"
+            type="search"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Search by name or SKU…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 pr-9 min-h-[44px] lg:min-h-[40px] bg-white border-slate-200 rounded-lg text-sm"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 focus-ring rounded"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <label className="inline-flex items-center gap-2.5 min-h-[44px] lg:min-h-[40px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={mismatchOnly}
+            onChange={(e) => setMismatchOnly(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 accent-slate-900"
+          />
+          <span>Show mismatches only</span>
+        </label>
+      </search>
 
       {/* Loading */}
       {loading && (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+        <div className="flex justify-center py-12 rounded-lg border border-slate-200 bg-white">
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-hidden="true" />
         </div>
       )}
 
       {/* Empty state */}
       {!loading && filteredItems.length === 0 && (
-        <div className="text-center py-12">
-          <IndianRupee className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-500">
-            {mismatchOnly
-              ? "No price mismatches found"
-              : "No products with stock"}
+        <div className="rounded-lg border border-slate-200 bg-white text-center py-12 px-4">
+          <IndianRupee className="h-10 w-10 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-600">
+            {mismatchOnly ? "No price mismatches found" : "No products with stock"}
           </p>
         </div>
       )}
 
       {/* Product List */}
-      {!loading && (
+      {!loading && filteredItems.length > 0 && (
         <div className="space-y-2">
           {filteredItems.map((item) => {
             const isEditing = editingId === item.productId;
@@ -220,69 +243,65 @@ export default function PriceCorrectionPage() {
             return (
               <Card
                 key={item.productId}
-                className={
-                  item.isMismatch
-                    ? "border-orange-300 border-l-4 border-l-orange-500"
-                    : "border-slate-200"
-                }
+                className={`rounded-lg shadow-none bg-white border-slate-200 border-l-4 ${
+                  item.isMismatch ? "border-l-red-600" : "border-l-green-600"
+                }`}
               >
-                <CardContent className="p-3 space-y-2">
+                <CardContent className="p-3.5 space-y-2.5">
                   {/* Row 1: Name + SKU */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-slate-900 truncate">
+                      <p className="text-sm font-semibold text-slate-900 truncate">
                         {item.productName}
                       </p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-xs text-slate-500">{item.sku}</span>
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                        <span className="font-mono text-xs text-slate-600">{item.sku}</span>
                         {item.binName && (
-                          <Badge variant="default" className="text-[10px] px-1.5 py-0">
+                          <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
                             {item.binName}
-                          </Badge>
+                          </span>
                         )}
                       </div>
                     </div>
-                    <Badge
-                      variant="default"
-                      className="shrink-0 text-xs"
-                    >
+                    <Badge variant="default" className="shrink-0 text-xs tabular-nums">
                       Qty: {item.currentStock}
                     </Badge>
                   </div>
 
                   {/* Row 2: Prices */}
-                  <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 border border-slate-100 p-2.5 text-xs tabular-nums">
                     <div>
-                      <p className="text-slate-500">App Price</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">App Price</p>
                       <button
+                        type="button"
                         onClick={() => {
                           if (!isEditing) {
                             setEditingId(item.productId);
                             setEditValue(item.appCostPrice.toString());
                           }
                         }}
-                        className="font-semibold text-slate-900 hover:text-blue-600 hover:underline transition-colors"
+                        className="mt-0.5 min-h-[32px] inline-flex items-center font-bold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-blue-700 hover:decoration-blue-600 transition-colors cursor-pointer"
                       >
                         ₹{item.appCostPrice.toLocaleString("en-IN")}
                       </button>
                     </div>
                     <div>
-                      <p className="text-slate-500">Bill Price</p>
-                      <p className="font-semibold text-slate-900">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Bill Price</p>
+                      <p className="mt-0.5 min-h-[32px] inline-flex items-center font-semibold text-slate-900">
                         {item.lastBillPrice !== null
                           ? `₹${item.lastBillPrice.toLocaleString("en-IN")}`
                           : "—"}
                       </p>
                     </div>
-                    <div>
-                      <p className="text-slate-500">Difference</p>
+                    <div className="text-right">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Difference</p>
                       <p
-                        className={`font-semibold ${
+                        className={`mt-0.5 min-h-[32px] inline-flex items-center justify-end font-bold ${
                           item.isMismatch
                             ? item.difference! > 0
-                              ? "text-red-600"
-                              : "text-orange-600"
-                            : "text-green-600"
+                              ? "text-red-700"
+                              : "text-amber-700"
+                            : "text-green-700"
                         }`}
                       >
                         {item.difference !== null
@@ -294,12 +313,15 @@ export default function PriceCorrectionPage() {
 
                   {/* Row 3: Impact + Bill ref */}
                   {item.isMismatch && (
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500">
-                        Impact: <span className="font-semibold text-orange-700">₹{Math.abs(item.totalImpact || 0).toLocaleString("en-IN")}</span>
+                    <div className="flex items-center justify-between text-xs tabular-nums">
+                      <span className="text-slate-600">
+                        Impact:{" "}
+                        <span className="font-bold text-red-700">
+                          ₹{Math.abs(item.totalImpact || 0).toLocaleString("en-IN")}
+                        </span>
                       </span>
                       {item.lastBillNo && (
-                        <span className="text-slate-400 truncate ml-2">
+                        <span className="text-slate-500 truncate ml-2 font-mono text-[11px]">
                           Bill: {item.lastBillNo}
                           {item.lastBillDate && ` (${item.lastBillDate})`}
                         </span>
@@ -309,18 +331,22 @@ export default function PriceCorrectionPage() {
 
                   {/* Inline Edit */}
                   {isEditing && (
-                    <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
-                      <span className="text-xs text-slate-500 shrink-0">New price:</span>
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200">
+                      <label htmlFor={`edit-price-${item.productId}`} className="text-xs font-semibold text-slate-700 shrink-0">
+                        New cost price:
+                      </label>
                       <Input
+                        id={`edit-price-${item.productId}`}
                         type="number"
                         step="0.01"
                         min="0"
+                        inputMode="decimal"
                         value={editValue}
                         onChange={(e) => setEditValue(e.target.value)}
-                        className="h-8 text-sm w-28"
+                        className="min-h-[44px] sm:min-h-[36px] text-sm w-32 tabular-nums"
                         autoFocus
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") handleSave(item.productId);
+                          if (e.key === "Enter") void handleSave(item.productId);
                           if (e.key === "Escape") {
                             setEditingId(null);
                             setEditValue("");
@@ -332,21 +358,24 @@ export default function PriceCorrectionPage() {
                           requireFeature("stock", "edit"). Seeing the mismatch list and
                           correcting a price are separate permissions. */}
                       <Button
+                        type="button"
                         size="sm"
-                        className="h-8 px-3 text-xs"
-                        onClick={() => handleSave(item.productId)}
+                        variant="success"
+                        className="min-h-[44px] sm:min-h-[36px] px-3.5 text-xs"
+                        onClick={() => void handleSave(item.productId)}
                         disabled={isSaving || !editValue || !canEdit("stock")}
                       >
                         {isSaving ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
                           "Save"
                         )}
                       </Button>
                       <Button
+                        type="button"
                         size="sm"
-                        variant="ghost"
-                        className="h-8 px-2 text-xs"
+                        variant="outline"
+                        className="min-h-[44px] sm:min-h-[36px] px-3 text-xs"
                         onClick={() => {
                           setEditingId(null);
                           setEditValue("");

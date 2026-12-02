@@ -84,13 +84,13 @@ export function UnitFilterBar({ filters, options, selectedProduct, onChange, sho
 
       {filters.productId && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-indigo-50 py-1 pl-3 pr-1 text-xs font-semibold text-indigo-800 ring-1 ring-indigo-100">
+          <span className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[#e9f1ff] py-1 pl-3 pr-1 text-xs font-semibold text-[#1852ba] ring-1 ring-[#d6e4ff]">
             Model: {selectedProduct ? selectedProduct.name : "selected product"}
             <button
               type="button"
               onClick={() => set({ productId: "" })}
               aria-label="Clear model filter"
-              className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-indigo-100"
+              className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#dbe7ff]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

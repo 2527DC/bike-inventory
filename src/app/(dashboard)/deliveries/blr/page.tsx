@@ -20,6 +20,8 @@ export default function BLRDeliveriesPage() {
       clientFilter={notWalkOutOrPrebooked}
       detailHref={blrDetailHref}
       emptyMessage="No Bangalore deliveries"
+      headerActionHref="/deliveries/dispatch"
+      headerActionLabel="Batch Dispatch"
     />
   );
 }

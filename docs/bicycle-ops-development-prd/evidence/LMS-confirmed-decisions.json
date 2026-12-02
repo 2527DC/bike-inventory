@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-28",
+  "confirmed_by_user": {
+    "learning_home": "Show my relevant training first; allow browsing",
+    "new_supervisor_skill_check": "Track lessons and quizzes only for now"
+  },
+  "implementation_boundary": "Preference authorises the design hierarchy. Role curriculum, recommendation rules, assignment records, deadlines and access changes remain separate functional work.",
+  "unchanged_exclusions": [
+    "Attendance",
+    "Dedicated GST pages"
+  ],
+  "external_training_links": "Owner supplied https://training.bicyclecare.in/login on 28 Nov 2026. Public name/PIN sign-in verified; authenticated Academy routes and deployed source parity are not established.",
+  "scope_clarification": "Do not add a new supervisor competency stage. Preserve existing Academy content/script review flows without changing their logic."
+}

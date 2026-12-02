@@ -2,10 +2,11 @@
 
 import { useState, useEffect, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, CreditCard, Phone, MessageSquare } from "lucide-react";
+import { CreditCard, Phone, MessageSquare } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 
 interface BillDetail {
@@ -102,72 +103,92 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     : null;
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/bills" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-bold text-slate-900 tabular-nums truncate">{bill.billNo}</h1>
-          <p className="text-xs text-slate-500 truncate">{bill.vendor.name}</p>
-          {bill.vendorBalance !== undefined && (
-            <p className={`text-xs font-medium tabular-nums ${bill.vendorBalance > 0 ? "text-red-600" : "text-green-600"}`}>
-              Balance: {formatCurrency(bill.vendorBalance)}
-            </p>
-          )}
-        </div>
-        <Badge variant={bill.status === "PAID" ? "success" : isOverdue ? "danger" : "warning"}>
-          {isOverdue ? "OVERDUE" : bill.status.replace(/_/g, " ")}
-        </Badge>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/bills"
+        backLabel="Vendor Bills"
+        eyebrow={bill.vendor.name}
+        title={<span className="tabular-nums">{bill.billNo}</span>}
+        badge={
+          <Badge variant={bill.status === "PAID" ? "success" : isOverdue ? "danger" : "warning"}>
+            {isOverdue ? "OVERDUE" : bill.status.replace(/_/g, " ")}
+          </Badge>
+        }
+        subtitle={
+          bill.vendorBalance !== undefined ? (
+            <span className={`tabular-nums font-medium ${bill.vendorBalance > 0 ? "text-red-700" : "text-green-700"}`}>
+              Vendor Running Balance: {formatCurrency(bill.vendorBalance)}
+            </span>
+          ) : undefined
+        }
+      />
 
       {/* CD Status */}
       {cdInfo && cdInfo.eligible && (
-        <div className="mb-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 flex items-center justify-between">
-          <span className="text-xs font-medium text-green-800 tabular-nums">
-            CD: {cdInfo.cdPercentage}% ({cdInfo.daysRemaining}d left)
+        <div className="rounded-lg border border-green-200 bg-green-50 px-3.5 py-2.5 flex items-center justify-between">
+          <span className="text-xs font-semibold text-green-800 tabular-nums">
+            Cash Discount Eligible: {cdInfo.cdPercentage}% ({cdInfo.daysRemaining}d remaining)
           </span>
-          <span className="text-xs text-green-600 tabular-nums">
+          <span className="text-xs font-bold text-green-700 tabular-nums">
             Save {formatCurrency(cdInfo.discountAmount || 0)}
           </span>
         </div>
       )}
       {cdInfo && !cdInfo.eligible && !cdInfo.reason && (
-        <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-          <span className="text-xs text-slate-500">CD Expired</span>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2">
+          <span className="text-xs text-slate-500">Cash Discount Window Expired</span>
         </div>
       )}
 
-      {/* Amount Card */}
-      <Card className={`mb-4 ${isOverdue ? "border-red-200 bg-red-50/50" : ""}`}>
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-slate-500">Total Amount</span>
-            <span className="text-lg font-bold text-slate-900 tabular-nums">{formatCurrency(bill.amount)}</span>
+      {/* KPI Strip */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <KpiTile label="Total Bill" value={formatCurrency(bill.amount)} tone="neutral" />
+        <KpiTile label="Paid" value={formatCurrency(bill.paidAmount)} tone="success" />
+        <KpiTile
+          label="Balance Due"
+          value={remaining > 0 ? formatCurrency(remaining) : "₹0"}
+          tone={remaining > 0 ? "danger" : "success"}
+        />
+      </div>
+
+      {/* Progress Bar & Dates Card */}
+      <Card className={isOverdue ? "border-red-200" : ""}>
+        <CardContent className="p-4 space-y-3">
+          <div>
+            <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5 tabular-nums">
+              <span>Settlement Progress</span>
+              <span className="font-semibold text-slate-800">{Math.round(paidPercent)}%</span>
+            </div>
+            <div className="w-full bg-slate-100 rounded-full h-2">
+              <div className="bg-green-600 h-2 rounded-full transition-all" style={{ width: `${paidPercent}%` }} />
+            </div>
           </div>
-          <div className="w-full bg-slate-200 rounded-full h-2 mb-2">
-            <div className="bg-green-500 h-2 rounded-full transition-all" style={{ width: `${paidPercent}%` }} />
-          </div>
-          <div className="flex justify-between text-xs">
-            <span className="text-green-600 tabular-nums">Paid: {formatCurrency(bill.paidAmount)}</span>
-            <span className={`tabular-nums ${remaining > 0 ? "text-red-600 font-medium" : "text-green-600"}`}>
-              {remaining > 0 ? `Due: ${formatCurrency(remaining)}` : "Fully Paid"}
-            </span>
+
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 text-sm">
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Bill Date</span>
+              <p className="font-semibold text-slate-900 tabular-nums mt-0.5">{new Date(bill.billDate).toLocaleDateString("en-IN")}</p>
+            </div>
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Due Date</span>
+              <p className={`font-semibold tabular-nums mt-0.5 ${isOverdue ? "text-red-700" : "text-slate-900"}`}>{appDueDate.toLocaleDateString("en-IN")}</p>
+              <p className="text-[11px] text-slate-400 tabular-nums">{bill.vendor.paymentTermDays || 30} day terms</p>
+            </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Actions */}
       {remaining > 0 && (
-        <div className="flex gap-2 mb-4">
+        <div className="flex gap-2">
           <Link href={`/payments/new?vendorId=${bill.vendorId}&billId=${bill.id}`} className="flex-1">
-            <Button className="w-full min-h-[48px] rounded-lg font-medium bg-green-600 hover:bg-green-700 text-white">
+            <Button variant="primary" className="w-full min-h-[48px] rounded-lg font-semibold">
               <CreditCard className="h-4 w-4 mr-1.5" /> Record Payment
             </Button>
           </Link>
           {whatsappLink && (
             <a href={whatsappLink} target="_blank" rel="noopener noreferrer" aria-label="Send WhatsApp reminder">
-              <Button variant="outline" className="min-h-[48px] min-w-[48px] rounded-lg text-green-600 border-green-300">
+              <Button variant="outline" className="min-h-[48px] min-w-[48px] rounded-lg text-green-700 border-green-300 hover:bg-green-50">
                 <MessageSquare className="h-4 w-4" />
               </Button>
             </a>
@@ -182,47 +203,38 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      {/* Bill Info */}
-      <Card className="mb-4">
-        <CardContent className="p-3 grid grid-cols-2 gap-2 text-sm">
-          <div>
-            <span className="text-slate-500">Bill Date</span>
-            <p className="font-semibold tabular-nums">{new Date(bill.billDate).toLocaleDateString("en-IN")}</p>
-          </div>
-          <div>
-            <span className="text-slate-500">Due Date</span>
-            <p className={`font-semibold tabular-nums ${isOverdue ? "text-red-600" : ""}`}>{appDueDate.toLocaleDateString("en-IN")}</p>
-            <p className="text-[11px] text-slate-400 tabular-nums">{bill.vendor.paymentTermDays || 30} day terms</p>
-          </div>
-        </CardContent>
-      </Card>
-
       {/* Payment History */}
-      <h2 className="text-sm font-semibold text-slate-900 mb-2">Payments ({bill.payments.length})</h2>
-      <div className="space-y-2">
-        {bill.payments.map((p) => (
-          <Card key={p.id} className="mb-2">
-            <CardContent className="p-3 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-green-700 tabular-nums">
-                  {formatCurrency(p.amount)}
-                  {p.cdDiscountAmount && p.cdDiscountAmount > 0 && (
-                    <span className="text-xs text-green-500 ml-1 tabular-nums">
-                      + {formatCurrency(p.cdDiscountAmount)} CD
-                    </span>
-                  )}
-                </p>
-                <p className="text-xs text-slate-500 tabular-nums">
-                  {p.paymentMode} | {new Date(p.paymentDate).toLocaleDateString("en-IN")}
-                  {p.referenceNo ? ` | Ref: ${p.referenceNo}` : ""}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-        {bill.payments.length === 0 && (
-          <p className="text-sm text-slate-400 text-center py-4">No payments recorded</p>
-        )}
+      <div>
+        <h2 className="text-sm font-bold text-slate-900 mb-2">Payments ({bill.payments.length})</h2>
+        <div className="space-y-2">
+          {bill.payments.map((p) => (
+            <Card key={p.id}>
+              <CardContent className="p-3.5 flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-bold text-green-700 tabular-nums">
+                    {formatCurrency(p.amount)}
+                    {p.cdDiscountAmount && p.cdDiscountAmount > 0 && (
+                      <span className="text-xs font-semibold text-green-600 ml-1.5 tabular-nums">
+                        + {formatCurrency(p.cdDiscountAmount)} CD
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-xs text-slate-500 tabular-nums mt-0.5">
+                    {p.paymentMode} · {new Date(p.paymentDate).toLocaleDateString("en-IN")}
+                    {p.referenceNo ? <span className="font-mono"> · Ref: {p.referenceNo}</span> : ""}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+          {bill.payments.length === 0 && (
+            <Card>
+              <CardContent className="py-6 text-center">
+                <p className="text-xs text-slate-400">No payments recorded against this bill</p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );

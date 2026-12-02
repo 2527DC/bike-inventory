@@ -72,6 +72,7 @@ export interface ResolvedAccess {
   roleId: string;
   roleKey: string;
   roleName: string;
+  roleHierarchyLevel: number;
   /**
    * The identity fields, so a caller does not need a SECOND read of the same User row.
    *
@@ -121,6 +122,7 @@ const EMPTY_ACCESS = (userId: string): ResolvedAccess => ({
   roleId: "",
   roleKey: "",
   roleName: "",
+  roleHierarchyLevel: 3,
   // null, not a placeholder: an inactive user is not a user with an empty name. Callers
   // test this to decide "is there anybody here", so it must be honest.
   user: null,
@@ -155,6 +157,7 @@ export const getAccess = cache(async (userId: string): Promise<ResolvedAccess> =
           key: true,
           name: true,
           isActive: true,
+          hierarchyLevel: true,
           permissions: {
             select: {
               permission: {
@@ -235,6 +238,7 @@ export const getAccess = cache(async (userId: string): Promise<ResolvedAccess> =
     roleId: user.role.id,
     roleKey: user.role.key,
     roleName: user.role.name,
+    roleHierarchyLevel: user.role.hierarchyLevel,
     user: {
       id: user.id,
       name: user.name,
@@ -247,6 +251,44 @@ export const getAccess = cache(async (userId: string): Promise<ResolvedAccess> =
     modules,
   };
 });
+
+/**
+ * Q3 3-tier approval hierarchy check:
+ *   1 = Admin / System  -> may approve any other user's work
+ *   2 = Manager         -> may approve Tier 3 Executor work only (not peer Tier 2 or Tier 1)
+ *   3 = Executor        -> may not approve Tier 1/2/3 work
+ */
+export function canApproveByHierarchy(approverLevel: number, creatorLevel: number): boolean {
+  return approverLevel <= 1 || approverLevel < creatorLevel;
+}
+
+export async function assertApprovalHierarchy(
+  approverId: string,
+  creatorId: string | null | undefined
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!creatorId) return { ok: true };
+  if (creatorId === approverId) {
+    return { ok: false, error: "Self-approval is blocked." };
+  }
+  const access = await getAccess(approverId);
+  if (access.roleHierarchyLevel <= 1) return { ok: true };
+
+  const creator = await prisma.user.findUnique({
+    where: { id: creatorId },
+    select: { role: { select: { hierarchyLevel: true } } },
+  });
+  const creatorLevel = creator?.role?.hierarchyLevel ?? 3;
+  if (!canApproveByHierarchy(access.roleHierarchyLevel, creatorLevel)) {
+    return {
+      ok: false,
+      error:
+        access.roleHierarchyLevel === 2
+          ? "Hierarchy rule: managers can only approve executor submissions; manager or admin records require administrator approval."
+          : "Hierarchy rule: your role tier cannot approve this submission.",
+    };
+  }
+  return { ok: true };
+}
 
 /** True if the user holds `action` on `moduleKey`. The only authorisation primitive. */
 export async function userCan(

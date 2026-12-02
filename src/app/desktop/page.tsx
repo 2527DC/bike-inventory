@@ -95,17 +95,17 @@ export default function DesktopDashboard() {
       <h1 className="text-xl font-bold text-slate-900">Dashboard</h1>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <Link key={kpi.label} href={kpi.href}>
+            <Link key={kpi.label} href={kpi.href} className="min-w-0">
               <div className={`rounded-xl border p-4 transition-shadow hover:shadow-md ${kpi.color}`}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider opacity-70">{kpi.label}</span>
-                  <Icon className="h-4.5 w-4.5 opacity-50" />
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider opacity-70 truncate">{kpi.label}</span>
+                  <Icon className="h-4.5 w-4.5 opacity-50 shrink-0" />
                 </div>
-                <p className="text-2xl font-bold">{kpi.value}</p>
+                <p className="text-xl xl:text-2xl font-bold tabular-nums truncate">{kpi.value}</p>
               </div>
             </Link>
           );

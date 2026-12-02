@@ -60,12 +60,12 @@ export function DeleteBinDialog({ bin, onClose, onDeleted, onMoveOut }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-      <div className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-2xl duration-200 animate-in slide-in-from-bottom-5 sm:rounded-2xl sm:zoom-in-95 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+      <div className="w-full max-w-md rounded-t-3xl bg-white p-6 shadow-2xl duration-200 animate-in slide-in-from-bottom-5 sm:rounded-2xl sm:zoom-in-95">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
             <Trash2 className="h-5 w-5 text-red-600" />
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">Delete bin {bin.code}</h2>
+              <h2 className="text-base font-bold text-slate-900">Delete bin {bin.code}</h2>
               <p className="text-[11px] text-slate-500">
                 {bin.name} · {bin.warehouse.name}
               </p>
@@ -74,7 +74,7 @@ export function DeleteBinDialog({ bin, onClose, onDeleted, onMoveOut }: Props) {
           <button
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
           >
             <X className="h-5 w-5" />
           </button>
@@ -82,12 +82,12 @@ export function DeleteBinDialog({ bin, onClose, onDeleted, onMoveOut }: Props) {
 
         <div className="mt-4 space-y-3 text-xs">
           {items > 0 ? (
-            <p className="leading-relaxed text-slate-700 dark:text-slate-300">
+            <p className="leading-relaxed text-slate-700">
               Bin <strong>{bin.code}</strong> still holds <strong>{items}</strong> item{items === 1 ? "" : "s"}. A bin
               can only be deleted when it is empty — move everything to another bin first.
             </p>
           ) : (
-            <p className="leading-relaxed text-slate-700 dark:text-slate-300">
+            <p className="leading-relaxed text-slate-700">
               Delete bin <strong>{bin.code}</strong>?{" "}
               {rules > 0 ? (
                 <>
@@ -102,7 +102,7 @@ export function DeleteBinDialog({ bin, onClose, onDeleted, onMoveOut }: Props) {
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 font-medium text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 font-medium text-red-700">
               {error}
             </div>
           )}
@@ -117,7 +117,7 @@ export function DeleteBinDialog({ bin, onClose, onDeleted, onMoveOut }: Props) {
                 variant="outline"
                 onClick={onMoveOut}
                 disabled={deleting}
-                className="h-9 gap-1.5 text-xs text-indigo-700"
+                className="h-9 gap-1.5 text-xs text-[#185ad8]"
               >
                 <ArrowRightLeft className="h-3.5 w-3.5" /> Move everything out
               </Button>

@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useCallback, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, Phone, MessageCircle, FileText, AlertTriangle } from "lucide-react";
+import { Phone, MessageCircle, FileText, AlertTriangle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { DesktopTable, type Column } from "@/components/desktop-table";
@@ -198,55 +199,49 @@ export default function CustomerReceivablesPage({
   ];
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-3">
-        <Link
-          href="/customers"
-          aria-label="Back to customers"
-          className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring"
-        >
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-bold text-slate-900 truncate">
-            {loading ? "…" : customer?.name ?? "Customer"}
-          </h1>
-          <p className="text-[11px] text-slate-500">Receivables</p>
-        </div>
-      </div>
+    <div className="space-y-3.5">
+      <WorkbenchHeader
+        backHref="/customers"
+        backLabel="Customers"
+        eyebrow="Customer Ledger"
+        title={loading ? "Loading…" : customer?.name ?? "Customer"}
+        subtitle="Open invoices, aging bands, and collection status"
+      />
 
       {error && <ErrorBanner message={error} onRetry={load} onDismiss={() => setError(null)} />}
 
       {loading ? (
         <SkeletonList />
       ) : !customer ? (
-        <div className="text-center py-12">
-          <FileText className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-500">That customer could not be loaded.</p>
-        </div>
+        <Card>
+          <CardContent className="text-center py-12">
+            <FileText className="h-8 w-8 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+            <p className="text-sm text-slate-500">That customer could not be loaded.</p>
+          </CardContent>
+        </Card>
       ) : (
         <>
           {/* ── Who, and how much ─────────────────────────────────────────────────── */}
-          <Card className="mb-3">
-            <CardContent className="p-3 flex items-start justify-between gap-3 flex-wrap">
+          <Card>
+            <CardContent className="p-4 flex items-start justify-between gap-3 flex-wrap">
               <div className="min-w-0">
                 <div className="flex items-center gap-3 flex-wrap">
                   <a
                     href={`tel:${customer.phone}`}
-                    className="flex items-center gap-1 text-sm text-slate-700 tabular-nums hover:text-slate-900 focus-ring rounded"
+                    className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 tabular-nums hover:text-blue-700 focus-ring rounded"
                   >
-                    <Phone className="h-3.5 w-3.5" />{customer.phone}
+                    <Phone className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />{customer.phone}
                   </a>
                   {customer.whatsapp && customer.whatsapp !== customer.phone && (
-                    <span className="flex items-center gap-1 text-xs text-slate-400 tabular-nums">
-                      <MessageCircle className="h-3.5 w-3.5" />{customer.whatsapp}
+                    <span className="flex items-center gap-1 text-xs text-slate-500 tabular-nums">
+                      <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />{customer.whatsapp}
                     </span>
                   )}
-                  <Badge variant="default" className="text-[10px]">
+                  <Badge variant="default">
                     {customer.type.replace("_", "-").toLowerCase()}
                   </Badge>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
+                <p className="text-xs text-slate-500 mt-1 tabular-nums">
                   {customer._count.invoices} invoice{customer._count.invoices === 1 ? "" : "s"}
                   {" · "}
                   {customer._count.payments} payment{customer._count.payments === 1 ? "" : "s"}
@@ -255,11 +250,11 @@ export default function CustomerReceivablesPage({
 
               <div className="text-right">
                 <p
-                  className={`text-xl font-bold tabular-nums ${
+                  className={`text-xl sm:text-2xl font-bold tabular-nums ${
                     customer.totalOutstanding > 0
-                      ? "text-red-600"
+                      ? "text-red-700"
                       : customer.totalOutstanding < 0
-                        ? "text-green-600"
+                        ? "text-green-700"
                         : "text-slate-300"
                   }`}
                 >
@@ -267,7 +262,7 @@ export default function CustomerReceivablesPage({
                     ? `${formatINR(Math.abs(customer.totalOutstanding))} cr`
                     : formatINR(customer.totalOutstanding)}
                 </p>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                   {customer.totalOutstanding < 0 ? "in credit" : "outstanding"}
                 </p>
               </div>
@@ -278,8 +273,8 @@ export default function CustomerReceivablesPage({
               is to issue a credit note, so it is stated rather than left as a green number
               someone has to interpret. */}
           {customer.totalOutstanding < 0 && (
-            <div className="mb-3 rounded-xl border border-green-200 bg-green-50 px-3 py-2.5 flex items-start gap-2">
-              <AlertTriangle className="h-4 w-4 text-green-700 shrink-0 mt-0.5" />
+            <div className="rounded-lg border border-green-200 border-l-4 border-l-green-600 bg-green-50 px-3.5 py-2.5 flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-green-700 shrink-0 mt-0.5" aria-hidden="true" />
               <p className="text-xs text-green-800">
                 This customer has overpaid. Reconcile the payment against an invoice, or issue
                 a credit note — an overpayment sitting on the ledger is not a collection.
@@ -289,19 +284,19 @@ export default function CustomerReceivablesPage({
 
           {/* ── Aging, only when something is actually open ────────────────────────── */}
           {open.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {BANDS.map((b) => {
                 const cell = byBand.get(b.key);
                 return (
                   <Card key={b.key} className={cell ? "" : "opacity-50"}>
-                    <CardContent className="p-2.5">
-                      <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wide">
+                    <CardContent className="p-3">
+                      <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.04em]">
                         {b.label}
                       </p>
-                      <p className={`text-sm font-bold tabular-nums ${cell ? b.tone : "text-slate-300"}`}>
+                      <p className={`text-base sm:text-lg font-bold tabular-nums mt-0.5 ${cell ? b.tone : "text-slate-300"}`}>
                         {formatINR(cell?.amount ?? 0)}
                       </p>
-                      <p className="text-[10px] text-slate-400 tabular-nums">
+                      <p className="text-[11px] text-slate-400 tabular-nums mt-0.5">
                         {cell?.count ?? 0} invoice{(cell?.count ?? 0) === 1 ? "" : "s"}
                       </p>
                     </CardContent>
@@ -313,7 +308,7 @@ export default function CustomerReceivablesPage({
 
           {/* The action the band implies, said once, for the worst band in play. */}
           {worst && (
-            <div className={`mb-3 rounded-xl px-3 py-2.5 text-xs ${worst.chip}`}>
+            <div className={`rounded-lg border border-current/20 px-3.5 py-2.5 text-xs font-medium ${worst.chip}`}>
               {worst.key === "0-30" && "Overdue up to 30 days — send a payment reminder on WhatsApp or call."}
               {worst.key === "30-60" && "Overdue past 30 days — escalate to the sales manager and stop further credit."}
               {worst.key === "60+" && "Overdue past 60 days — flag for legal or write-off review. Check the payment was not received and left unrecorded first."}
@@ -322,10 +317,12 @@ export default function CustomerReceivablesPage({
 
           {/* ── The invoices ──────────────────────────────────────────────────────── */}
           {invoices.length === 0 ? (
-            <div className="text-center py-12">
-              <FileText className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-              <p className="text-sm text-slate-500">No invoices for this customer yet.</p>
-            </div>
+            <Card>
+              <CardContent className="text-center py-12">
+                <FileText className="h-8 w-8 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+                <p className="text-sm text-slate-500">No invoices for this customer yet.</p>
+              </CardContent>
+            </Card>
           ) : (
             <>
               <DesktopTable
@@ -335,27 +332,36 @@ export default function CustomerReceivablesPage({
                 rowKey={(i) => i.id}
               />
 
-              <div className="space-y-1.5 lg:hidden">
+              <div className="space-y-2 lg:hidden">
                 {invoices.map((i) => {
                   const balance = i.amount - i.paidAmount;
                   const days = daysOverdue(i.dueDate, balance);
                   const band = BANDS.find((b) => b.key === bandOf(days))!;
                   return (
-                    <Card key={i.id}>
-                      <CardContent className="p-3">
+                    <Card
+                      key={i.id}
+                      className={`border-l-4 ${
+                        balance > 0 && days > 0
+                          ? "border-l-red-600"
+                          : balance > 0
+                            ? "border-l-amber-500"
+                            : "border-l-green-600"
+                      }`}
+                    >
+                      <CardContent className="p-3.5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="text-sm font-semibold text-slate-900">{i.invoiceNo}</p>
+                              <p className="text-sm font-semibold text-slate-900 tabular-nums">{i.invoiceNo}</p>
                               <Badge variant={statusVariant(i.status)} className="text-[10px]">
                                 {i.status.replace("_", " ").toLowerCase()}
                               </Badge>
                             </div>
-                            <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                            <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
                               Raised {fmtDate(i.invoiceDate)} · due {fmtDate(i.dueDate)}
                             </p>
                             {days > 0 && (
-                              <p className={`text-[11px] font-medium mt-0.5 ${band.tone}`}>
+                              <p className={`text-[11px] font-semibold mt-0.5 tabular-nums ${band.tone}`}>
                                 {days} day{days === 1 ? "" : "s"} late · {band.label}
                               </p>
                             )}

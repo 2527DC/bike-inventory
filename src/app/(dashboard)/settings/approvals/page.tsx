@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Loader2, Save, X } from "lucide-react";
+import { Loader2, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { usePermissions } from "@/lib/use-permissions";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -203,32 +203,35 @@ export default function ApprovalSettingsPage() {
   }
 
   return (
-    <div className="pb-8">
-      <div className="flex items-center gap-3 mb-4">
-        <Link href="/settings" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Approvals</h1>
-          <p className="text-[11px] text-slate-500">What counts as an approver error, and who is making them</p>
-        </div>
-      </div>
+    <div className="space-y-4 pb-8">
+      <WorkbenchHeader
+        backHref="/settings"
+        backLabel="Settings"
+        eyebrow="Governance & Thresholds"
+        title="Approvals"
+        subtitle="What counts as an approver error, who is making them, and when the dashboard flags items as stuck"
+      />
 
       {banner && (
-        <div className="mb-3 flex items-start justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-2.5">
+        <div className="flex items-start justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-3">
           <p className="text-xs text-green-800">{banner}</p>
-          <button onClick={() => setBanner(null)} aria-label="Dismiss" className="text-green-600 focus-ring">
-            <X className="h-4 w-4" />
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Dismiss"
+            className="text-green-700 hover:text-green-900 focus-ring rounded"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       {rules && (
-        <Card className="mb-4">
-          <CardContent className="p-4">
-            <p className="text-sm font-semibold text-slate-900 mb-1">What counts as an error</p>
-            <p className="text-[11px] text-slate-500 mb-3">
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            <h2 className="text-sm font-bold text-slate-900 mb-1">What counts as an error</h2>
+            <p className="text-xs text-slate-500 mb-3">
               Every approval and every outcome is recorded whatever this says. These switches only
               decide what the rate counts.
             </p>
@@ -237,26 +240,26 @@ export default function ApprovalSettingsPage() {
               {TOGGLES.map((t) => (
                 <label
                   key={t.key}
-                  className={`flex items-start gap-2.5 rounded-lg border p-2.5 ${canEdit ? "cursor-pointer" : "opacity-70"} border-slate-200`}
+                  className={`flex items-start gap-3 rounded-lg border p-3 ${canEdit ? "cursor-pointer hover:bg-slate-50/70" : "opacity-70"} border-slate-200 transition-colors`}
                 >
                   <input
                     type="checkbox"
-                    className="mt-0.5"
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
                     disabled={!canEdit}
                     checked={Boolean(rules[t.key])}
                     onChange={(e) => setRules({ ...rules, [t.key]: e.target.checked })}
                   />
                   <span className="min-w-0">
-                    <span className="block text-sm text-slate-900">{t.label}</span>
-                    <span className="block text-[11px] text-slate-500">{t.help}</span>
+                    <span className="block text-sm font-medium text-slate-900">{t.label}</span>
+                    <span className="block text-xs text-slate-500 mt-0.5">{t.help}</span>
                   </span>
                 </label>
               ))}
             </div>
 
-            <div className="mt-4">
-              <p className="text-sm text-slate-900">How soon after an approval a correction counts</p>
-              <p className="text-[11px] text-slate-500 mb-2">
+            <div className="mt-4 pt-4 border-t border-slate-100">
+              <p className="text-sm font-semibold text-slate-900">How soon after an approval a correction counts</p>
+              <p className="text-xs text-slate-500 mb-2.5">
                 A miscount found two months later says nothing about who approved the shipment.
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -266,10 +269,10 @@ export default function ApprovalSettingsPage() {
                     type="button"
                     disabled={!canEdit}
                     onClick={() => setRules({ ...rules, windowDays: d })}
-                    className={`min-h-[40px] rounded-lg border px-3 text-sm tabular-nums focus-ring ${
+                    className={`min-h-[44px] sm:min-h-[38px] rounded-lg border px-3.5 text-xs sm:text-sm font-semibold tabular-nums transition-colors focus-ring ${
                       rules.windowDays === d
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-slate-200 text-slate-600"
+                        ? "border-[#185ad8] bg-[#185ad8] text-white"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                     }`}
                   >
                     {d} day{d === 1 ? "" : "s"}
@@ -279,12 +282,17 @@ export default function ApprovalSettingsPage() {
             </div>
 
             {canEdit && (
-              <Button onClick={save} disabled={saving} className="mt-4 min-h-[44px] w-full">
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4 mr-1.5" /> Save rule</>}
+              <Button
+                type="button"
+                onClick={save}
+                disabled={saving}
+                className="mt-4 min-h-[44px] w-full bg-[#11633e] hover:bg-[#0d4f31] text-white"
+              >
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <><Save className="h-4 w-4 mr-1.5" aria-hidden="true" /> Save rule</>}
               </Button>
             )}
             {!canEdit && (
-              <p className="mt-3 text-[11px] text-slate-400">
+              <p className="mt-3 text-xs text-slate-400">
                 You can read this rule but not change it — that needs the settings edit permission.
               </p>
             )}
@@ -293,10 +301,10 @@ export default function ApprovalSettingsPage() {
       )}
 
       {stuck && (
-        <Card className="mb-4">
-          <CardContent className="p-4">
-            <p className="text-sm font-semibold text-slate-900 mb-1">When the dashboard calls it stuck</p>
-            <p className="text-[11px] text-slate-500 mb-3">
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            <h2 className="text-sm font-bold text-slate-900 mb-1">When the dashboard calls it stuck</h2>
+            <p className="text-xs text-slate-500 mb-3">
               The Stuck row on the home screen counts what has been waiting longer than these. An
               outward whose floor is short is stuck from the moment it is scheduled — that one is
               not a matter of hours, so it has no setting here.
@@ -304,10 +312,10 @@ export default function ApprovalSettingsPage() {
 
             <div className="space-y-2">
               {STUCK_FIELDS.map((f) => (
-                <div key={f.key} className="flex items-start gap-3 rounded-lg border border-slate-200 p-2.5">
+                <div key={f.key} className="flex items-start gap-3 rounded-lg border border-slate-200 p-3">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-slate-900">{f.label}</span>
-                    <span className="block text-[11px] text-slate-500">{f.help}</span>
+                    <span className="block text-sm font-medium text-slate-900">{f.label}</span>
+                    <span className="block text-xs text-slate-500 mt-0.5">{f.help}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">
                     <input
@@ -326,21 +334,26 @@ export default function ApprovalSettingsPage() {
                         if (Number.isNaN(n)) return;
                         setStuck({ ...stuck, [f.key]: Math.min(720, Math.max(1, n)) });
                       }}
-                      className="w-20 min-h-[40px] rounded-lg border border-slate-200 px-2 text-right text-sm tabular-nums focus-ring disabled:opacity-60"
+                      className="w-20 min-h-[44px] sm:min-h-[38px] rounded-lg border border-slate-200 px-2.5 text-right text-sm font-semibold tabular-nums focus-ring disabled:opacity-60"
                     />
-                    <span className="text-xs text-slate-400">h</span>
+                    <span className="text-xs font-medium text-slate-400">h</span>
                   </span>
                 </div>
               ))}
             </div>
 
             {canEdit && (
-              <Button onClick={saveStuck} disabled={savingStuck} className="mt-4 min-h-[44px] w-full">
-                {savingStuck ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4 mr-1.5" /> Save thresholds</>}
+              <Button
+                type="button"
+                onClick={saveStuck}
+                disabled={savingStuck}
+                className="mt-4 min-h-[44px] w-full bg-[#11633e] hover:bg-[#0d4f31] text-white"
+              >
+                {savingStuck ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <><Save className="h-4 w-4 mr-1.5" aria-hidden="true" /> Save thresholds</>}
               </Button>
             )}
             {!canEdit && (
-              <p className="mt-3 text-[11px] text-slate-400">
+              <p className="mt-3 text-xs text-slate-400">
                 You can read these but not change them — that needs the settings edit permission.
               </p>
             )}
@@ -350,33 +363,40 @@ export default function ApprovalSettingsPage() {
 
       {canSeeReport && report && (
         <Card>
-          <CardContent className="p-4">
-            <p className="text-sm font-semibold text-slate-900 mb-1">Approver error rate</p>
-            <p className="text-[11px] text-slate-500 mb-3">
-              Last <span className="tabular-nums">{report.days}</span> days, applying the rule above.
+          <CardContent className="p-4 sm:p-5">
+            <h2 id="approver-error-rate-heading" className="text-sm font-bold text-slate-900 mb-1">
+              Approver error rate
+            </h2>
+            <p className="text-xs text-slate-500 mb-3">
+              Last <span className="tabular-nums font-semibold text-slate-700">{report.days}</span> days, applying the rule above.
               This is here to find a pattern, not to rank people.
             </p>
 
             {report.approvers.length === 0 ? (
               <p className="text-sm text-slate-500">Nobody has approved anything in this period.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-labelledby="approver-error-rate-heading"
+                className="overflow-x-auto rounded-lg border border-slate-200"
+              >
                 <table className="w-full text-xs">
-                  <thead>
-                    <tr className="text-left text-slate-400">
-                      <th className="py-1.5 pr-2 font-medium">Approver</th>
-                      <th className="py-1.5 px-2 font-medium text-right">Approvals</th>
-                      <th className="py-1.5 px-2 font-medium text-right">Errors</th>
-                      <th className="py-1.5 pl-2 font-medium text-right">Rate</th>
+                  <thead className="bg-slate-50 border-b border-slate-300 text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
+                    <tr className="text-left">
+                      <th className="py-2.5 px-3">Approver</th>
+                      <th className="py-2.5 px-3 text-right">Approvals</th>
+                      <th className="py-2.5 px-3 text-right">Errors</th>
+                      <th className="py-2.5 px-3 text-right">Rate</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100">
                     {report.approvers.map((row) => (
-                      <tr key={row.approverId} className="border-t border-slate-100">
-                        <td className="py-2 pr-2">
-                          <span className="block text-slate-900">{row.approverName}</span>
+                      <tr key={row.approverId} className="hover:bg-slate-50/70">
+                        <td className="py-2.5 px-3">
+                          <span className="block font-medium text-slate-900">{row.approverName}</span>
                           {row.totalErrors > 0 && (
-                            <span className="block text-[10px] text-slate-400">
+                            <span className="block text-[11px] text-slate-500 tabular-nums">
                               {[
                                 row.errors.corrections ? `${row.errors.corrections} corrected` : null,
                                 row.errors.shortReceives ? `${row.errors.shortReceives} short` : null,
@@ -388,11 +408,11 @@ export default function ApprovalSettingsPage() {
                             </span>
                           )}
                         </td>
-                        <td className="py-2 px-2 text-right tabular-nums text-slate-700">{row.approvals}</td>
-                        <td className="py-2 px-2 text-right tabular-nums text-slate-700">{row.totalErrors}</td>
+                        <td className="py-2.5 px-3 text-right tabular-nums text-slate-700">{row.approvals}</td>
+                        <td className="py-2.5 px-3 text-right tabular-nums text-slate-700">{row.totalErrors}</td>
                         <td
-                          className={`py-2 pl-2 text-right tabular-nums font-medium ${
-                            row.rate !== null && row.rate >= 0.2 ? "text-red-600" : "text-slate-900"
+                          className={`py-2.5 px-3 text-right tabular-nums font-semibold ${
+                            row.rate !== null && row.rate >= 0.2 ? "text-red-700" : "text-slate-900"
                           }`}
                         >
                           {row.rate === null ? "—" : `${Math.round(row.rate * 100)}%`}
@@ -405,8 +425,8 @@ export default function ApprovalSettingsPage() {
             )}
 
             {report.unmatchedCorrections > 0 && (
-              <p className="mt-3 text-[11px] text-slate-400">
-                <span className="tabular-nums">{report.unmatchedCorrections}</span> correction
+              <p className="mt-3 text-xs text-slate-500">
+                <span className="tabular-nums font-semibold text-slate-700">{report.unmatchedCorrections}</span> correction
                 {report.unmatchedCorrections === 1 ? "" : "s"} matched no approval inside the window
                 and count against nobody — stock that drifted with no approval behind it.
               </p>

@@ -5,12 +5,14 @@ import { useSession } from "next-auth/react";
 import { usePermissions } from "@/lib/use-permissions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Download, ShieldCheck, XCircle, X, AlertTriangle, Printer } from "lucide-react";
+import { Loader2, Download, ShieldCheck, XCircle, X, AlertTriangle, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
+import { SupervisorHelpButton } from "@/components/ui/supervisor-help-button";
 import { exportToExcel, type ExportColumn } from "@/lib/export";
 import { apiTry } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/utils";
@@ -132,6 +134,7 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
   // "apply" sets system stock to the counted quantities. Approve always goes through the
   // confirm sheet — nothing that overwrites stock fires on a single tap.
   const [mode, setMode] = useState<ApproveMode>("verify");
+  const [approvalNotes, setApprovalNotes] = useState("");
   const [showApproveSheet, setShowApproveSheet] = useState(false);
   const [approved, setApproved] = useState<{ mode: ApproveMode; applied: AppliedSummary | null } | null>(null);
 
@@ -190,10 +193,8 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
   // Where "set system stock" writes: the bin, and the warehouse by its difference (plan 2109,
   // R33). The whole-store choice of a surplus warehouse went with the whole-store apply (R36).
   const binScopeLabel = data.bin ? `bin ${data.bin.code} at ${data.scopeLabel}` : data.scopeLabel;
-  // `!isAssignee` dropped (plan 1709, R23, Q15): holding `approve` is what decides this, and it
-  // now includes your own audit — the API's self-block went with it. `currentUserId` is still
-  // waited for, because the "you counted this" note below reads it.
-  const mayApproveHere = data.status === "COMPLETED" && canApprove;
+  // Self-approval is strictly blocked (Q3): an assignee cannot sign off their own audit.
+  const mayApproveHere = data.status === "COMPLETED" && canApprove && !isAssignee;
 
   // What stock in the scope is NOW, per line. The items route sends `liveQty`; a response
   // without it (an older server) falls back to the snapshot so nothing renders undefined.
@@ -234,7 +235,10 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
     setActionLoading(true);
     setActionError("");
     const body: Record<string, unknown> = { status: "APPROVED" };
-    if (mode === "apply") body.applyToStock = true;
+    if (mode === "apply") {
+      body.applyToStock = true;
+      if (approvalNotes.trim()) body.notes = approvalNotes.trim();
+    }
     const { data: res, error } = await apiTry<{ applied: AppliedSummary | null }>(`/api/stock-counts/${id}`, {
       method: "PUT",
       json: body,
@@ -286,167 +290,271 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
   };
 
   return (
-    <div className="pb-4">
+    <div className="space-y-3.5 pb-8">
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700">
-          {actionError}
-          <button onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError("")} className="underline font-semibold shrink-0 cursor-pointer">
+            dismiss
+          </button>
         </div>
       )}
 
-      <div className="flex items-center gap-3 mb-3">
-        <Link href={`/stock-audit/${id}`} className="p-1"><ArrowLeft className="h-5 w-5 text-slate-600" /></Link>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-bold text-slate-900 leading-snug">{data.title}</h1>
-          <div className="text-xs text-slate-500 tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
-            <span className="font-medium text-slate-700">{data.assignedTo.name}</span>
-            <span>· {data.scopeLabel}</span>
-            {data.bin && (
-              <span>· Bin {data.bin.code} ({data.bin.name}){data.bin.floor ? ` Fl ${data.bin.floor}` : ""}{data.bin.zone ? ` Zone ${data.bin.zone}` : ""}</span>
-            )}
-            {data.completedAt && (
-              <span className="text-emerald-700 font-medium">· Done: {formatDateTime(data.completedAt)}</span>
+      <WorkbenchHeader
+        eyebrow={`Stock Audit Review${data.countNo ? ` · ${data.countNo}` : ""}`}
+        title={data.title}
+        backHref={`/stock-audit/${id}`}
+        backLabel="Back to count"
+        badge={
+          <Badge variant={data.status === "COMPLETED" ? "success" : data.status === "APPROVED" ? "success" : data.status === "REJECTED" ? "danger" : "info"}>
+            {data.status === "IN_PROGRESS" ? "In Progress" : data.status.charAt(0) + data.status.slice(1).toLowerCase()}
+          </Badge>
+        }
+        subtitle={
+          <div className="space-y-1 mt-0.5 tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+              <span className="font-semibold text-slate-800">{data.assignedTo.name}</span>
+              <span>· {data.scopeLabel}</span>
+              {data.bin && (
+                <span>
+                  · Bin <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">{data.bin.code}</span>{" "}
+                  ({data.bin.name}){data.bin.floor ? ` Fl ${data.bin.floor}` : ""}{data.bin.zone ? ` Zone ${data.bin.zone}` : ""}
+                </span>
+              )}
+              {data.completedAt && (
+                <span className="text-green-700 font-semibold">· Done: {formatDateTime(data.completedAt)}</span>
+              )}
+            </div>
+            {data.bin?.directions && (
+              <p className="text-[11px] text-blue-800 bg-blue-50 border border-blue-200 rounded px-2 py-0.5 inline-block">
+                Directions: {data.bin.directions}
+              </p>
             )}
           </div>
-          {data.bin?.directions && (
-            <p className="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-0.5 mt-1 inline-block">
-              📍 Directions: {data.bin.directions}
-            </p>
-          )}
-        </div>
-        <Badge variant={data.status === "COMPLETED" ? "success" : data.status === "APPROVED" ? "success" : data.status === "REJECTED" ? "danger" : "info"}>
-          {data.status === "IN_PROGRESS" ? "In Progress" : data.status.charAt(0) + data.status.slice(1).toLowerCase()}
-        </Badge>
-      </div>
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <SupervisorHelpButton
+              moduleKey="stock_audit"
+              recordId={data.id}
+              recordRef={data.countNo || data.title}
+              storeId={data.storeId}
+              warehouseId={data.warehouseId}
+              onResolved={() => { void load(); }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-[44px] sm:min-h-[38px]"
+              onClick={() => exportToExcel(exportData as unknown as Record<string, unknown>[], EXPORT_COLS, data.title)}
+            >
+              <Download className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" /> Export Excel
+            </Button>
+          </div>
+        }
+      />
 
       {/* Summary cards — the snapshot figures the counter worked from */}
-      <div className="grid grid-cols-4 gap-2 mb-3">
-        <Card><CardContent className="p-2 text-center">
-          <p className="text-lg font-bold text-slate-900">{data.totalItems}</p>
-          <p className="text-[10px] text-slate-500">Total</p>
-        </CardContent></Card>
-        <Card><CardContent className="p-2 text-center">
-          <p className="text-lg font-bold text-blue-600">{data.countedItems}</p>
-          <p className="text-[10px] text-slate-500">Counted</p>
-        </CardContent></Card>
-        <Card><CardContent className="p-2 text-center">
-          <p className="text-lg font-bold text-yellow-600">{data.itemsWithVariance}</p>
-          <p className="text-[10px] text-slate-500">Items differ</p>
-        </CardContent></Card>
-        <Card><CardContent className="p-2 text-center">
-          <p className={`text-lg font-bold ${data.totalVariance === 0 ? "text-green-600" : "text-red-600"}`}>
-            {signed(data.totalVariance)}
-          </p>
-          <p className="text-[10px] text-slate-500">Net units</p>
-        </CardContent></Card>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <KpiTile
+          label="Total Lines"
+          value={data.totalItems.toLocaleString("en-IN")}
+        />
+        <KpiTile
+          label="Counted"
+          value={data.countedItems.toLocaleString("en-IN")}
+          tone="info"
+        />
+        <KpiTile
+          label="Items Differ"
+          value={data.itemsWithVariance.toLocaleString("en-IN")}
+          tone={data.itemsWithVariance > 0 ? "warning" : "success"}
+        />
+        <KpiTile
+          label="Net Units"
+          value={signed(data.totalVariance)}
+          tone={data.totalVariance === 0 ? "success" : "danger"}
+        />
       </div>
 
       {/* Differences — against stock as it is NOW, which is what an approval would change */}
       {mayApproveHere && (
-        <Card className="mb-3">
-          <CardContent className="p-3">
-            <p className="text-xs font-semibold text-slate-900 mb-1">Differences against current stock</p>
-            <p className="text-xs text-slate-600">
-              <span className="font-medium text-slate-900">{differing.length}</span> line{differing.length === 1 ? "" : "s"} differ
-              {" · "}net <span className={`font-medium ${netUnits === 0 ? "text-green-700" : netUnits > 0 ? "text-blue-700" : "text-red-700"}`}>{signed(netUnits)}</span> units
+        <Card className="border-slate-200 rounded-lg shadow-none bg-white">
+          <CardContent className="p-3.5">
+            <p className="text-xs font-bold text-slate-900 mb-1">Differences against current stock</p>
+            <p className="text-xs text-slate-600 tabular-nums">
+              <span className="font-semibold text-slate-900">{differing.length}</span> line{differing.length === 1 ? "" : "s"} differ
+              {" · "}net <span className={`font-semibold ${netUnits === 0 ? "text-green-700" : netUnits > 0 ? "text-blue-700" : "text-red-700"}`}>{signed(netUnits)}</span> units
               {zeroLines.length > 0 && (
                 <>
                   {" · "}
-                  <span className="font-medium text-slate-900">{zeroLines.length}</span> line{zeroLines.length === 1 ? "" : "s"} counted 0
-                  {writtenOff > 0 && <> (<span className="font-medium text-red-700">{writtenOff}</span> units on the books)</>}
+                  <span className="font-semibold text-slate-900">{zeroLines.length}</span> line{zeroLines.length === 1 ? "" : "s"} counted 0
+                  {writtenOff > 0 && <> (<span className="font-semibold text-red-700">{writtenOff}</span> units on the books)</>}
                 </>
               )}
             </p>
             {anyStale && (
-              <p className="text-[11px] text-amber-700 mt-1.5 flex items-start gap-1">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                Stock moved since this audit was raised. The <span className="font-medium">Now</span> column shows what the books hold today; the differences above use it.
+              <p className="text-[11px] text-amber-800 mt-1.5 flex items-start gap-1">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+                <span>Stock moved since this audit was raised. The <span className="font-semibold">Now</span> column shows what the books hold today; the differences above use it.</span>
               </p>
             )}
           </CardContent>
         </Card>
       )}
 
-      {/* Tabs + Export */}
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex gap-1.5">
-          {(["counted", "zero", "variance", "all"] as const).map((t) => (
-            <button key={t} onClick={() => setTab(t)}
-              className={`px-2.5 py-1 rounded-full text-xs font-medium ${tab === t ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`}>
+      {/* Filter Tabs */}
+      <div role="tablist" aria-label="Review line filters" className="inline-flex max-w-full overflow-x-auto bg-slate-100 border border-slate-200/80 rounded-lg p-1 gap-1">
+        {(["counted", "zero", "variance", "all"] as const).map((t) => {
+          const selected = tab === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setTab(t)}
+              className={`relative px-3 min-h-[40px] rounded-md text-xs font-semibold whitespace-nowrap tabular-nums transition-colors focus-ring cursor-pointer ${
+                selected
+                  ? "bg-white text-slate-900 shadow-2xs ring-1 ring-slate-300/80 after:absolute after:inset-x-2.5 after:bottom-0.5 after:border-b-2 after:border-slate-900"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
               {t === "counted" ? `Stock > 0 (${items.filter((i) => (i.countedQty ?? 0) > 0).length})`
                 : t === "zero" ? `Zero Stock (${items.filter((i) => i.countedQty === 0).length})`
                 : t === "variance" ? `Variance (${items.filter((i) => i.variance && i.variance !== 0).length})`
                 : `All (${items.filter((i) => i.systemQty > 0 || (i.countedQty ?? 0) > 0).length})`}
             </button>
-          ))}
-        </div>
-        <Button variant="outline" size="sm" onClick={() => exportToExcel(exportData as unknown as Record<string, unknown>[], EXPORT_COLS, data.title)}>
-          <Download className="h-3.5 w-3.5 mr-1" /> Excel
-        </Button>
+          );
+        })}
       </div>
 
       {/* The approver's choice, then Approve / Reject */}
       {data.status === "COMPLETED" && canApprove && isAssignee && (
-        <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5 mb-3">
-          You counted this audit. You may approve it yourself — your name is recorded as both
-          counter and approver.
+        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+          You counted this audit, so self-approval is blocked. Another manager or administrator must review and approve it.
         </p>
       )}
       {mayApproveHere && (
-        <Card className="mb-3">
-          <CardContent className="p-3">
-            <p className="text-xs font-semibold text-slate-900 mb-2">How do you want to approve?</p>
+        <Card className="border-slate-300 rounded-lg shadow-none bg-white">
+          <CardContent className="p-4">
+            <p className="text-xs font-bold uppercase tracking-[0.04em] text-slate-700 mb-2.5">How do you want to approve?</p>
             <div className="flex flex-col gap-2">
-              <label className={`flex items-start gap-2.5 rounded-lg border p-2.5 cursor-pointer ${mode === "verify" ? "border-slate-900 bg-slate-50" : "border-slate-200"}`}>
-                <input type="radio" name="approve-mode" className="mt-0.5" checked={mode === "verify"} onChange={() => setMode("verify")} />
+              <label className={`flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer min-h-[44px] ${mode === "verify" ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900" : "border-slate-200 hover:bg-slate-50/60"}`}>
+                <input type="radio" name="approve-mode" className="mt-1 accent-slate-900" checked={mode === "verify"} onChange={() => setMode("verify")} />
                 <span>
-                  <span className="block text-sm font-medium text-slate-900">Record the differences only</span>
-                  <span className="block text-[11px] text-slate-500">System stock is unchanged. The variance stays on this audit for reference.</span>
+                  <span className="block text-sm font-semibold text-slate-900">Record the differences only</span>
+                  <span className="block text-xs text-slate-500 mt-0.5">System stock is unchanged. The variance stays on this audit for reference.</span>
                 </span>
               </label>
               {data.canCorrectStock ? (
                 canCorrectStockPerm ? (
-                  <label className={`flex items-start gap-2.5 rounded-lg border p-2.5 cursor-pointer ${mode === "apply" ? "border-slate-900 bg-slate-50" : "border-slate-200"}`}>
-                    <input type="radio" name="approve-mode" className="mt-0.5" checked={mode === "apply"} onChange={() => setMode("apply")} />
+                  <label className={`flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer min-h-[44px] ${mode === "apply" ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900" : "border-slate-200 hover:bg-slate-50/60"}`}>
+                    <input type="radio" name="approve-mode" className="mt-1 accent-slate-900" checked={mode === "apply"} onChange={() => setMode("apply")} />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium text-slate-900">Set system stock to the counts</span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-sm font-semibold text-slate-900">Set system stock to the counts</span>
+                      <span className="block text-xs text-slate-500 mt-0.5">
                         {`Every counted line becomes what ${binScopeLabel} holds. Other bins are not touched; the warehouse total moves by this bin's difference. Items without a code get one in this bin. An adjustment entry is written for each line that changes.`}
                       </span>
                     </span>
                   </label>
                 ) : (
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-500">
-                    <p className="font-medium text-slate-700">Set system stock to the counts (Disabled)</p>
-                    <p className="text-[11px] text-amber-700 mt-0.5">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+                    <p className="font-semibold text-slate-700">Set system stock to the counts (Disabled)</p>
+                    <p className="text-[11px] text-amber-800 mt-0.5">
                       Requires <code>stock_correction.approve</code> module permission to apply audit counts to live system stock.
                     </p>
                   </div>
                 )
               ) : (
-                <p className="text-[11px] text-slate-500 rounded-lg border border-dashed border-slate-200 p-2.5">
+                <p className="text-xs text-slate-500 rounded-lg border border-dashed border-slate-200 p-3">
                   This audit was saved without a bin, so it cannot say which bin a difference belongs
                   to. It can only be approved as a record of the differences — count each bin to
                   correct stock.
                 </p>
               )}
             </div>
-            <div className="flex gap-2 mt-3">
-              <button onClick={() => setShowApproveSheet(true)} disabled={actionLoading || !applyReady}
-                className="flex-1 flex items-center justify-center gap-2 bg-green-600 text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50">
-                <ShieldCheck className="h-4 w-4" /> Approve
+            <div className="flex gap-2 mt-3.5">
+              <button
+                type="button"
+                onClick={() => setShowApproveSheet(true)}
+                disabled={actionLoading || !applyReady}
+                className="flex-1 min-h-[48px] flex items-center justify-center gap-2 bg-[#11633e] hover:bg-[#0d4f31] text-white rounded-lg text-sm font-semibold disabled:opacity-50 cursor-pointer focus-ring"
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Approve
               </button>
-              <button onClick={() => setShowRejectModal(true)} disabled={actionLoading}
-                className="flex-1 flex items-center justify-center gap-2 bg-red-600 text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50">
-                <XCircle className="h-4 w-4" /> Reject
+              <button
+                type="button"
+                onClick={() => setShowRejectModal(true)}
+                disabled={actionLoading}
+                className="flex-1 min-h-[48px] flex items-center justify-center gap-2 bg-white border border-red-200 hover:bg-red-50 text-red-600 rounded-lg text-sm font-semibold disabled:opacity-50 cursor-pointer focus-ring"
+              >
+                <XCircle className="h-4 w-4" aria-hidden="true" /> Reject
               </button>
             </div>
           </CardContent>
         </Card>
       )}
 
+      {/* Desktop Stitch Variance Manifest Table */}
+      {filtered.length > 0 && (
+        <Card className="hidden md:block overflow-hidden border-slate-200 rounded-lg shadow-none bg-white">
+          <div tabIndex={0} role="region" aria-label="Audit variance manifest" className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead className="bg-slate-50 border-b border-slate-300 text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
+                <tr>
+                  <th scope="col" className="text-left px-3.5 py-2.5">Product &amp; SKU</th>
+                  <th scope="col" className="text-left px-3 py-2.5">Bin</th>
+                  <th scope="col" className="text-right px-3 py-2.5">System</th>
+                  {anyStale && <th scope="col" className="text-right px-3 py-2.5">Now</th>}
+                  <th scope="col" className="text-right px-3 py-2.5">Counted</th>
+                  <th scope="col" className="text-right px-3.5 py-2.5">Variance</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {filtered.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="px-3.5 py-2.5">
+                      <p className="font-medium text-slate-900">{item.product.name}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        <span className="font-mono text-slate-600">{item.product.sku}</span>
+                        {item.product.brand?.name ? ` · ${item.product.brand.name}` : ""}
+                        {item.notes ? ` · Note: ${item.notes}` : ""}
+                      </p>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {item.product.bin ? (
+                        <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
+                          {item.product.bin.code}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-slate-700 font-medium">{item.systemQty}</td>
+                    {anyStale && (
+                      <td className={`px-3 py-2.5 text-right tabular-nums font-semibold ${liveOf(item) !== item.systemQty ? "text-amber-700" : "text-slate-700"}`}>
+                        {liveOf(item)}
+                      </td>
+                    )}
+                    <td className="px-3 py-2.5 text-right tabular-nums font-bold text-slate-900">{item.countedQty ?? "—"}</td>
+                    <td className={`px-3.5 py-2.5 text-right tabular-nums font-bold ${
+                      item.variance === null || item.variance === 0 ? "text-green-700" :
+                      item.variance > 0 ? "text-blue-700" : "text-red-700"
+                    }`}>
+                      {item.variance === null ? "—" : signed(item.variance)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
       {/* Mobile card layout */}
-      <div className="space-y-2">
+      <div className="space-y-2 md:hidden">
         {filtered.map((item) => (
           <div key={item.id}
             className={`border-l-4 rounded-lg border border-slate-200 p-3 ${getVarianceColor(item.variance)}`}>
@@ -533,13 +641,27 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
                 <p className="pt-1">System stock stays as it is. The differences remain on this audit for reference.</p>
               )}
             </div>
+            {mode === "apply" && (
+              <div className="mb-3">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Adjustment reason <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="Why live stock differs from count (required)"
+                  value={approvalNotes}
+                  onChange={(e) => setApprovalNotes(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+                />
+              </div>
+            )}
             <div className="flex gap-2">
               <button onClick={() => setShowApproveSheet(false)} disabled={actionLoading}
                 className="flex-1 py-2.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-600 disabled:opacity-50">
                 Cancel
               </button>
-              <button onClick={handleApprove} disabled={actionLoading}
-                className={`flex-1 flex items-center justify-center gap-2 text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50 ${mode === "apply" ? "bg-red-600" : "bg-green-600"}`}>
+              <button onClick={handleApprove} disabled={actionLoading || (mode === "apply" && !approvalNotes.trim() && !(data.notes ?? "").trim())}
+                className={`flex-1 flex items-center justify-center gap-2 text-white py-2.5 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors ${mode === "apply" ? "bg-[#b32432] hover:bg-[#931d29]" : "bg-[#11633e] hover:bg-[#0d4f31]"}`}>
                 {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
                 {actionLoading ? "Approving…" : mode === "apply" ? "Set stock & approve" : "Approve"}
               </button>
@@ -587,14 +709,14 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
             approved.applied.units.createdUnitIds.length <= MAX_LABELS_PER_SHEET ? (
               <Link
                 href={`/units/labels?unitIds=${approved.applied.units.createdUnitIds.join(",")}`}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] py-2.5 text-sm font-medium text-white transition-colors"
               >
                 <Printer className="h-4 w-4" /> Print {approved.applied.units.createdUnitIds.length} label{approved.applied.units.createdUnitIds.length === 1 ? "" : "s"}
               </Link>
             ) : (
               <Link
                 href={`/units/labels?binId=${approved.applied.binId}`}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] py-2.5 text-sm font-medium text-white transition-colors"
               >
                 <Printer className="h-4 w-4" /> Print labels for bin {approved.applied.bin}
               </Link>

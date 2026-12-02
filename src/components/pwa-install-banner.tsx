@@ -73,14 +73,14 @@ export function PwaInstallBanner() {
 
   return (
     <div className="fixed bottom-20 left-4 right-4 z-40 max-w-md mx-auto animate-in slide-in-from-bottom duration-300">
-      <div className="flex items-center justify-between gap-3 p-3.5 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80 backdrop-blur-md">
+      <div className="flex items-center justify-between gap-3 p-3.5 bg-[#14243b] text-white rounded-2xl shadow-2xl border border-[#2d4668] backdrop-blur-md">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-indigo-600/30 text-indigo-400 rounded-xl">
+          <div className="p-2 bg-[#185ad8]/25 text-[#9cbeff] rounded-xl">
             <Smartphone className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-xs font-bold leading-tight">Install BCH OPS App</p>
-            <p className="text-[11px] text-slate-300 leading-tight mt-0.5">
+            <p className="text-xs font-bold leading-tight">Install BCH Ops App</p>
+            <p className="text-[11px] text-[#d5dfed] leading-tight mt-0.5">
               {isIos
                 ? "Tap Share ⎋ then 'Add to Home Screen' for full PWA experience"
                 : "Add to home screen for fast offline access and barcode scanning"}
@@ -93,7 +93,7 @@ export function PwaInstallBanner() {
             <Button
               size="sm"
               onClick={handleInstallClick}
-              className="h-8 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white px-3 rounded-lg"
+              className="h-8 text-xs font-bold bg-[#185ad8] hover:bg-[#1047b3] text-white px-3 rounded-lg"
             >
               <Download className="h-3.5 w-3.5 mr-1" /> Install
             </Button>

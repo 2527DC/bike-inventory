@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { useSession } from "next-auth/react";
 import { errorMessage } from "@/lib/utils";
 
 const ASSEMBLY_TYPES = [
@@ -40,28 +41,24 @@ function compressImage(file: File): Promise<File> {
 }
 
 export default function AssemblyPage() {
+  const { data: session, status: sessionStatus } = useSession();
+  const mechId = (session?.user as { userId?: string; id?: string } | undefined)?.userId ??
+    (session?.user as { id?: string } | undefined)?.id ?? null;
   const [logs, setLogs] = useState<AssemblyLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mechId, setMechId] = useState<string | null>(null);
   const [pendingType, setPendingType] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const today = new Date().toISOString().slice(0, 10);
 
-  useEffect(() => {
-    fetch("/api/auth/me").then(async (res) => {
-      if (res.ok) {
-        const data = await res.json();
-        if (data.user) setMechId(data.user.id);
-      }
-    }).catch(() => {});
-  }, []);
-
   const fetchLogs = useCallback(async () => {
-    if (!mechId) return;
+    if (!mechId) {
+      if (sessionStatus !== "loading") setLoading(false);
+      return;
+    }
     try {
       const res = await fetch(`/api/services/assembly?date=${today}&mechanicId=${mechId}`);
       if (res.ok) setLogs((await res.json()).logs);
@@ -73,11 +70,11 @@ export default function AssemblyPage() {
       setError(`Network error: ${errorMessage(e)}`);
     }
     setLoading(false);
-  }, [today, mechId]);
+  }, [today, mechId, sessionStatus]);
 
   useEffect(() => {
-    if (mechId) fetchLogs();
-  }, [fetchLogs, mechId]);
+    fetchLogs();
+  }, [fetchLogs]);
 
   // Tap type button → open camera
   const handleTypeSelect = (type: string) => {

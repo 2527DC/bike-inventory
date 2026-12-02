@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { apiTry } from "@/lib/api-client";
 import { formatIST } from "@/lib/services/timezone";
@@ -56,7 +58,7 @@ const CATEGORY_CONFIG: Record<string, { icon: typeof Package; color: string; lab
   PO: { icon: FileText, color: "text-slate-600 bg-slate-50", label: "PO" },
   // The four ActivityLog categories (P5). A category missing here renders with no icon and
   // no label, so this object and the union above are edited together, in both activity pages.
-  AUDIT: { icon: ClipboardCheck, color: "text-indigo-600 bg-indigo-50", label: "Audit" },
+  AUDIT: { icon: ClipboardCheck, color: "text-[#185ad8] bg-[#e9f1ff]", label: "Audit" },
   ISSUE: { icon: AlertOctagon, color: "text-orange-600 bg-orange-50", label: "Issue" },
   ZOHO: { icon: RefreshCw, color: "text-teal-600 bg-teal-50", label: "Zoho" },
   MASTER_DATA: { icon: Tags, color: "text-violet-600 bg-violet-50", label: "Master data" },
@@ -193,85 +195,113 @@ export default function ActivityPage() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-lg font-bold text-slate-900">
-          {isAdmin && !selectedUser ? "Team Activity" : "My Activity"}
-        </h1>
-        <button onClick={handleShare} disabled={activities.length === 0}
-          className="flex items-center gap-1.5 bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50">
-          <Share2 className="h-3.5 w-3.5" /> WhatsApp
-        </button>
-      </div>
-
-      {/* Date Navigator */}
-      <div className="flex items-center justify-center gap-4 mb-3">
-        <button onClick={() => changeDate(-1)} className="p-1.5 rounded-full hover:bg-slate-100">
-          <ChevronLeft className="h-4 w-4 text-slate-600" />
-        </button>
-        <span className="text-sm font-semibold text-slate-800 min-w-[100px] text-center">{dateLabel}</span>
-        <button onClick={() => changeDate(1)} disabled={isToday} className="p-1.5 rounded-full hover:bg-slate-100 disabled:opacity-30">
-          <ChevronRight className="h-4 w-4 text-slate-600" />
-        </button>
-      </div>
-
-      {/* Admin: User selector */}
-      {isAdmin && users.length > 0 && (
-        <div className="flex gap-1.5 overflow-x-auto lg:overflow-visible lg:flex-wrap scrollbar-hide mb-3 pb-1">
-          <button
-            onClick={() => setSelectedUser(null)}
-            className={`shrink-0 px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              !selectedUser ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
-            }`}
+    <div className="space-y-4">
+      <WorkbenchHeader
+        eyebrow="Operations Audit"
+        title={isAdmin && !selectedUser ? "Team Activity" : "My Activity"}
+        subtitle="Chronological operational log across stock, deliveries, transfers, and accounts"
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleShare}
+            disabled={activities.length === 0}
+            className="min-h-[44px] sm:min-h-[36px] gap-1.5"
           >
-            All
+            <Share2 className="h-3.5 w-3.5 text-green-700" aria-hidden="true" />
+            <span>Share on WhatsApp</span>
+          </Button>
+        }
+      />
+
+      <search aria-label="Filter activity by date and staff" className="space-y-2.5">
+        {/* Date Navigator */}
+        <div className="flex items-center justify-between sm:justify-start gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 w-full sm:w-fit">
+          <button
+            type="button"
+            onClick={() => changeDate(-1)}
+            aria-label="Previous day"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-700 transition-colors focus-ring"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          {users.map((u) => (
+          <span className="text-sm font-semibold text-slate-900 min-w-[120px] text-center tabular-nums">
+            {dateLabel}
+          </span>
+          <button
+            type="button"
+            onClick={() => changeDate(1)}
+            disabled={isToday}
+            aria-label="Next day"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] inline-flex items-center justify-center rounded-md hover:bg-slate-100 text-slate-700 disabled:opacity-30 transition-colors focus-ring"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Admin: User selector */}
+        {isAdmin && users.length > 0 && (
+          <div className="flex gap-1.5 overflow-x-auto lg:overflow-visible lg:flex-wrap scrollbar-hide pb-1">
             <button
-              key={u.id}
-              onClick={() => setSelectedUser(u.id)}
-              className={`shrink-0 px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                selectedUser === u.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+              type="button"
+              onClick={() => setSelectedUser(null)}
+              className={`shrink-0 min-h-[44px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold transition-colors focus-ring ${
+                !selectedUser
+                  ? "bg-[#185ad8] text-white"
+                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
-              {u.name.split(" ")[0]}
+              All Staff
             </button>
-          ))}
-        </div>
-      )}
+            {users.map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => setSelectedUser(u.id)}
+                className={`shrink-0 min-h-[44px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold transition-colors focus-ring ${
+                  selectedUser === u.id
+                    ? "bg-[#185ad8] text-white"
+                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                }`}
+              >
+                {u.name.split(" ")[0]}
+              </button>
+            ))}
+          </div>
+        )}
+      </search>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-2 mb-3">
-        <Card><CardContent className="p-2.5 text-center">
-          <p className="text-lg font-bold text-slate-900 tabular-nums">{totalActions}</p>
-          <p className="text-[11px] text-slate-500">Actions</p>
-        </CardContent></Card>
-        <Card><CardContent className="p-2.5 text-center">
-          <p className="text-lg font-bold text-slate-900 tabular-nums">{userSummary.length}</p>
-          <p className="text-[11px] text-slate-500">People</p>
-        </CardContent></Card>
-        <Card className={errorCount > 0 ? "bg-red-50 border-red-200" : ""}>
-          <CardContent className="p-2.5 text-center">
-            <p className={`text-lg font-bold tabular-nums ${errorCount > 0 ? "text-red-600" : "text-slate-900"}`}>{errorCount}</p>
-            <p className="text-[11px] text-slate-500">Errors</p>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-3 gap-2.5">
+        <KpiTile label="Actions" value={totalActions} hint={dateLabel} />
+        <KpiTile label="Staff Active" value={userSummary.length} hint="Logged events" />
+        <KpiTile
+          label="Errors"
+          value={errorCount}
+          tone={errorCount > 0 ? "danger" : "neutral"}
+          hint={errorCount > 0 ? "Needs review" : "Clean"}
+        />
       </div>
 
       {/* Per-user summary (admin view, all users) */}
       {isAdmin && !selectedUser && userSummary.length > 0 && (
-        <div className="space-y-1.5 mb-3">
+        <div className="space-y-1.5">
           {userSummary.map((u) => (
-            <button key={u.userId} onClick={() => setSelectedUser(u.userId)}
-              className="w-full flex items-center justify-between bg-white border border-slate-200 rounded-lg px-3 py-2.5 hover:bg-slate-50 transition-colors">
-              <div className="flex items-center gap-2">
-                <User className="h-3.5 w-3.5 text-slate-400" />
-                <span className="text-sm font-medium text-slate-800">{u.name}</span>
+            <button
+              key={u.userId}
+              type="button"
+              onClick={() => setSelectedUser(u.userId)}
+              className="w-full min-h-[44px] flex items-center justify-between bg-white border border-slate-200 rounded-lg px-3.5 py-2.5 hover:bg-slate-50 hover:border-slate-300 transition-colors focus-ring"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <User className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+                <span className="text-sm font-semibold text-slate-900 truncate">{u.name}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 tabular-nums">{u.actions} actions</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-xs font-medium text-slate-500 tabular-nums">{u.actions} actions</span>
                 {u.errors > 0 && (
-                  <Badge variant="danger" className="text-[11px] tabular-nums">{u.errors} errors</Badge>
+                  <Badge variant="danger" className="tabular-nums">{u.errors} errors</Badge>
                 )}
               </div>
             </button>
@@ -283,15 +313,16 @@ export default function ActivityPage() {
       {/* A failed load used to render as "No activity recorded" — indistinguishable from a quiet
           day, which is the worst possible reading of an expired session. */}
       {!loading && loadError && (
-        <div className="flex items-start gap-3 p-3 rounded-xl border border-red-200 bg-red-50 mb-3">
-          <AlertTriangle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-3 p-3.5 rounded-lg border border-red-200 border-l-4 border-l-red-600 bg-red-50">
+          <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-red-800">Could not load activity</p>
-            <p className="text-xs text-red-600 mt-0.5 break-words">{loadError}</p>
+            <p className="text-sm font-semibold text-red-900">Could not load activity</p>
+            <p className="text-xs text-red-700 mt-0.5 break-words">{loadError}</p>
           </div>
           <button
+            type="button"
             onClick={fetchActivity}
-            className="text-xs font-medium text-red-700 underline shrink-0 min-h-[44px] px-2"
+            className="text-xs font-semibold text-red-800 underline shrink-0 min-h-[44px] px-2 focus-ring"
           >
             Retry
           </button>
@@ -300,34 +331,49 @@ export default function ActivityPage() {
       {loading ? (
         <SkeletonList count={6} type="transaction" />
       ) : loadError ? null : activities.length === 0 ? (
-        <div className="text-center py-12">
-          <Package className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-400">No activity recorded</p>
-        </div>
+        <Card>
+          <CardContent className="text-center py-12">
+            <Package className="h-8 w-8 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+            <p className="text-sm font-medium text-slate-500">No activity recorded</p>
+          </CardContent>
+        </Card>
       ) : (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {(selectedUser ? activities.filter((a) => a.userId === selectedUser) : activities).map((a) => {
             const cfg = CATEGORY_CONFIG[a.category] || CATEGORY_CONFIG.STOCK;
             const Icon = cfg.icon;
             return (
-              <div key={a.id} className={`flex gap-3 p-3 rounded-xl border ${a.isError ? "bg-red-50 border-red-200" : "bg-white border-slate-200"}`}>
-                <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${cfg.color}`}>
-                  {a.isError ? <AlertTriangle className="h-4 w-4 text-red-500" /> : <Icon className="h-4 w-4" />}
+              <div
+                key={a.id}
+                className={`flex gap-3 p-3 rounded-lg border border-l-4 ${
+                  a.isError
+                    ? "bg-red-50/50 border-red-200 border-l-red-600"
+                    : "bg-white border-slate-200 border-l-slate-300"
+                }`}
+              >
+                <div className={`h-8 w-8 rounded-md flex items-center justify-center shrink-0 ${cfg.color}`}>
+                  {a.isError ? (
+                    <AlertTriangle className="h-4 w-4 text-red-600" aria-hidden="true" />
+                  ) : (
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-slate-900">{a.action}</p>
-                    <span className="text-[11px] text-slate-400 tabular-nums shrink-0">{formatTime(a.timestamp)}</span>
+                    <span className="text-[11px] text-slate-500 tabular-nums shrink-0">{formatTime(a.timestamp)}</span>
                   </div>
-                  <p className="text-[11px] text-slate-600 truncate">{a.detail}</p>
-                  {a.amount && <p className="text-[11px] text-slate-500 font-medium tabular-nums">{formatINR(a.amount)}</p>}
+                  <p className="text-xs text-slate-600 break-words mt-0.5">{a.detail}</p>
+                  {a.amount && (
+                    <p className="text-xs text-slate-900 font-semibold tabular-nums mt-0.5">{formatINR(a.amount)}</p>
+                  )}
                   {a.isError && (
-                    <p className="flex items-center gap-1 text-[11px] text-red-600 mt-0.5">
-                      <AlertTriangle className="h-3 w-3 shrink-0" /> {a.errorDetail}
+                    <p className="flex items-center gap-1 text-[11px] font-medium text-red-700 mt-1">
+                      <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" /> {a.errorDetail}
                     </p>
                   )}
                   {isAdmin && !selectedUser && (
-                    <p className="text-[11px] text-purple-500">{a.userName}</p>
+                    <p className="text-[11px] font-medium text-slate-500 mt-0.5">{a.userName}</p>
                   )}
                 </div>
               </div>

@@ -30,10 +30,21 @@ export function Sidebar() {
 
   const groups = buildNavTree(modules);
 
+  const allDesktopRoutes = modules
+    .map((m) => (m.route ? desktopHref(m.route) : null))
+    .filter((r): r is string => Boolean(r));
+
   function isActive(href: string) {
     const dHref = desktopHref(href);
     if (dHref === "/desktop") return pathname === "/desktop";
-    return pathname.startsWith(dHref);
+    if (pathname === dHref) return true;
+    if (!pathname.startsWith(dHref + "/")) return false;
+    return !allDesktopRoutes.some(
+      (other) =>
+        other !== dHref &&
+        other.length > dHref.length &&
+        (pathname === other || pathname.startsWith(other + "/"))
+    );
   }
 
   // Explicit open/closed choices; a section with no choice follows the route (open when one of
@@ -52,53 +63,53 @@ export function Sidebar() {
   const didScrollToActive = useRef(false);
   useEffect(() => {
     if (didScrollToActive.current || !activeRef.current) return;
-    activeRef.current.scrollIntoView({ block: "nearest" });
+    activeRef.current.scrollIntoView({ block: "center" });
     didScrollToActive.current = true;
   }, [modules.length]);
 
   const linkClass = (active: boolean) =>
     cn(
       "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
-      active ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+      active ? "bg-white text-[#17365c] font-bold shadow-xs" : "text-[#d5dfed] hover:bg-[#233a57] hover:text-white"
     );
 
   return (
-    <aside className="w-60 h-screen bg-white border-r border-slate-200 flex flex-col shrink-0">
-      <div className="flex items-center gap-2.5 px-5 h-16 border-b border-slate-100">
-        <div className="bg-slate-900 rounded-lg p-1.5">
-          <Bike className="h-5 w-5 text-white" />
+    <aside className="w-64 h-screen bg-[#14243b] text-white border-r border-[#1e3554] flex flex-col shrink-0">
+      <div className="flex items-center gap-2.5 px-5 h-16 border-b border-[#253a57]">
+        <div className="bg-white rounded-lg p-1.5">
+          <Bike className="h-5 w-5 text-[#14243b]" />
         </div>
-        <span className="text-base font-bold text-slate-900">BCH OPS</span>
+        <span className="text-base font-bold text-white">BCH Ops</span>
       </div>
 
       {/* min-h-0 lets the nav shrink instead of shoving the footer off the h-screen aside. */}
       <div className="relative flex-1 min-h-0">
         {!atTop && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-gradient-to-b from-white to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-5 bg-gradient-to-b from-[#14243b] to-transparent" />
         )}
 
         <nav
           ref={navRef}
           onScroll={onScroll}
-          className="h-full overflow-y-auto overscroll-contain scrollbar-thin py-3 px-3"
+          className="h-full overflow-y-auto overscroll-contain scrollbar-navy pt-3 pb-7 px-3"
         >
         {loading && (
           <div className="space-y-2 px-1 py-2">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-9 rounded-lg bg-slate-100 animate-pulse" />
+              <div key={i} className="h-9 rounded-lg bg-white/10 animate-pulse" />
             ))}
           </div>
         )}
 
         {!loading && groups.length === 0 && (
-          <p className="px-3 py-4 text-xs text-slate-400">
+          <p className="px-3 py-4 text-xs text-[#92a5bf]">
             No modules assigned. Ask an admin to grant your role access.
           </p>
         )}
 
         {groups.map((group) => (
           <div key={group.title} className="mt-4 first:mt-0">
-            <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wide text-[#92a5bf]">
               {group.title}
             </p>
             <div className="space-y-0.5">
@@ -125,7 +136,7 @@ export function Sidebar() {
                             onClick={() => setOverrides((p) => ({ ...p, [item.key]: !open }))}
                             aria-expanded={open}
                             aria-label={`${open ? "Collapse" : "Expand"} ${item.label}`}
-                            className="shrink-0 w-7 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                            className="shrink-0 w-7 h-9 flex items-center justify-center rounded-lg text-[#92a5bf] hover:bg-[#233a57] hover:text-white transition-colors"
                           >
                             <ChevronRight className={cn("h-4 w-4 transition-transform", open && "rotate-90")} />
                           </button>
@@ -148,14 +159,14 @@ export function Sidebar() {
                     )}
 
                     {open && (
-                      <div role="group" className="mt-0.5 ml-4 space-y-0.5 border-l border-slate-100 pl-2">
+                      <div role="group" className="mt-0.5 ml-4 space-y-0.5 border-l border-[#2d4668] pl-2">
                         {item.children.map((child, i) => {
                           const ChildIcon = moduleIcon(child.icon);
                           const childActive = isActive(child.route!);
                           return (
                             <div key={child.key}>
                               {showDividerBefore(item.children, i) && (
-                                <div role="separator" className="my-1.5 mx-2 border-t border-slate-200" />
+                                <div role="separator" className="my-1.5 mx-2 border-t border-[#2d4668]" />
                               )}
                               <Link
                                 ref={childActive ? activeRef : undefined}
@@ -179,25 +190,25 @@ export function Sidebar() {
         </nav>
 
         {!atBottom && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-5 bg-gradient-to-t from-white to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-5 bg-gradient-to-t from-[#14243b] to-transparent" />
         )}
       </div>
 
-      <div className="border-t border-slate-200 px-4 py-3">
+      <div className="border-t border-[#2d4668] bg-[#101e33] px-4 py-3">
         <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
-            <span className="text-xs font-semibold text-slate-600">{initials}</span>
+          <div className="h-9 w-9 rounded-full bg-[#dbe7ff] text-[#184fb5] flex items-center justify-center shrink-0">
+            <span className="text-xs font-bold">{initials}</span>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-slate-900 truncate">{userName}</p>
-            <p className="text-[11px] text-slate-400 truncate">{role?.name || ""}</p>
+            <p className="text-sm font-medium text-white truncate">{userName}</p>
+            <p className="text-[11px] text-[#a9b8cb] truncate">{role?.name || ""}</p>
           </div>
           <button
             onClick={() => {
               clearPermissionCache();
               signOut({ callbackUrl: "/login" });
             }}
-            className="text-slate-400 hover:text-red-500 transition-colors"
+            className="text-[#92a5bf] hover:text-red-300 transition-colors"
             title="Sign out"
           >
             <LogOut className="h-4 w-4" />

@@ -104,11 +104,22 @@ export interface FilterOptions {
   brands: Array<{ id: string; name: string }>;
 }
 
+export interface ServiceAssemblyLogRef {
+  id: string;
+  mechanicId: string;
+  assemblyType: string;
+  bikeModel?: string | null;
+  notes?: string | null;
+  createdAt: string;
+  mechanic: { id: string; name: string; email: string };
+}
+
 /** GET /api/assembly/tasks — see the route's header for the keys. */
 export interface AssemblyData {
   tasks: AssemblyTask[];
   pendingUnits: PendingUnit[];
   mechanics: Mechanic[];
+  serviceAssemblyLogs?: ServiceAssemblyLogRef[];
   isSupervisor: boolean;
   pendingTotal: number;
   starredTotal?: number;

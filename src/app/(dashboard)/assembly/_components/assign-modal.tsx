@@ -100,7 +100,7 @@ export function AssignModal({ unitIds, units, mechanics, onClose, onAssigned }: 
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-            <Wrench className="h-4 w-4 text-indigo-600" />
+            <Wrench className="h-4 w-4 text-[#185ad8]" />
             {single ? "Assign Bicycle to Mechanic" : `Assign ${unitIds.length} Bicycles to a Mechanic`}
           </h3>
           <button type="button" onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-600">
@@ -110,7 +110,7 @@ export function AssignModal({ unitIds, units, mechanics, onClose, onAssigned }: 
 
         {single ? (
           <div className="mt-2 rounded-xl bg-slate-50 p-3 text-xs">
-            <span className="font-mono font-bold text-indigo-600">{single.unitCode}</span>
+            <span className="font-mono font-bold text-[#185ad8]">{single.unitCode}</span>
             <div className="font-semibold text-slate-900">{single.product.name}</div>
             <div className="text-[11px] text-slate-500">
               {single.product.brand.name} · Warehouse: {single.warehouse.code}
@@ -150,10 +150,10 @@ export function AssignModal({ unitIds, units, mechanics, onClose, onAssigned }: 
           </div>
 
           {single && single.product.assemblyLevel ? (
-            <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-2.5">
+            <div className="rounded-lg border border-[#d6e4ff] bg-[#edf4ff] p-2.5">
               <div className="font-semibold text-slate-700">
                 Assembly condition level:{" "}
-                <span className="text-indigo-700">{assemblyLevelLabel(single.product.assemblyLevel)}</span>{" "}
+                <span className="text-[#185ad8]">{assemblyLevelLabel(single.product.assemblyLevel)}</span>{" "}
                 <span className="font-normal text-slate-500">(product setting)</span>
               </div>
               <p className="mt-0.5 text-[10px] text-slate-500">Change it from Stock → product.</p>
@@ -172,7 +172,7 @@ export function AssignModal({ unitIds, units, mechanics, onClose, onAssigned }: 
                     aria-pressed={level === lvl.value}
                     className={`min-h-[44px] rounded-lg border p-2 text-center transition-all ${
                       level === lvl.value
-                        ? "border-indigo-600 bg-indigo-50 text-indigo-900"
+                        ? "border-[#185ad8] bg-[#edf4ff] text-[#14243b]"
                         : "border-slate-200 text-slate-600 hover:bg-slate-50"
                     }`}
                   >
@@ -190,7 +190,7 @@ export function AssignModal({ unitIds, units, mechanics, onClose, onAssigned }: 
               </p>
             </div>
           ) : (
-            <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-2.5 text-slate-700">
+            <div className="rounded-lg border border-[#d6e4ff] bg-[#edf4ff] p-2.5 text-slate-700">
               Each bicycle is built at its product&apos;s level.
             </div>
           )}
@@ -216,7 +216,7 @@ export function AssignModal({ unitIds, units, mechanics, onClose, onAssigned }: 
               size="sm"
               type="submit"
               disabled={saving || !!blockReason}
-              className="min-h-[44px] bg-indigo-600 font-bold text-white hover:bg-indigo-700"
+              className="min-h-[44px] bg-[#185ad8] font-bold text-white hover:bg-[#1047b3]"
             >
               {saving ? "Assigning..." : single ? "Confirm & Move to ASM" : `Assign ${unitIds.length}`}
             </Button>

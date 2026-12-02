@@ -23,6 +23,7 @@ interface PriceCheckItem {
 export async function GET(req: NextRequest) {
   try {
     await requireFeature("stock", "view");
+    await requireFeature("cost_price", "view");
 
     const { searchParams } = new URL(req.url);
     const mismatchOnly = searchParams.get("mismatchOnly") === "true";

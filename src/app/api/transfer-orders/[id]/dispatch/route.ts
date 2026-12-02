@@ -72,6 +72,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             productId: true,
             quantity: true,
             fromWarehouseId: true,
+            fromBinId: true,
             product: { select: { name: true, costPrice: true } },
           },
         },
@@ -163,14 +164,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           .findUnique({ where: { id: item.productId }, select: { currentStock: true } })
           .then((p) => p?.currentStock ?? 0);
 
-        // Refuses rather than clamping. Throwing here rolls back the claim above with it.
+        // Refuses rather than clamping, and protects stock reserved for other customer orders.
+        // Throwing here rolls back the claim above with it.
         const newStock = await moveOutOfWarehouse(
           tx,
           item.productId,
           sourceId,
           item.quantity,
           item.product.name,
-          sourceWh.name
+          sourceWh.name,
+          { deliveryId: order.deliveryId }
         );
 
         await tx.transferOrderItem.update({
@@ -182,20 +185,35 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         //
         // The screen never sends `unitIds`, so every dispatch used to move the count and leave
         // the units in the source. When none are named, pick them here — the customer's held
-        // units, then built, then oldest — AFTER moveOutOfWarehouse has row-locked the level.
+        // units, then the selected source bin (`fromBinId`), then built, then oldest — AFTER
+        // moveOutOfWarehouse has row-locked the level.
         // Tolerant: older stock without unit records dispatches only the units that exist.
+        let linePickedCount = 0;
         if (!input.unitIds || input.unitIds.length === 0) {
           const ids = await pickUnitsUpTo(tx, {
             productId: item.productId,
             warehouseId: sourceId,
             qty: item.quantity,
             order: "sale",
+            preferBinId: item.fromBinId,
             // A Find-stock transfer carries the units held for its outward (R45, P19); a
             // plain transfer never takes units held for any outward.
             reservedForDeliveryId: order.deliveryId,
             excludeUnitIds: pickedUnitIds,
           });
+          linePickedCount = ids.length;
           pickedUnitIds.push(...ids);
+        }
+
+        // For uncoded stock leaving an explicit source bin, decrement BinStock directly because
+        // `syncBinStock` only recounts products tracked by InventoryUnit records.
+        const uncodedLeavingBin = item.quantity - linePickedCount;
+        if (item.fromBinId && (!input.unitIds || input.unitIds.length === 0) && uncodedLeavingBin > 0) {
+          await tx.$executeRaw`
+            UPDATE "bin_stocks"
+            SET "quantity" = GREATEST(0, "quantity" - ${uncodedLeavingBin}::int), "updatedAt" = NOW()
+            WHERE "bin_id" = ${item.fromBinId} AND "product_id" = ${item.productId}
+          `;
         }
 
         await writeTransferLedgerRow(tx, {

@@ -4,9 +4,10 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Truck, Phone, MapPin, Package, Search, AlertTriangle } from "lucide-react";
+import { Loader2, Truck, Phone, MapPin, Package, Search, AlertTriangle, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { getAging, AGING_COLORS, formatINR } from "@/lib/utils";
 import { getStatusColor, getStatusLabel } from "@/lib/status-colors";
 import { apiTry } from "@/lib/api-client";
@@ -30,6 +31,8 @@ interface DeliveryListViewProps {
   showCourier?: boolean;
   showAging?: boolean;
   emptyMessage?: string;
+  headerActionHref?: string;
+  headerActionLabel?: string;
 }
 
 interface DeliveryItem {
@@ -67,6 +70,8 @@ export function DeliveryListView({
   showCourier = false,
   showAging = true,
   emptyMessage = "No deliveries",
+  headerActionHref,
+  headerActionLabel,
 }: DeliveryListViewProps) {
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -117,69 +122,103 @@ export function DeliveryListView({
   const hasFilters = statusFilters.length > 0;
 
   return (
-    <div className="pb-20">
-      {/* Header */}
-      <div className="flex items-center gap-2 mb-3">
-        <Link href={backHref} className="min-h-[48px] min-w-[48px] flex items-center justify-center -ml-2">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <h1 className="text-lg font-bold text-slate-900">{title}</h1>
-        <Badge variant="default" className="ml-auto text-xs">
-          {deliveries.length}
-        </Badge>
-      </div>
-
-      {/* Search */}
-      <div className="relative mb-2">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <input
-          type="text"
-          placeholder="Search customer, invoice..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-8 pr-3 py-2.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-400"
-        />
-      </div>
-
-      {/* Status Filter Chips */}
-      {hasFilters && (
-        <div className="flex gap-1.5 overflow-x-auto scrollbar-hide mb-3 pb-1">
-          {statusFilters.map((f) => (
-            <button
-              key={f}
-              onClick={() => setStatusFilter(f)}
-              className={`shrink-0 px-3 py-2 rounded-full text-xs font-medium transition-colors min-h-[40px] ${
-                statusFilter === f
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-100 text-slate-600"
-              }`}
+    <div className="space-y-3.5 pb-20">
+      <WorkbenchHeader
+        eyebrow="Outbound & Deliveries"
+        title={title}
+        backHref={backHref}
+        backLabel="Deliveries"
+        badge={
+          <Badge variant="default" className="tabular-nums text-xs">
+            {deliveries.length}
+          </Badge>
+        }
+        actions={
+          headerActionHref && headerActionLabel ? (
+            <Link
+              href={headerActionHref}
+              className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] px-3.5 text-xs font-semibold text-white transition-colors focus-ring"
             >
-              {formatFilterLabel(f)}
+              <Truck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{headerActionLabel}</span>
+            </Link>
+          ) : undefined
+        }
+      />
+
+      {/* Search & Status Filter Chips */}
+      <search aria-label={`Search and filter ${title}`} className="space-y-2.5">
+        <div className="relative">
+          <label htmlFor="delivery-list-search" className="sr-only">
+            Search customer or invoice
+          </label>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+          <input
+            id="delivery-list-search"
+            name="search"
+            type="search"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Search customer name, invoice no, or area…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full min-h-[44px] lg:min-h-[40px] pl-9 pr-9 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearch("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 focus-ring rounded"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-          ))}
+          )}
         </div>
-      )}
+
+        {hasFilters && (
+          <div role="group" aria-label="Delivery status filters" className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
+            {statusFilters.map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={statusFilter === f}
+                onClick={() => setStatusFilter(f)}
+                className={`shrink-0 px-3 min-h-[40px] rounded-full text-xs font-semibold transition-colors focus-ring cursor-pointer ${
+                  statusFilter === f
+                    ? "bg-[#185ad8] text-white"
+                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {formatFilterLabel(f)}
+              </button>
+            ))}
+          </div>
+        )}
+      </search>
 
       {/* Content */}
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+        <div className="flex justify-center py-12 rounded-lg border border-slate-200 bg-white">
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-hidden="true" />
         </div>
       ) : error ? (
-        <div className="text-center py-12 px-4">
-          <AlertTriangle className="h-8 w-8 text-red-400 mx-auto mb-2" />
-          <p className="text-sm text-red-600 mb-3 break-words">{error}</p>
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50/60 text-center py-10 px-4">
+          <AlertTriangle className="h-8 w-8 text-red-500 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-medium text-red-700 mb-3 break-words">{error}</p>
           <button
+            type="button"
             onClick={retry}
-            className="min-h-[44px] px-4 rounded-lg bg-slate-900 text-white text-sm font-medium"
+            className="min-h-[44px] px-4 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             Try again
           </button>
         </div>
       ) : deliveries.length === 0 ? (
-        <div className="text-center py-12">
-          <Truck className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-500">{emptyMessage}</p>
+        <div className="rounded-lg border border-slate-200 bg-white text-center py-12 px-4">
+          <Truck className="h-8 w-8 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-500">{emptyMessage}</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -187,25 +226,33 @@ export function DeliveryListView({
             const aging = showAging ? getAging(d.invoiceDate) : null;
             const firstItem = d.lineItems?.[0]?.name;
             const extraCount = (d.lineItems?.length ?? 0) - 1;
+            const accent =
+              aging?.level === "critical" || d.status === "CANCELLED"
+                ? "border-l-red-600"
+                : d.status === "DELIVERED" || d.status === "WALK_OUT"
+                ? "border-l-green-600"
+                : d.status === "OUT_FOR_DELIVERY" || d.status === "IN_TRANSIT" || d.status === "SCHEDULED" || d.status === "PACKED"
+                ? "border-l-blue-600"
+                : "border-l-amber-500";
 
             return (
               <Card
                 key={d.id}
-                className="cursor-pointer hover:shadow-md transition-shadow"
+                className={`cursor-pointer rounded-lg border-slate-200 border-l-4 ${accent} bg-white shadow-none hover:border-slate-300 transition-colors`}
                 onClick={() => router.push(detailHref(d.id))}
               >
                 <CardContent className="p-3.5">
                   {/* Top row: name + badges */}
-                  <div className="flex items-start justify-between mb-1.5">
+                  <div className="flex items-start justify-between mb-1.5 gap-2">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-slate-900 truncate">
                         {d.customerName}
                       </p>
-                      <p className="text-xs text-slate-500">{d.invoiceNo}</p>
+                      <p className="text-xs font-mono text-slate-600 tabular-nums">{d.invoiceNo}</p>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {aging && (
-                        <Badge className={`text-xs ${AGING_COLORS[aging.level] || ""}`}>
+                        <Badge className={`text-xs tabular-nums ${AGING_COLORS[aging.level] || ""}`}>
                           {aging.text}
                         </Badge>
                       )}
@@ -218,39 +265,39 @@ export function DeliveryListView({
                   {/* Area */}
                   {d.customerArea && (
                     <div className="flex items-center gap-1 text-xs text-slate-500 mb-1">
-                      <MapPin className="h-3 w-3 shrink-0" /> {d.customerArea}
+                      <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" /> {d.customerArea}
                     </div>
                   )}
 
                   {/* Line items */}
                   {firstItem && (
                     <p className="text-xs text-slate-700 mb-1 truncate">
-                      <Package className="h-3 w-3 inline mr-0.5" />
+                      <Package className="h-3 w-3 inline mr-1 text-slate-400" aria-hidden="true" />
                       {firstItem}
                       {extraCount > 0 && ` +${extraCount} more`}
                     </p>
                   )}
 
                   {/* Bottom row: meta + phone */}
-                  <div className="flex items-center justify-between mt-1.5">
-                    <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
-                      <span>{formatINR(d.invoiceAmount)}</span>
-                      {d.salesPerson && <span>{d.salesPerson}</span>}
+                  <div className="flex items-center justify-between mt-1.5 gap-2">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap tabular-nums">
+                      <span className="font-semibold text-slate-800">{formatINR(d.invoiceAmount)}</span>
+                      {d.salesPerson && <span>· {d.salesPerson}</span>}
                       {showCourier ? (
                         <>
-                          {d.courierName && <span>{d.courierName}</span>}
-                          {d.trackingNo && <span>{d.trackingNo}</span>}
+                          {d.courierName && <span>· {d.courierName}</span>}
+                          {d.trackingNo && <span className="font-mono">· {d.trackingNo}</span>}
                         </>
                       ) : (
                         <>
                           {d.scheduledDate && (
                             <span>
-                              {new Date(d.scheduledDate).toLocaleDateString("en-IN")}
+                              · {new Date(d.scheduledDate).toLocaleDateString("en-IN")}
                             </span>
                           )}
                           {d.deliveredAt && (
                             <span>
-                              {new Date(d.deliveredAt).toLocaleDateString("en-IN")}
+                              · {new Date(d.deliveredAt).toLocaleDateString("en-IN")}
                             </span>
                           )}
                         </>
@@ -259,10 +306,11 @@ export function DeliveryListView({
                     {d.customerPhone && (
                       <a
                         href={`tel:${d.customerPhone}`}
+                        aria-label={`Call ${d.customerName}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="min-h-[48px] min-w-[48px] flex items-center justify-center rounded-full bg-green-100 text-green-700"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-green-100 hover:bg-green-200 text-green-700 shrink-0 focus-ring"
                       >
-                        <Phone className="h-4 w-4" />
+                        <Phone className="h-4 w-4" aria-hidden="true" />
                       </a>
                     )}
                   </div>

@@ -3,11 +3,12 @@
 import { useState, useEffect, use, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, CheckCircle2, XCircle, Building2,
+  CheckCircle2, XCircle, Building2,
   Loader2, CreditCard, Receipt, ChevronDown, ChevronUp, CheckSquare, Square, Layers,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 
@@ -370,28 +371,33 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
         <div className="flex items-start gap-2">
           {/* Checkbox */}
           {!isProcessed && isDebit && (
-            <button onClick={() => toggleSelect(txn.id)} className="mt-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => toggleSelect(txn.id)}
+              aria-label="Select transaction"
+              className="min-h-[44px] min-w-[44px] -ml-2 -mt-2 inline-flex items-center justify-center shrink-0"
+            >
               {isChecked
-                ? <CheckSquare className="h-4 w-4 text-blue-600" />
-                : <Square className="h-4 w-4 text-slate-300" />}
+                ? <CheckSquare className="h-4 w-4 text-slate-900" />
+                : <Square className="h-4 w-4 text-slate-400" />}
             </button>
           )}
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between">
-              <div className="flex-1 min-w-0 mr-2">
-                <p className="text-xs text-slate-500">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex-1 min-w-0">
+                <p className="text-xs text-slate-500 tabular-nums">
                   {new Date(txn.date).toLocaleDateString("en-IN")}
-                  {txn.reference && ` | ${txn.reference}`}
+                  {txn.reference && <span className="font-mono"> · {txn.reference}</span>}
                 </p>
-                <p className={`text-slate-700 mt-0.5 ${compact ? "text-xs truncate" : "text-sm line-clamp-2"}`}>{txn.description}</p>
+                <p className={`text-slate-800 mt-0.5 ${compact ? "text-xs truncate" : "text-sm font-medium line-clamp-2"}`}>{txn.description}</p>
               </div>
-              <div className="text-right shrink-0">
-                <p className={`text-sm font-bold ${isDebit ? "text-red-600" : "text-green-600"}`}>
+              <div className="text-right shrink-0 tabular-nums">
+                <p className={`text-sm font-bold ${isDebit ? "text-red-700" : "text-green-700"}`}>
                   {isDebit ? "-" : "+"}{formatCurrency(txn.amount)}
                 </p>
                 {!compact && txn.balance !== null && (
-                  <p className="text-[10px] text-slate-400">Bal: {formatCurrency(txn.balance)}</p>
+                  <p className="text-[11px] text-slate-400">Bal: {formatCurrency(txn.balance)}</p>
                 )}
               </div>
             </div>
@@ -425,21 +431,21 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
               <div className="space-y-2 mt-2">
                 <div className="flex gap-1.5 flex-wrap">
                   {txn.suggestedVendor && (
-                    <button onClick={() => handleAction(txn.id, "confirm_payment", { vendorId: txn.suggestedVendor!.id, billId: txn.suggestedBill?.id })}
-                      disabled={isProcessing} className="flex items-center gap-1 bg-green-600 text-white py-1.5 px-2.5 rounded-md text-[11px] font-medium disabled:opacity-50">
+                    <button type="button" onClick={() => handleAction(txn.id, "confirm_payment", { vendorId: txn.suggestedVendor!.id, billId: txn.suggestedBill?.id })}
+                      disabled={isProcessing} className="min-h-[38px] flex items-center gap-1 bg-green-700 hover:bg-green-800 text-white px-3 rounded-lg text-xs font-semibold disabled:opacity-50">
                       {isProcessing ? <Loader2 className="h-3 w-3 animate-spin" /> : <CreditCard className="h-3 w-3" />} Confirm
                     </button>
                   )}
-                  <button onClick={() => { setExpandedTxn(isExpanded ? null : txn.id); setExpenseTxn(null); }}
-                    className="flex items-center gap-1 bg-blue-100 text-blue-700 px-2.5 py-1.5 rounded-md text-[11px] font-medium">
+                  <button type="button" onClick={() => { setExpandedTxn(isExpanded ? null : txn.id); setExpenseTxn(null); }}
+                    className="min-h-[38px] flex items-center gap-1 bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 px-3 rounded-lg text-xs font-semibold">
                     <Building2 className="h-3 w-3" /> Vendor {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                   </button>
-                  <button onClick={() => { setExpenseTxn(expenseTxn === txn.id ? null : txn.id); setExpandedTxn(null); setExpenseStoreId(""); setActionError(""); }}
-                    className="flex items-center gap-1 bg-purple-600 text-white px-2.5 py-1.5 rounded-md text-[11px] font-medium">
+                  <button type="button" onClick={() => { setExpenseTxn(expenseTxn === txn.id ? null : txn.id); setExpandedTxn(null); setExpenseStoreId(""); setActionError(""); }}
+                    className="min-h-[38px] flex items-center gap-1 bg-[#185ad8] hover:bg-[#1047b3] text-white px-3 rounded-lg text-xs font-semibold transition-colors">
                     <Receipt className="h-3 w-3" /> Expense {expenseTxn === txn.id ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                   </button>
-                  <button onClick={() => handleAction(txn.id, "ignore")} disabled={isProcessing}
-                    className="flex items-center gap-1 bg-slate-200 text-slate-600 px-2.5 py-1.5 rounded-md text-[11px] font-medium disabled:opacity-50">
+                  <button type="button" onClick={() => handleAction(txn.id, "ignore")} disabled={isProcessing}
+                    className="min-h-[38px] flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 rounded-lg text-xs font-semibold disabled:opacity-50">
                     <XCircle className="h-3 w-3" /> Skip
                   </button>
                 </div>
@@ -464,14 +470,15 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
                 )}
 
                 {isExpanded && (
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-2">
-                    <p className="text-[10px] font-medium text-slate-600">Select vendor</p>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+                    <p className="text-[11px] font-semibold text-slate-700">Select vendor</p>
                     <input type="text" placeholder="Search vendor..." value={vendorSearch[txn.id] || ""}
+                      autoCorrect="off" autoCapitalize="none" spellCheck={false}
                       onChange={(e) => setVendorSearch((prev) => ({ ...prev, [txn.id]: e.target.value }))}
-                      className="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white" />
+                      className="w-full min-h-[40px] text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
                     <select value={selectedVendor[txn.id] || ""}
                       onChange={(e) => { setSelectedVendor((prev) => ({ ...prev, [txn.id]: e.target.value })); setSelectedBill((prev) => { const n = { ...prev }; delete n[txn.id]; return n; }); }}
-                      className="w-full text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700">
+                      className="w-full min-h-[40px] text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-slate-800">
                       <option value="">Select vendor</option>
                       {getFilteredVendors(vendorSearch[txn.id] || "").map((v) => (
                         <option key={v.id} value={v.id}>{v.name} ({v.code})</option>
@@ -480,15 +487,15 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
                     {selectedVendor[txn.id] && vendorBills.length > 0 && (
                       <select value={selectedBill[txn.id] || ""}
                         onChange={(e) => setSelectedBill((prev) => ({ ...prev, [txn.id]: e.target.value }))}
-                        className="w-full text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700">
+                        className="w-full min-h-[40px] text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-slate-800 tabular-nums">
                         <option value="">No bill (advance)</option>
                         {vendorBills.map((b) => (
                           <option key={b.id} value={b.id}>{b.billNo} — Bal: {formatCurrency(b.amount - b.paidAmount)}</option>
                         ))}
                       </select>
                     )}
-                    <button onClick={() => handleManualPayment(txn.id)} disabled={!selectedVendor[txn.id] || isProcessing}
-                      className="w-full flex items-center justify-center gap-1.5 bg-green-600 text-white py-2 rounded-lg text-xs font-medium disabled:opacity-50">
+                    <button type="button" onClick={() => handleManualPayment(txn.id)} disabled={!selectedVendor[txn.id] || isProcessing}
+                      className="w-full min-h-[44px] flex items-center justify-center gap-1.5 bg-[#11633e] hover:bg-[#0d4f31] text-white py-2 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 tabular-nums">
                       {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
                       Record Payment ({formatCurrency(txn.amount)})
                     </button>
@@ -517,30 +524,37 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
         </div>
       )}
 
-      <div className="flex items-center gap-3 mb-3">
-        <Link href="/accounts/bank-upload" className="p-1"><ArrowLeft className="h-5 w-5 text-slate-600" /></Link>
-        <div className="flex-1">
-          <h1 className="text-base font-bold text-slate-900">Reconcile</h1>
-          <p className="text-[10px] text-slate-500">{statement.bank} | {statement.fileName} | {statement.txnCount} transactions</p>
-        </div>
-      </div>
+      <WorkbenchHeader
+        backHref="/accounts/bank-upload"
+        backLabel="Bank Upload"
+        eyebrow={statement.bank}
+        title="Statement Reconciliation"
+        subtitle={
+          <span className="tabular-nums">
+            {statement.fileName} · {statement.txnCount} transactions
+          </span>
+        }
+        className="mb-3"
+      />
 
       {/* Summary */}
-      <div className="grid grid-cols-3 gap-1.5 mb-3">
-        <Card className="bg-green-50 border-green-200"><CardContent className="p-2 text-center"><p className="text-sm font-bold text-green-700">{formatCurrency(statement.totalCredits)}</p><p className="text-[9px] text-green-600">Credits</p></CardContent></Card>
-        <Card className="bg-red-50 border-red-200"><CardContent className="p-2 text-center"><p className="text-sm font-bold text-red-700">{formatCurrency(statement.totalDebits)}</p><p className="text-[9px] text-red-600">Debits</p></CardContent></Card>
-        <Card className="bg-blue-50 border-blue-200"><CardContent className="p-2 text-center"><p className="text-sm font-bold text-blue-700">{counts.UNMATCHED}</p><p className="text-[9px] text-blue-600">To Review</p></CardContent></Card>
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        <KpiTile label="Credits" value={formatCurrency(statement.totalCredits)} tone="success" />
+        <KpiTile label="Debits" value={formatCurrency(statement.totalDebits)} tone="danger" />
+        <KpiTile label="To Review" value={counts.UNMATCHED} tone="info" />
       </div>
 
       {/* Filters */}
-      <div className="flex gap-1.5 overflow-x-auto scrollbar-hide mb-3 pb-1">
+      <search aria-label="Filter statement transactions" className="flex gap-1.5 overflow-x-auto scrollbar-hide mb-3 pb-1">
         {FILTERS.map((f) => (
-          <button key={f.key} onClick={() => { setFilter(f.key); setSelected(new Set()); }}
-            className={`shrink-0 px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors ${filter === f.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"}`}>
+          <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); setSelected(new Set()); }}
+            className={`shrink-0 min-h-[40px] px-3 rounded-lg text-xs font-semibold border transition-colors tabular-nums ${
+              filter === f.key ? "bg-[#185ad8] text-white border-[#185ad8]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+            }`}>
             {f.label}{counts[f.key] > 0 ? ` (${counts[f.key]})` : ""}
           </button>
         ))}
-      </div>
+      </search>
 
       {/* Select All toggle */}
       {actionableCount > 0 && (
@@ -690,8 +704,9 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
                   <button onClick={() => setBulkVendorOpen(false)} className="text-[10px] text-slate-500 underline">Cancel</button>
                 </div>
                 <input type="text" placeholder="Search vendor..." value={bulkVendorSearch}
+                  autoCorrect="off" autoCapitalize="none" spellCheck={false}
                   onChange={(e) => setBulkVendorSearch(e.target.value)}
-                  className="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white" />
+                  className="w-full min-h-[40px] text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white" />
                 <select value={bulkVendorId} onChange={(e) => setBulkVendorId(e.target.value)}
                   className="w-full text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700">
                   <option value="">Select vendor</option>

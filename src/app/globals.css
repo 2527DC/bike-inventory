@@ -1,16 +1,28 @@
 @import "tailwindcss";
 
+/* BCH OPS is strictly light-mode only (Stitch DESIGN_SYSTEM.md).
+   Lock Tailwind v4's `dark:` variant to an explicit `.dark` class (never set) instead of
+   the OS `prefers-color-scheme: dark` media query, and force native controls to light mode. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
+  color-scheme: light;
+  --background: #f5f7fa;
+  --foreground: #18283e;
+  --navy: #14243b;
+  --blue: #185ad8;
+  --green: #11633e;
+  --amber: #865400;
+  --red: #b32432;
+  --line: #dce3ed;
   --bottom-nav-height: 64px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
 * {
@@ -22,20 +34,17 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Desktop: the UI is mobile-first (small text). Nudge the root font size up on
-   wide screens so rem-based text AND spacing scale together for comfortable
-   desktop viewing. Mobile (< 1024px) is unchanged. */
-@media (min-width: 1024px) {
-  :root {
-    font-size: 17px;
-  }
-}
-
+/* Stitch 1440px workbench uses a crisp 16px (1rem) 8px-baseline grid across desktop and mobile. */
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overscroll-behavior-y: contain;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
 }
 
 /* PWA safe area padding */
@@ -55,10 +64,7 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
-/* The bottom bar is per-user now (an admin pins each person's tabs), so it is not always
-   there. When it is absent the dashboard layout carries .nav-hidden and nothing may reserve
-   its height: custom properties inherit, so zeroing the variable here fixes `.pb-nav` below
-   AND the nine pages that anchor fixed elements with `.above-nav`, in one place. */
+/* Per-user bottom bar override */
 .nav-hidden {
   --bottom-nav-height: 0px;
 }
@@ -68,14 +74,7 @@ body {
   padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
 }
 
-/* Bottom sheet safe padding — clears device safe area.
- *
- * `max()`, never the inset alone (14 Oct 2026). Every user pairs this with its own padding
- * (`p-3`/`p-4`/`p-5`, `py-3`), and this un-layered rule beats Tailwind's layered utilities — so
- * `env(safe-area-inset-bottom)` alone, which is 0 on a desktop and on phones without a home bar,
- * WIPED that bottom padding: footer buttons sat on the sheet's rounded edge and were clipped
- * (Add stock, Reorder, Assembly level, transfers, purchase orders, deliveries — 13 places).
- * Now: at least 1rem, or the home-bar inset when that is larger — the same as before on an iPhone. */
+/* Bottom sheet safe padding */
 .pb-safe {
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
@@ -85,10 +84,6 @@ body {
   bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 8px);
 }
 
-/* Desktop: there's no bottom nav and a 15rem sidebar. Lift fixed bottom elements
-   to sit just above where the nav was. Only FULL-WIDTH bars (they carry Tailwind's
-   left-0) are shifted right to clear the sidebar — corner FABs (right-anchored,
-   no left-0) keep their position so they don't stretch into a full-width bar. */
 @media (min-width: 1024px) {
   .above-nav {
     bottom: 1.25rem !important;
@@ -119,26 +114,17 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-/* Focus ring for accessibility */
+/* Stitch high-contrast #2563EB focus ring */
 .focus-ring {
   outline: none;
 }
 .focus-ring:focus-visible {
-  outline: 2px solid #0f172a;
+  outline: 2px solid #2563eb;
   outline-offset: 2px;
   border-radius: 0.5rem;
 }
 
-/* Slim but ALWAYS-VISIBLE scrollbar, for the sidebar nav.
- *
- * The sidebar lists every granted module — 32 of them for an admin, ~1450px of content in
- * an ~810px slot on a 1080p screen and ~500px on a 1366x768 laptop. The lower groups
- * (Insights, Admin, Service) are therefore always below the fold.
- *
- * With the platform default that is invisible: macOS and Windows 11 both use overlay
- * scrollbars that only appear mid-scroll, so the nav looked like a complete list that simply
- * did not contain "Store Analytics". Reserving the gutter and painting the thumb is what
- * makes "there is more below" true at a glance instead of only after a wheel event. */
+/* Slim scrollbar for sidebar & navy nav */
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
@@ -161,13 +147,28 @@ input[type="number"] {
   background-clip: content-box;
 }
 
-/* Drawer slide-in.
- *
- * Defined here because `animate-in` / `slide-in-from-*` do NOT exist in this project —
- * tailwindcss-animate is not installed and no keyframes were ever declared, so those
- * classes have always been silent no-ops (see error-toast.tsx, which still carries one).
- * A class that does nothing is worse than no class: it reads as intent that was never
- * delivered. This one is real. */
+.scrollbar-navy {
+  scrollbar-width: thin;
+  scrollbar-color: #334c70 transparent;
+  scrollbar-gutter: stable;
+}
+.scrollbar-navy::-webkit-scrollbar {
+  width: 8px;
+}
+.scrollbar-navy::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-navy::-webkit-scrollbar-thumb {
+  background-color: #334c70;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.scrollbar-navy::-webkit-scrollbar-thumb:hover {
+  background-color: #4a6894;
+  background-clip: content-box;
+}
+
 @keyframes drawer-in {
   from { transform: translateX(100%); }
   to   { transform: translateX(0); }
@@ -175,7 +176,6 @@ input[type="number"] {
 .drawer-in {
   animation: drawer-in 200ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-/* Respect a user who has asked for less motion. The drawer still opens; it just arrives. */
 @media (prefers-reduced-motion: reduce) {
   .drawer-in { animation: none; }
 }

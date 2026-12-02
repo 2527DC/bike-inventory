@@ -299,7 +299,7 @@ export default function DesktopBarcodePage() {
         ) : (
           <button
             onClick={(e) => { e.stopPropagation(); addToQueue(r); }}
-            className="px-2.5 py-1 bg-slate-900 text-white text-xs font-medium rounded-md hover:bg-slate-800"
+            className="px-2.5 py-1 bg-[#185ad8] text-white text-xs font-medium rounded-md hover:bg-[#1047b3] transition-colors"
           >
             + Add
           </button>
@@ -325,7 +325,7 @@ export default function DesktopBarcodePage() {
           <button
             onClick={handlePrint}
             disabled={queue.length === 0}
-            className="flex items-center gap-1.5 bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-40 hover:bg-slate-800"
+            className="flex items-center gap-1.5 bg-[#185ad8] text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 hover:bg-[#1047b3]"
           >
             <Printer className="h-4 w-4" /> Print Labels
           </button>
@@ -498,7 +498,7 @@ export default function DesktopBarcodePage() {
                 </div>
                 <button
                   onClick={handlePrint}
-                  className="w-full flex items-center justify-center gap-2 bg-slate-900 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800"
+                  className="w-full flex items-center justify-center gap-2 bg-[#185ad8] text-white py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-[#1047b3]"
                 >
                   <Printer className="h-4 w-4" /> Print {totalLabels} Label{totalLabels !== 1 ? "s" : ""}
                 </button>

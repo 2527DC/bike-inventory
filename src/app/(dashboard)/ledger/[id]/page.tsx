@@ -7,6 +7,9 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { apiTry } from "@/lib/api-client";
 import type { LedgerBrandView } from "@/lib/brand-ledger/view-types";
@@ -47,12 +50,29 @@ export default function VendorLedgerPage({ params }: { params: Promise<{ id: str
 
   if (!brand) {
     return (
-      <div className="text-center py-12">
-        <ShieldAlert className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-        <p className="text-sm text-slate-500">{error || "Ledger not found"}</p>
-        <Link href={`/vendors/${id}`} className="text-sm text-blue-600 mt-2 inline-block">
-          Back to vendor
-        </Link>
+      <div className="space-y-4">
+        <WorkbenchHeader
+          backHref={`/vendors/${id}`}
+          backLabel="Back to Vendor"
+          eyebrow="Brand Ledger"
+          title="Vendor Ledger Unavailable"
+        />
+        <Card>
+          <CardContent className="py-12 text-center space-y-3">
+            <ShieldAlert className="h-10 w-10 text-slate-300 mx-auto" />
+            <p className="text-sm font-medium text-slate-600">{error || "Ledger not found"}</p>
+            <div className="flex items-center justify-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => void load()} className="min-h-[40px]">
+                Retry
+              </Button>
+              <Link href={`/vendors/${id}`}>
+                <Button type="button" variant="default" size="sm" className="min-h-[40px]">
+                  Return to Vendor
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }

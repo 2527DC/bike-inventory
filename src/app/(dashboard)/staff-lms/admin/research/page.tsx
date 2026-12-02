@@ -1,11 +1,12 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { userCan } from '@/lib/rbac';
 import { ResearchPortal } from './research-portal';
 
 export default async function AdminResearchPage() {
   const user = await getCurrentUser();
-  if (!user || user.role !== 'admin') redirect('/');
+  if (!user || !(await userCan(user.id, 'staff_lms', 'approve'))) redirect('/staff-lms');
 
   const products = await prisma.lmsProduct.findMany({
     where: { isActive: true },

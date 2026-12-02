@@ -1,6 +1,5 @@
-// The shared contract between the /stock table (PC) and the compact card (phone) — plan
-// 2109-stock-list-table-and-compact-cards. Both render the SAME product with the SAME labels,
-// colours and actions; everything they must agree on lives here so the two layouts cannot drift.
+// Shared contract between the /stock desktop workbench table, 393px mobile list, and quick-inspect panel.
+// All three layouts render the SAME product with the SAME status, location, and condition semantics.
 
 import { isLowStock } from "@/lib/reorder";
 import type { AssemblyLevelValue } from "@/lib/assembly-level";
@@ -14,74 +13,125 @@ export interface StockProduct {
   reorderLevel: number;
   sellingPrice: number;
   mrp: number;
-  /** Omitted by the API for anyone without `cost_price.view` — see
-   *  api/products/route.ts:100, where the select reads `costPrice: isAdmin`.
-   *  Optional here because it genuinely is absent, not zero. */
+  /** Omitted by the API for anyone without `cost_price.view`. */
   costPrice?: number;
-  category: { name: string } | null;
+  category: { id?: string; name: string } | null;
   brand: { id: string; name: string } | null;
-  bin: { code: string; location: string } | null;
+  bin: {
+    id?: string;
+    code: string;
+    location: string;
+    warehouse?: { id: string; name: string } | null;
+  } | null;
   reorderQty: number;
   reorderVendorId: string | null;
-  /** The product's one assembly condition level; null = the next Assign asks (plan 1509, D3). */
   assemblyLevel: AssemblyLevelValue | null;
-  /**
-   * Live units by condition (plan 1709, R10, P7) — counted from the units, in the scoped store
-   * when there is one. All three are 0 for a product whose stock has no unit codes yet.
-   */
   assembledUnits: number;
   unassembledUnits: number;
   noAssemblyUnits: number;
 }
 
-// The out-of-stock branch comes FIRST in all three, so "low" here means low AND still on the
-// shelf. isLowStock alone does not say that — it is true at zero too — which is why the order
-// of these branches is behaviour, not style.
 export function stockColor(p: StockProduct) {
   if (p.currentStock <= 0) return "text-red-600";
-  if (isLowStock(p)) return "text-yellow-600";
-  return "text-green-600";
+  if (isLowStock(p)) return "text-amber-600";
+  return "text-emerald-700";
 }
 
 export function stockBadge(p: StockProduct) {
-  if (p.currentStock <= 0) return { variant: "danger" as const, label: "Out" };
-  if (isLowStock(p)) return { variant: "warning" as const, label: "Low" };
-  return { variant: "success" as const, label: "OK" };
+  if (p.currentStock <= 0) return { variant: "danger" as const, label: "Out", textLabel: "0 Out" };
+  if (isLowStock(p)) return { variant: "warning" as const, label: "Low", textLabel: `${p.currentStock.toLocaleString("en-IN")} Low` };
+  return { variant: "success" as const, label: "In stock", textLabel: `${p.currentStock.toLocaleString("en-IN")} In stock` };
 }
 
-/** The left colour edge on a card, and the left edge of the first cell in a table row. */
+/** Left status accent edge on selected/critical rows. */
 export function stockAccent(p: StockProduct) {
   if (p.status === "INACTIVE") return "border-l-slate-200";
   if (p.currentStock <= 0) return "border-l-red-500";
   if (isLowStock(p)) return "border-l-amber-400";
-  return "border-l-green-500";
+  return "border-l-emerald-500";
 }
 
 export function formatInr(amount: number) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount);
 }
 
-/** The product's live units, all three conditions together. */
-function liveUnits(p: StockProduct) {
+/** Total live units recorded across assembled, unassembled, and non-assemblable bins. */
+export function liveUnitsCount(p: StockProduct) {
   return (p.assembledUnits ?? 0) + (p.unassembledUnits ?? 0) + (p.noAssemblyUnits ?? 0);
 }
 
-/** True when the product has any live units — only then are the A / U figures meaningful. */
 export function hasUnits(p: StockProduct) {
-  return liveUnits(p) > 0;
+  return liveUnitsCount(p) > 0;
 }
+
+/** Stock quantity beyond recorded unit codes (`U-...`). */
+export function withoutCodes(p: StockProduct) {
+  return Math.max(0, p.currentStock - liveUnitsCount(p));
+}
+
+/** Structured location display matching Stitch ("Central Whse · Bin A-14" vs "Location not assigned"). */
+export function formatLocationParts(p: StockProduct): {
+  assigned: boolean;
+  warehouseLabel: string;
+  binLabel: string;
+  compact: string;
+} {
+  if (!p.bin) {
+    return {
+      assigned: false,
+      warehouseLabel: "",
+      binLabel: "Location not assigned",
+      compact: "Location not assigned",
+    };
+  }
+  const wh = p.bin.warehouse?.name?.trim() || p.bin.location?.trim() || "";
+  const binCode = p.bin.code.trim();
+  const binDisplay = /^bin\b/i.test(binCode) ? binCode : `Bin ${binCode}`;
+  return {
+    assigned: true,
+    warehouseLabel: wh,
+    binLabel: binDisplay,
+    compact: wh ? `${wh} · ${binDisplay}` : binDisplay,
+  };
+}
+
+export type ConditionSummary =
+  | { kind: "zero" }
+  | { kind: "no-assembly"; noAssembly: number; uncoded: number }
+  | { kind: "split"; assembled: number; unassembled: number; noAssembly: number; uncoded: number }
+  | { kind: "unrecorded"; uncoded: number };
 
 /**
- * How much of the stock has no unit code (plan 1410-stock-quick-add, Q2) — stock beyond the
- * live units. A product added without codes, or never given any, shows its whole count here.
- * Both numbers come from the same row and the same scope (the store, when one is chosen), so
- * no extra query is needed. Never negative: units in a van are not live, nor in the count.
+ * Explicit condition classification (resolving the "A / U" dash ambiguity from the UI audit):
+ * - `no-assembly`: all recorded units sit in non-assemblable bins ("No assembly required")
+ * - `split`: explicit "N Assembled · M Unassembled"
+ * - `unrecorded`: positive stock with zero unit codes ("Unit codes not recorded")
+ * - `zero`: 0 stock and 0 live units ("0 Assembled · 0 Unassembled")
  */
-export function withoutCodes(p: StockProduct) {
-  return Math.max(0, p.currentStock - liveUnits(p));
+export function describeCondition(p: StockProduct): ConditionSummary {
+  const uncoded = withoutCodes(p);
+  if (hasUnits(p)) {
+    if (p.noAssemblyUnits > 0 && p.assembledUnits === 0 && p.unassembledUnits === 0) {
+      return { kind: "no-assembly", noAssembly: p.noAssemblyUnits, uncoded };
+    }
+    return {
+      kind: "split",
+      assembled: p.assembledUnits,
+      unassembled: p.unassembledUnits,
+      noAssembly: p.noAssemblyUnits,
+      uncoded,
+    };
+  }
+  if (p.currentStock > 0) {
+    return { kind: "unrecorded", uncoded: p.currentStock };
+  }
+  return { kind: "zero" };
 }
 
-/** The server-side sorts the table offers (Q2a). Every value is in `ALLOWED_SORT`, api-utils.ts:99. */
 export type StockSortKey = "name" | "sellingPrice" | "costPrice" | "currentStock";
 export interface StockSort {
   sortBy: StockSortKey;
@@ -89,22 +139,20 @@ export interface StockSort {
 }
 export const DEFAULT_STOCK_SORT: StockSort = { sortBy: "currentStock", sortOrder: "desc" };
 
-/**
- * Everything a row or card needs besides the product itself. The page owns the state; the
- * layouts only render and call back. `busyId` greys out the actions of the row being saved.
- */
 export interface StockRowContext {
   showCost: boolean;
   selectMode: boolean;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
-  /** Where a row/card opens outside select mode: `/stock/[id]`. */
+  /** Inspected product ID for the desktop Right Docked Quick-Inspect Panel. */
+  inspectedId?: string | null;
+  onInspect?: (p: StockProduct) => void;
+  /** Where "View full product details" navigates (`/stock/[id]?returnTo=...`). */
   hrefFor: (p: StockProduct) => string;
   busyId: string | null;
   mayReorder: boolean;
   mayAssemblyLevel: boolean;
   mayDeactivate: boolean;
-  /** `inventory_adjustments.create` — add stock directly (plan 1410). The route re-checks. */
   mayAddStock: boolean;
   onAddStock: (p: StockProduct) => void;
   onReorder: (p: StockProduct) => void;

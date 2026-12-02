@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, LayoutDashboard, MoreHorizontal, ChevronRight, ChevronDown } from "lucide-react";
@@ -70,9 +71,20 @@ export function HeaderMenu({ className }: { className?: string }) {
     };
   }, [open]);
 
+  const allModuleRoutes = modules
+    .map((m) => m.route)
+    .filter((r): r is string => Boolean(r));
+
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
-    return pathname === href || pathname.startsWith(href + "/");
+    if (pathname === href) return true;
+    if (!pathname.startsWith(href + "/")) return false;
+    return !allModuleRoutes.some(
+      (other) =>
+        other !== href &&
+        other.length > href.length &&
+        (pathname === other || pathname.startsWith(other + "/"))
+    );
   }
 
   const groups = buildNavTree(modules);
@@ -85,8 +97,8 @@ export function HeaderMenu({ className }: { className?: string }) {
 
   const rowClass = (active: boolean) =>
     cn(
-      "flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-lg hover:bg-slate-50 transition-colors focus-ring",
-      active ? "bg-slate-100 text-slate-900 font-semibold" : "text-slate-700"
+      "flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-lg transition-colors focus-ring",
+      active ? "bg-white text-[#17365c] font-bold shadow-xs" : "text-[#d5dfed] hover:bg-[#233a57] hover:text-white"
     );
 
   return (
@@ -99,14 +111,14 @@ export function HeaderMenu({ className }: { className?: string }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         className={cn(
-          "flex items-center justify-center h-9 w-9 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer focus-ring",
+          "flex items-center justify-center h-9 w-9 rounded-lg text-[#526178] hover:bg-[#edf2fa] transition-colors cursor-pointer focus-ring",
           className
         )}
       >
         <Menu className="h-5 w-5" />
       </button>
 
-      {open && (
+      {open && typeof document !== "undefined" && createPortal((
         <div
           className="fixed inset-0 z-[60] flex justify-end"
           role="dialog"
@@ -114,55 +126,42 @@ export function HeaderMenu({ className }: { className?: string }) {
           aria-label="Navigation menu"
         >
           {/* Backdrop closes too — a second way out, never the only one. */}
-          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
+          <div className="absolute inset-0 bg-[#14243b]/55" onClick={() => setOpen(false)} />
 
-          {/* Slides in from the right, reusing the existing `drawer-in` keyframes (they
-              translate from +100%), which is why the trigger sits on the header's right edge:
-              the panel arrives from the side it was tapped on. Full height with its own
-              scroll — an admin holds ~32 modules, far more than one phone screen. */}
+          {/* Slides in from the right, matching desktop R2 Deep Navy rail */}
           <div
             ref={panelRef}
             tabIndex={-1}
-            className="relative w-[86%] max-w-xs h-full bg-white shadow-xl flex flex-col focus:outline-none drawer-in"
+            className="relative w-[86%] max-w-xs h-full bg-[#14243b] text-white shadow-xl flex flex-col focus:outline-none drawer-in"
           >
-            <div className="flex items-center justify-between px-4 h-14 border-b border-slate-200 shrink-0 safe-top">
-              <span className="text-base font-bold text-slate-900">Menu</span>
+            <div className="flex items-center justify-between px-4 h-14 bg-[#101e33] text-white border-b border-[#253a57] shrink-0 safe-top">
+              <span className="text-sm font-bold tracking-tight">BCH Ops · Menu</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer focus-ring"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg hover:bg-white/10 text-[#d5dfed] cursor-pointer focus-ring"
                 aria-label="Close menu"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-2 py-3 pb-safe">
-              {/* Home and More are fixed points: Home is the landing route every user has, and
-                  More is the full menu with the profile card and Sign Out. Linking More from
-                  here keeps that page reachable even for the user whose bottom bar — and so
-                  whose More tab — never renders. */}
+            <nav className="flex-1 overflow-y-auto scrollbar-navy px-2.5 py-3 pb-safe">
               <Link
                 href="/"
                 onClick={() => setOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-lg hover:bg-slate-50 transition-colors focus-ring",
-                  isActive("/") ? "bg-slate-100 text-slate-900 font-semibold" : "text-slate-700"
-                )}
+                className={rowClass(isActive("/"))}
               >
-                <LayoutDashboard className="h-4 w-4 text-slate-500 shrink-0" />
+                <LayoutDashboard className="h-4 w-4 shrink-0" />
                 <span className="flex-1 text-sm">Home</span>
               </Link>
 
-              {/* While the grants are still in flight there is nothing honest to list — an
-                  empty menu would read as "you have access to nothing", which is a different
-                  and more alarming statement. Say it is loading instead. */}
               {loading && groups.length === 0 && (
-                <p className="px-3 py-3 text-sm text-slate-400">Loading menu...</p>
+                <p className="px-3 py-3 text-sm text-[#92a5bf]">Loading menu...</p>
               )}
 
               {!loading && groups.length === 0 && (
-                <p className="px-3 py-3 text-sm text-slate-400">
+                <p className="px-3 py-3 text-sm text-[#92a5bf]">
                   No modules are granted to your role yet.
                 </p>
               )}
@@ -170,17 +169,15 @@ export function HeaderMenu({ className }: { className?: string }) {
               {groups.map((group) => (
                 <div key={group.title} className="mt-4">
                   <div className="flex items-center justify-between px-3 mb-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-[#92a5bf]">
                       {group.title}
                     </span>
-                    <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                    <span className="text-[11px] font-medium text-[#7b90ad] tabular-nums">
                       {linkCount(group)}
                     </span>
                   </div>
                   {group.items.map((item) => {
                     const Icon = moduleIcon(item.icon);
-                    // A routed parent keeps its children visible beneath it (one tap to any
-                    // page). A routeless parent has nowhere to go, so it only toggles (R28).
                     const expander = !item.route;
                     const showChildren = !expander || isExpanded(item.key, item.children);
                     return (
@@ -194,11 +191,11 @@ export function HeaderMenu({ className }: { className?: string }) {
                             aria-expanded={showChildren}
                             className={cn(rowClass(false), "w-full text-left cursor-pointer")}
                           >
-                            <Icon className="h-4 w-4 text-slate-500 shrink-0" />
+                            <Icon className="h-4 w-4 shrink-0" />
                             <span className="flex-1 text-sm truncate">{item.label}</span>
                             <ChevronDown
                               className={cn(
-                                "h-4 w-4 text-slate-400 shrink-0 transition-transform",
+                                "h-4 w-4 text-[#92a5bf] shrink-0 transition-transform",
                                 !showChildren && "-rotate-90"
                               )}
                             />
@@ -209,29 +206,29 @@ export function HeaderMenu({ className }: { className?: string }) {
                             onClick={() => setOpen(false)}
                             className={rowClass(isActive(item.route!))}
                           >
-                            <Icon className="h-4 w-4 text-slate-500 shrink-0" />
+                            <Icon className="h-4 w-4 shrink-0" />
                             <span className="flex-1 text-sm truncate">{item.label}</span>
-                            <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
+                            <ChevronRight className="h-4 w-4 opacity-50 shrink-0" />
                           </Link>
                         )}
 
                         {showChildren && item.children.length > 0 && (
-                          <div role="group" className="ml-5 border-l border-slate-100 pl-2">
+                          <div role="group" className="ml-5 border-l border-[#2d4668] pl-2">
                             {item.children.map((child, i) => {
                               const ChildIcon = moduleIcon(child.icon);
                               return (
                                 <div key={child.key}>
                                   {showDividerBefore(item.children, i) && (
-                                    <div role="separator" className="my-1 mx-3 border-t border-slate-200" />
+                                    <div role="separator" className="my-1 mx-3 border-t border-[#2d4668]" />
                                   )}
                                   <Link
                                     href={child.route!}
                                     onClick={() => setOpen(false)}
                                     className={rowClass(isActive(child.route!))}
                                   >
-                                    <ChildIcon className="h-4 w-4 text-slate-500 shrink-0" />
+                                    <ChildIcon className="h-4 w-4 shrink-0" />
                                     <span className="flex-1 text-sm truncate">{child.label}</span>
-                                    <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
+                                    <ChevronRight className="h-4 w-4 opacity-50 shrink-0" />
                                   </Link>
                                 </div>
                               );
@@ -244,24 +241,21 @@ export function HeaderMenu({ className }: { className?: string }) {
                 </div>
               ))}
 
-              <div className="mt-4 pt-3 border-t border-slate-100">
+              <div className="mt-4 pt-3 border-t border-[#2d4668]">
                 <Link
                   href="/more"
                   onClick={() => setOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-lg hover:bg-slate-50 transition-colors focus-ring",
-                    isActive("/more") ? "bg-slate-100 text-slate-900 font-semibold" : "text-slate-700"
-                  )}
+                  className={rowClass(isActive("/more"))}
                 >
-                  <MoreHorizontal className="h-4 w-4 text-slate-500 shrink-0" />
+                  <MoreHorizontal className="h-4 w-4 shrink-0" />
                   <span className="flex-1 text-sm">More, settings and sign out</span>
-                  <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
+                  <ChevronRight className="h-4 w-4 opacity-50 shrink-0" />
                 </Link>
               </div>
             </nav>
           </div>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }

@@ -10,6 +10,7 @@ import { ProductList } from './product-list';
 import { apiFetch } from '@/lib/api-client';
 import { createLogger } from '@/lib/logger';
 import { SkeletonList } from '@/components/ui/skeleton';
+import { WorkbenchHeader } from '@/components/ui/workbench';
 import { toClientProduct, byPriceThenName, type ApiLmsProduct } from '@/lib/staff-lms/to-client-product';
 import type { LmsProduct } from '@/types/lms';
 
@@ -31,26 +32,32 @@ export default function ProductsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <SkeletonList count={5} type="card" />;
+  return (
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/staff-lms"
+        backLabel="Staff LMS"
+        eyebrow="Product Academy"
+        title="Product Knowledge"
+        subtitle="Specifications, talking points, and objection responses across every bicycle model"
+      />
 
-  // The server version could not fail visibly — a throw became a 500 page. These two states
-  // are what docs/agents/frontend-engineer.md requires of any component that fetches.
-  if (error) {
-    return (
-      <div className="text-center py-10">
-        <AlertCircle className="h-8 w-8 text-red-300 mx-auto mb-2" />
-        <p className="text-sm text-slate-600">{error}</p>
-      </div>
-    );
-  }
-
-  if (products.length === 0) {
-    return (
-      <div className="text-center py-10">
-        <p className="text-sm text-slate-400">No products yet.</p>
-      </div>
-    );
-  }
-
-  return <ProductList products={products} />;
+      {loading ? (
+        <SkeletonList count={5} type="card" />
+      ) : error ? (
+        // The server version could not fail visibly — a throw became a 500 page. These two states
+        // are what docs/agents/frontend-engineer.md requires of any component that fetches.
+        <div className="rounded-lg border border-red-200 bg-red-50 text-center py-10 px-4">
+          <AlertCircle className="h-7 w-7 text-red-500 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm text-red-800">{error}</p>
+        </div>
+      ) : products.length === 0 ? (
+        <div className="rounded-lg border border-slate-200 bg-white text-center py-10">
+          <p className="text-sm text-slate-500">No products yet.</p>
+        </div>
+      ) : (
+        <ProductList products={products} />
+      )}
+    </div>
+  );
 }

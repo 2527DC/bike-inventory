@@ -1,9 +1,14 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import { Search, RefreshCw, Loader2, CheckSquare, Users } from "lucide-react";
 import JobCard from "@/components/services/JobCard";
 import StatusFilter from "@/components/services/StatusFilter";
 import PartsSelector from "@/components/services/PartsSelector";
+import { WorkbenchHeader } from "@/components/ui/workbench";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { getWhatsAppUrl } from "@/lib/services/whatsapp";
 import { errorMessage } from "@/lib/utils";
 
@@ -272,151 +277,208 @@ export default function SupervisorPage() {
     : filter ? jobs.filter((j) => j.status === filter) : jobs;
 
   if (loading) {
-    return <div className="flex items-center justify-center h-64"><div className="text-4xl animate-bounce">📋</div></div>;
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-7 w-7 animate-spin text-slate-400" aria-label="Loading supervisor queue" />
+      </div>
+    );
   }
 
   return (
-    <div className="py-4 pb-24">
+    <div className="space-y-4 pb-24">
       {error && (
-        <div className="mx-4 mb-3 bg-red-600 rounded-xl p-3 flex items-start gap-2 shadow-lg">
-          <span className="text-white text-sm font-bold flex-1">⚠️ {error}</span>
-          <button onClick={() => setError(null)} className="text-white/70 font-bold text-sm">✕</button>
+        <div className="bg-red-50 border border-red-200 border-l-4 border-l-red-600 rounded-lg p-3 flex items-start gap-2">
+          <span className="text-red-800 text-xs sm:text-sm font-semibold flex-1">{error}</span>
+          <button type="button" aria-label="Dismiss error" onClick={() => setError(null)} className="text-red-600 font-bold text-xs px-1">✕</button>
         </div>
       )}
 
-      {/* Search bar */}
-      <div className="px-4 mb-3">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="🔍 Search token, name, or phone..."
-          className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:border-gray-800 focus:outline-none"
-        />
-      </div>
-
-      {/* Date filter */}
-      <div className="px-4 mb-3">
-        <div className="flex gap-1.5 overflow-x-auto hide-scrollbar">
-          {([
-            ["all", "All"],
-            ["today", "Today"],
-            ["yesterday", "Yesterday"],
-            ["3days", "3 Days"],
-            ["custom", "Custom"],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setDateRange(key)}
-              className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${dateRange === key ? "bg-gray-800 text-white" : "bg-gray-100 text-gray-600"}`}
+      <WorkbenchHeader
+        eyebrow="Workshop Supervision"
+        title="Supervisor Queue"
+        subtitle={`${filtered.length} job${filtered.length !== 1 ? "s" : ""} in current view — assign mechanics and batch-update statuses`}
+        actions={
+          <>
+            <Link href="/services/supervisor/assign">
+              <Button type="button" variant="outline" size="sm" className="min-h-[44px] sm:min-h-[36px] gap-1.5">
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Assign Board</span>
+              </Button>
+            </Link>
+            <Button
+              type="button"
+              variant={bulkMode ? "default" : "outline"}
+              size="sm"
+              onClick={() => { setBulkMode(!bulkMode); setSelected(new Set()); }}
+              className="min-h-[44px] sm:min-h-[36px] gap-1.5"
             >
-              {label}
-            </button>
-          ))}
+              <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Bulk</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => fetchData()}
+              className="min-h-[44px] sm:min-h-[36px] gap-1.5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Refresh</span>
+            </Button>
+          </>
+        }
+      />
+
+      <search aria-label="Search and filter supervisor queue" className="space-y-2.5">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden="true" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search token, name, or phone..."
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="pl-9 min-h-[44px] sm:min-h-[40px]"
+          />
         </div>
-        {dateRange === "custom" && (
-          <div className="flex gap-2 mt-2">
-            <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)}
-              className="flex-1 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none" />
-            <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)}
-              className="flex-1 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none" />
+
+        {/* Date filter */}
+        <div>
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+            {([
+              ["all", "All"],
+              ["today", "Today"],
+              ["yesterday", "Yesterday"],
+              ["3days", "3 Days"],
+              ["custom", "Custom"],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setDateRange(key)}
+                className={`shrink-0 min-h-[40px] sm:min-h-[32px] px-3 rounded-full text-xs font-semibold border transition-colors focus-ring ${
+                  dateRange === key
+                    ? "bg-[#185ad8] text-white border-[#185ad8]"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        )}
-      </div>
-
-      <StatusFilter selected={filter} onChange={setFilter} counts={counts} hideEmpty />
-
-      <div className="px-4 py-2 flex items-center justify-between">
-        <span className="text-gray-500 font-medium">{filtered.length} jobs</span>
-        <div className="flex gap-2">
-          <button
-            onClick={() => { setBulkMode(!bulkMode); setSelected(new Set()); }}
-            className={`tap-target font-semibold text-sm px-3 py-1 rounded-lg ${bulkMode ? "bg-blue-100 text-blue-700" : "text-gray-600"}`}
-          >
-            ☑️ Bulk
-          </button>
-          <button onClick={() => window.location.reload()} className="tap-target text-gray-700 font-semibold text-sm">🔄 Refresh</button>
+          {dateRange === "custom" && (
+            <div className="flex gap-2 mt-2">
+              <input
+                type="date"
+                aria-label="From date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="flex-1 min-h-[44px] sm:min-h-[38px] border border-slate-300 bg-white rounded-lg px-3 text-xs sm:text-sm tabular-nums focus:border-slate-900 focus:outline-none"
+              />
+              <input
+                type="date"
+                aria-label="To date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="flex-1 min-h-[44px] sm:min-h-[38px] border border-slate-300 bg-white rounded-lg px-3 text-xs sm:text-sm tabular-nums focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+          )}
         </div>
-      </div>
+
+        <StatusFilter selected={filter} onChange={setFilter} counts={counts} hideEmpty />
+      </search>
 
       {/* Bulk action bar */}
       {bulkMode && (
-        <div className="px-4 mb-3">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-bold text-blue-700">{selected.size} selected</span>
-              <button onClick={selectAll} className="text-xs font-bold text-blue-600">Select All</button>
-            </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => handleBulkUpdate("READY")}
-                disabled={selected.size === 0 || bulkLoading}
-                className="flex-1 bg-green-500 text-white font-bold py-2 rounded-xl text-sm disabled:bg-gray-300 active:scale-95 transition-transform"
-              >
-                {bulkLoading ? "..." : "✅ Mark Ready"}
-              </button>
-              <button
-                onClick={() => handleBulkUpdate("PARTS_NEEDED")}
-                disabled={selected.size === 0 || bulkLoading}
-                className="flex-1 bg-orange-500 text-white font-bold py-2 rounded-xl text-sm disabled:bg-gray-300 active:scale-95 transition-transform"
-              >
-                {bulkLoading ? "..." : "⏸️ Hold"}
-              </button>
-            </div>
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs sm:text-sm font-bold text-blue-900 tabular-nums">{selected.size} selected</span>
+            <button
+              type="button"
+              onClick={selectAll}
+              className="min-h-[36px] px-2 text-xs font-semibold text-blue-700 underline focus-ring"
+            >
+              Select All ({filtered.length})
+            </button>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              onClick={() => handleBulkUpdate("READY")}
+              disabled={selected.size === 0 || bulkLoading}
+              className="flex-1 min-h-[44px] bg-green-700 hover:bg-green-800 text-white"
+            >
+              {bulkLoading ? "..." : "✅ Mark Ready"}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => handleBulkUpdate("PARTS_NEEDED")}
+              disabled={selected.size === 0 || bulkLoading}
+              className="flex-1 min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              {bulkLoading ? "..." : "⏸️ Hold"}
+            </Button>
           </div>
         </div>
       )}
 
       {/* Assign overlay */}
       {assigningJob && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end">
-          <div className="bg-white rounded-t-3xl w-full p-6 max-h-[60vh] overflow-y-auto">
-            <h3 className="text-xl font-bold mb-4">👥 Assign to mechanic</h3>
-            <div className="grid grid-cols-3 gap-3">
+        <div className="fixed inset-0 bg-slate-900/40 z-50 flex items-end sm:items-center sm:justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-2xl sm:rounded-lg border border-slate-300 w-full sm:max-w-md p-5 max-h-[70vh] overflow-y-auto shadow-xl pb-safe">
+            <h3 className="text-base font-bold text-slate-900 mb-3">Assign to Mechanic</h3>
+            <div className="grid grid-cols-3 gap-2.5">
               {mechanics.map((m) => (
                 <button
                   key={m.id}
+                  type="button"
                   onClick={() => handleAssign(assigningJob, m.id)}
-                  className="tap-target bg-gray-50 rounded-2xl p-4 flex flex-col items-center gap-1 active:scale-95 transition-transform"
+                  className="min-h-[88px] bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg p-3 flex flex-col items-center justify-center gap-1 transition-colors focus-ring"
                 >
-                  <span className="text-3xl">{m.emoji}</span>
-                  <span className="font-bold text-sm">{m.name}</span>
-                  <span className="text-xs text-gray-500">{m._count.assignedJobs} jobs</span>
+                  <span className="text-2xl" aria-hidden="true">{m.emoji}</span>
+                  <span className="font-bold text-xs text-slate-900 text-center">{m.name}</span>
+                  <span className="text-[11px] text-slate-500 tabular-nums">{m._count.assignedJobs} jobs</span>
                 </button>
               ))}
             </div>
-            <button
+            <Button
+              type="button"
+              variant="outline"
               onClick={() => setAssigningJob(null)}
-              className="w-full mt-4 py-3 bg-gray-200 rounded-xl font-bold text-gray-600"
+              className="w-full mt-4 min-h-[44px]"
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {/* Jobs */}
-      <div className="px-4">
+      <div>
         {filtered.map((job) => (
           <div key={job.id}>
             {bulkMode && (
-              <label className="flex items-center gap-3 mb-1 px-1 cursor-pointer">
+              <label className="flex items-center gap-3 min-h-[44px] mb-1 px-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={selected.has(job.id)}
                   onChange={() => toggleSelect(job.id)}
-                  className="w-5 h-5 rounded accent-blue-600"
+                  className="w-5 h-5 rounded accent-slate-900"
                 />
-                <span className="text-sm font-medium text-gray-600">{job.tokenNumber}</span>
+                <span className="text-xs font-mono font-bold text-slate-700 tabular-nums">{job.tokenNumber}</span>
               </label>
             )}
             <JobCard job={job} onStatusChange={handleStatusChange} onRefresh={fetchData} onAddParts={(id, amt) => { setPartsJobId(id); setPartsInitialAmount(amt); setIsHoldAction(false); }} largePhotos showUndo readyBikeCount={counts["READY"] || 0} />
             {!job.mechanic && (
               <button
+                type="button"
                 onClick={() => setAssigningJob(job.id)}
-                className="w-full -mt-1 mb-3 py-2 bg-yellow-100 text-yellow-700 font-bold rounded-b-xl text-sm"
+                className="w-full min-h-[44px] -mt-2 mb-3 py-2 bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-900 font-semibold rounded-lg text-xs sm:text-sm transition-colors focus-ring"
               >
-                👆 Tap to assign mechanic
+                Tap to Assign Mechanic
               </button>
             )}
           </div>

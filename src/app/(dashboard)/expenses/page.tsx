@@ -6,6 +6,7 @@ import { Plus, Search, X } from "lucide-react";
 import { FilterSheet } from "@/components/filter-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { usePermissions } from "@/lib/use-permissions";
@@ -14,6 +15,7 @@ import { createLogger } from "@/lib/logger";
 import { ExpenseList } from "./_components/expense-list";
 import { TotalsCard } from "./_components/totals-card";
 import { DeleteExpenseSheet } from "./_components/delete-expense-sheet";
+import { MinedCategoryInsightsCard } from "./_components/mined-category-insights-card";
 import { payerFilterLabel, storeFilterOptions, useExpenseFilters } from "./_components/use-expense-filters";
 import { CATEGORY_LABELS, CATEGORY_ORDER, categoryLabel, dayLabel, payerName, type ExpenseRow, type StoreOption } from "./_components/types";
 
@@ -155,33 +157,27 @@ function ExpensesScreen() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <h1 className="text-lg font-bold text-slate-900">Expenses</h1>
-        <Link href="/expenses/new">
-          <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
-            <Plus className="h-4 w-4 mr-1" /> Add
-          </Button>
-        </Link>
-      </div>
-
-      {/* Search — narrows the rows on screen only; the total below counts every match. */}
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <Input
-          placeholder="Search description, paid by, store..."
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          className="pl-9"
-        />
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        eyebrow="Store Operations"
+        title="Expenses"
+        subtitle={windowLabel || "Store petty cash, transport, utilities, and operational spend."}
+        actions={
+          <Link href="/expenses/new">
+            <Button variant="primary" size="md" className="min-h-[44px]">
+              <Plus className="h-4 w-4 mr-1" /> Record Expense
+            </Button>
+          </Link>
+        }
+      />
 
       {flash && (
-        <div className="mb-3 rounded-xl border border-green-200 bg-green-50 px-3 py-1 flex items-center justify-between gap-3">
-          <p role="status" className="text-xs text-green-800">{flash}</p>
+        <div className="rounded-lg border border-green-200 bg-green-50 px-3.5 py-2 flex items-center justify-between gap-3">
+          <p role="status" className="text-xs font-medium text-green-800">{flash}</p>
           <button
+            type="button"
             onClick={() => setFlash(null)}
-            className="shrink-0 min-h-[44px] px-1 text-[11px] font-medium text-green-700 hover:text-green-900 focus-ring rounded"
+            className="shrink-0 min-h-[36px] px-2 text-xs font-semibold text-green-700 hover:text-green-900 focus-ring rounded"
           >
             Dismiss
           </button>
@@ -190,27 +186,44 @@ function ExpensesScreen() {
 
       <TotalsCard query={query} reloadKey={totalsKey} shown={expenses.length} windowLabel={windowLabel} />
 
-      <FilterSheet
-        className={filters.payer ? "mb-2" : "mb-4"}
-        dateValue={filters.dateKey}
-        onDateChange={(key, from, to) => update({ dateKey: key, dateFrom: from, dateTo: to })}
-        groups={[
-          {
-            label: "Category",
-            value: filters.category,
-            defaultValue: "ALL",
-            options: [{ key: "ALL", label: "All" }, ...CATEGORY_ORDER.map((c) => ({ key: c, label: CATEGORY_LABELS[c] }))],
-            onChange: (key) => update({ category: key }),
-          },
-          {
-            label: "Store",
-            value: filters.storeId,
-            defaultValue: "ALL",
-            options: storeFilterOptions(stores, expenses, filters.storeId),
-            onChange: (key) => update({ storeId: key }),
-          },
-        ]}
-      />
+      <MinedCategoryInsightsCard onSelectCategory={(category) => update({ category })} />
+
+      <search aria-label="Search and filter expenses" className="space-y-2.5">
+        {/* Search — narrows the rows on screen only; the total above counts every match. */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder="Search description, paid by, store..."
+            value={searchText}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(e) => setSearchText(e.target.value)}
+            className="pl-9 min-h-[44px]"
+          />
+        </div>
+
+        <FilterSheet
+          dateValue={filters.dateKey}
+          onDateChange={(key, from, to) => update({ dateKey: key, dateFrom: from, dateTo: to })}
+          groups={[
+            {
+              label: "Category",
+              value: filters.category,
+              defaultValue: "ALL",
+              options: [{ key: "ALL", label: "All" }, ...CATEGORY_ORDER.map((c) => ({ key: c, label: CATEGORY_LABELS[c] }))],
+              onChange: (key) => update({ category: key }),
+            },
+            {
+              label: "Store",
+              value: filters.storeId,
+              defaultValue: "ALL",
+              options: storeFilterOptions(stores, expenses, filters.storeId),
+              onChange: (key) => update({ storeId: key }),
+            },
+          ]}
+        />
+      </search>
 
       {/* The payer filter only arrives from the report's links; here it can only be removed. */}
       {filters.payer && (
@@ -220,7 +233,7 @@ function ExpensesScreen() {
             type="button"
             onClick={() => update({ payer: null })}
             aria-label={`Remove the filter: paid by ${payerFilterLabel(filters.payer, expenses)}`}
-            className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full bg-slate-900 px-3.5 text-sm font-medium text-white hover:bg-slate-800 focus-ring"
+            className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full bg-[#14243b] px-3.5 text-sm font-medium text-white hover:bg-[#1e3352] focus-ring"
           >
             <span className="truncate">{payerFilterLabel(filters.payer, expenses)}</span>
             <X className="h-4 w-4 shrink-0" aria-hidden />

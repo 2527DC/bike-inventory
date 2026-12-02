@@ -1,0 +1,870 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import {
+  FileText,
+  Sparkles,
+  Upload,
+  CheckCircle2,
+  AlertTriangle,
+  Loader2,
+  Trash2,
+  Plus,
+  X,
+  ExternalLink,
+  Building,
+  Search,
+  Check,
+  Tag,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { apiTry } from "@/lib/api-client";
+import { createLogger } from "@/lib/logger";
+import type { ExtractedVendorInvoice, ExtractedInvoiceLineItem } from "@/lib/invoice-extraction/types";
+import type { VendorOption } from "./vendor-section";
+
+const log = createLogger("purchase-orders:invoice-review");
+
+interface Props {
+  vendors: VendorOption[];
+  onSuccess: (result: { purchaseOrderId: string; poNumber: string; zohoBillId: string | null; zohoBillNumber: string | null }) => void;
+}
+
+export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen && dialogRef.current && !dialogRef.current.open) {
+      dialogRef.current.showModal();
+    }
+  }, [isOpen]);
+
+  const closeModal = () => {
+    if (dialogRef.current?.open) {
+      dialogRef.current.close();
+    }
+    setIsOpen(false);
+  };
+
+  // Extracted data state
+  const [invoiceData, setInvoiceData] = useState<ExtractedVendorInvoice | null>(null);
+  const [selectedVendorId, setSelectedVendorId] = useState<string>("");
+  const [invoiceNumber, setInvoiceNumber] = useState<string>("");
+  const [invoiceDate, setInvoiceDate] = useState<string>("");
+  const [dueDate, setDueDate] = useState<string>("");
+  const [referenceNumber, setReferenceNumber] = useState<string>("");
+  const [lineItems, setLineItems] = useState<ExtractedInvoiceLineItem[]>([]);
+  const [pushToZoho, setPushToZoho] = useState<boolean>(true);
+  const [fileBase64, setFileBase64] = useState<string | null>(null);
+  const [successInfo, setSuccessInfo] = useState<{
+    poNumber: string;
+    purchaseOrderId: string;
+    zohoBillNumber: string | null;
+    zohoBillId: string | null;
+  } | null>(null);
+
+  // Product search state per line item
+  const [activeSearchLineId, setActiveSearchLineId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [searchResults, setSearchResults] = useState<Array<{ id: string; name: string; sku: string }>>([]);
+  const [searchingProduct, setSearchingProduct] = useState(false);
+
+  const handleOpenProductSearch = (lineId: string, currentName: string) => {
+    setActiveSearchLineId(lineId);
+    setSearchQuery(currentName.slice(0, 25));
+    setSearchResults([]);
+    void triggerProductSearch(currentName.slice(0, 25));
+  };
+
+  const triggerProductSearch = async (query: string) => {
+    if (!query || query.trim().length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    setSearchingProduct(true);
+    try {
+      const res = await fetch(`/api/products/search?q=${encodeURIComponent(query.trim())}`);
+      const json = await res.json();
+      if (json.data && Array.isArray(json.data)) {
+        setSearchResults(
+          json.data.map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            sku: p.sku,
+          }))
+        );
+      }
+    } catch {
+      setSearchResults([]);
+    } finally {
+      setSearchingProduct(false);
+    }
+  };
+
+  const selectMatchedProduct = (lineId: string, product: { id: string; name: string; sku: string } | null) => {
+    if (!product) {
+      updateLineItem(lineId, {
+        matchedProductId: null,
+        matchedProductName: null,
+        matchedProductSku: null,
+      });
+    } else {
+      updateLineItem(lineId, {
+        matchedProductId: product.id,
+        matchedProductName: product.name,
+        matchedProductSku: product.sku,
+      });
+    }
+    setActiveSearchLineId(null);
+  };
+
+  // Calculations
+  const subTotal = lineItems.reduce((acc, li) => acc + (li.rate || 0) * (li.quantity || 0), 0);
+  const taxTotal = lineItems.reduce((acc, li) => acc + (li.taxAmount || 0), 0);
+  const grandTotal = subTotal + taxTotal;
+
+  const handleFileSelect = async (selectedFile: File) => {
+    setFile(selectedFile);
+    setError(null);
+    setExtracting(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      const res = await fetch("/api/purchase-orders/invoice-extract", {
+        method: "POST",
+        body: formData,
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to extract invoice data with AI");
+      }
+
+      const data = json.data as ExtractedVendorInvoice & { fileBase64?: string };
+      setInvoiceData(data);
+      setInvoiceNumber(data.invoice.invoiceNumber || "");
+      setInvoiceDate(data.invoice.invoiceDate || new Date().toISOString().split("T")[0]);
+      setDueDate(data.invoice.dueDate || "");
+      setReferenceNumber(data.invoice.referenceNumber || "");
+      setLineItems(data.lineItems || []);
+      setFileBase64(data.fileBase64 || null);
+
+      // Match vendor from list
+      if (data.matchedVendor) {
+        setSelectedVendorId(data.matchedVendor.id);
+      } else {
+        // Try finding matching vendor by name or GSTIN in passed vendors prop
+        const found = vendors.find(
+          (v) =>
+            (data.vendor.gstin && v.name.toLowerCase().includes(data.vendor.gstin.toLowerCase())) ||
+            v.name.toLowerCase().includes(data.vendor.name.toLowerCase()) ||
+            data.vendor.name.toLowerCase().includes(v.name.toLowerCase())
+        );
+        if (found) setSelectedVendorId(found.id);
+      }
+    } catch (err) {
+      log.error("AI extraction error", { error: err instanceof Error ? err.message : String(err) });
+      setError(err instanceof Error ? err.message : "Failed to extract invoice");
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const updateLineItem = (id: string, updates: Partial<ExtractedInvoiceLineItem>) => {
+    setLineItems((prev) =>
+      prev.map((li) => {
+        if (li.id !== id) return li;
+        const updated = { ...li, ...updates };
+        const qty = updated.quantity || 0;
+        const rate = updated.rate || 0;
+        const gst = updated.gstPercent || 0;
+        const calculatedTax = (rate * qty * gst) / 100;
+        const taxAmount = updates.taxAmount !== undefined ? updates.taxAmount : calculatedTax;
+        const total = rate * qty + taxAmount;
+        return { ...updated, taxAmount, total };
+      })
+    );
+  };
+
+  const removeLineItem = (id: string) => {
+    setLineItems((prev) => prev.filter((li) => li.id !== id));
+  };
+
+  const addLineItem = () => {
+    const newItem: ExtractedInvoiceLineItem = {
+      id: `line-${Date.now()}`,
+      name: "New Item",
+      hsn: "87116090",
+      quantity: 1,
+      rate: 0,
+      gstPercent: 5,
+      taxAmount: 0,
+      total: 0,
+      matchedProductId: null,
+      matchedProductName: null,
+      matchedProductSku: null,
+    };
+    setLineItems((prev) => [...prev, newItem]);
+  };
+
+  const handleSaveAndPush = async () => {
+    if (!selectedVendorId) {
+      setError("Please select a vendor before proceeding.");
+      return;
+    }
+    if (!invoiceNumber.trim()) {
+      setError("Invoice number is required.");
+      return;
+    }
+    if (lineItems.length === 0) {
+      setError("Invoice must contain at least one line item.");
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+
+    try {
+      const payload = {
+        vendorId: selectedVendorId,
+        invoiceNumber,
+        invoiceDate,
+        dueDate: dueDate || invoiceDate,
+        referenceNumber,
+        lineItems,
+        taxType: invoiceData?.invoice?.taxType,
+        totals: {
+          subTotal,
+          taxTotal,
+          grandTotal,
+        },
+        pushToZoho,
+        fileBase64,
+        fileName: file?.name,
+      };
+
+      const { data, error: apiError } = await apiTry<{
+        purchaseOrderId: string;
+        poNumber: string;
+        vendorBillId: string;
+        zohoBillId: string | null;
+        zohoBillNumber: string | null;
+        notice: string | null;
+      }>("/api/purchase-orders/create-from-invoice", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      if (apiError || !data) {
+        throw new Error(apiError || "Failed to create invoice");
+      }
+
+      setSuccessInfo({
+        poNumber: data.poNumber,
+        purchaseOrderId: data.purchaseOrderId,
+        zohoBillNumber: data.zohoBillNumber,
+        zohoBillId: data.zohoBillId,
+      });
+
+      onSuccess(data);
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      log.error(`saving invoice error: ${errMsg}`, { error: errMsg });
+      setError(errMsg || "Failed to create invoice");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const selectedVendor = vendors.find((v) => v.id === selectedVendorId);
+  const isLinkedToZoho = Boolean(
+    selectedVendor?.zohoVendorId ||
+      (invoiceData?.matchedVendor?.id === selectedVendorId && invoiceData?.matchedVendor?.zohoVendorId)
+  );
+
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          onClick={() => {
+            setIsOpen(true);
+            setError(null);
+            setSuccessInfo(null);
+          }}
+          className="min-h-[44px] gap-2 border-blue-200 bg-blue-50/70 text-blue-950 hover:bg-blue-100/70 hover:border-blue-300"
+        >
+          <Sparkles className="h-4 w-4 text-blue-600" />
+          <span>Upload Vendor Invoice (AI)</span>
+        </Button>
+      </div>
+
+      {isOpen && (
+        <dialog
+          ref={dialogRef}
+          aria-labelledby="ai-invoice-dialog-title"
+          onClose={() => setIsOpen(false)}
+          className="m-auto w-[calc(100%-1.5rem)] max-w-5xl rounded-xl border border-slate-300 bg-white p-0 text-slate-900 shadow-[0_20px_25px_-5px_rgba(15,23,42,0.12),0_8px_10px_-6px_rgba(15,23,42,0.08)] [overscroll-behavior:contain] backdrop:bg-slate-900/40 backdrop:[overflow:hidden] backdrop:[overscroll-behavior:contain]"
+        >
+          <div className="flex flex-col max-h-[90vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="h-9 w-9 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 inline-flex items-center justify-center shrink-0">
+                  <FileText className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+                    AI Procurement Extraction
+                  </p>
+                  <h1 id="ai-invoice-dialog-title" className="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+                    Vendor Invoice Review &amp; Zoho Books Sync
+                  </h1>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close invoice extraction dialog"
+                onClick={closeModal}
+                className="min-h-[40px] min-w-[40px] rounded-lg inline-flex items-center justify-center text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 transition-colors focus-ring"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
+              {error && (
+                <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
+                    <div className="font-medium text-xs sm:text-sm">{error}</div>
+                  </div>
+                  {pushToZoho && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0 min-h-[38px] text-xs border-red-300 hover:bg-red-100 text-red-700"
+                      onClick={() => {
+                        setPushToZoho(false);
+                        setError(null);
+                      }}
+                    >
+                      Save PO without Zoho push
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {successInfo ? (
+                <div className="py-10 px-4 text-center space-y-4">
+                  <div className="inline-flex items-center justify-center h-14 w-14 rounded-full bg-green-50 border border-green-200 text-green-700 mb-1">
+                    <CheckCircle2 className="h-8 w-8" />
+                  </div>
+                  <h2 className="text-xl font-bold text-slate-900">
+                    Invoice Created Successfully
+                  </h2>
+                  <p className="text-slate-600 max-w-md mx-auto text-sm">
+                    Purchase Order <span className="font-semibold font-mono tabular-nums text-slate-900">{successInfo.poNumber}</span> has been raised.
+                  </p>
+                  {successInfo.zohoBillNumber ? (
+                    <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs sm:text-sm font-medium">
+                      <CheckCircle2 className="h-4 w-4 text-blue-700" />
+                      Zoho Books Bill created: <span className="font-bold font-mono tabular-nums">{successInfo.zohoBillNumber}</span>
+                    </div>
+                  ) : (
+                    <div className="text-xs sm:text-sm text-amber-700">
+                      Zoho Bill was not pushed (integration inactive or skipped).
+                    </div>
+                  )}
+
+                  <div className="pt-4 flex flex-wrap justify-center gap-2.5">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        closeModal();
+                        window.location.href = `/purchase-orders/${successInfo.purchaseOrderId}`;
+                      }}
+                      variant="default"
+                      className="min-h-[44px] gap-2"
+                    >
+                      View Purchase Order
+                      <ExternalLink className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" variant="outline" className="min-h-[44px]" onClick={closeModal}>
+                      Close
+                    </Button>
+                  </div>
+                </div>
+              ) : !invoiceData ? (
+                /* Step 1: Upload Dropzone */
+                <div className="space-y-4">
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const dropped = e.dataTransfer.files[0];
+                      if (dropped) handleFileSelect(dropped);
+                    }}
+                    className="border-2 border-dashed border-slate-300 rounded-xl p-8 sm:p-10 text-center bg-slate-50/60 hover:border-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
+                    onClick={() => {
+                      const input = document.createElement("input");
+                      input.type = "file";
+                      input.accept = ".pdf,.png,.jpg,.jpeg,.webp";
+                      input.onchange = (e) => {
+                        const target = e.target as HTMLInputElement;
+                        if (target.files?.[0]) handleFileSelect(target.files[0]);
+                      };
+                      input.click();
+                    }}
+                  >
+                    {extracting ? (
+                      <div className="py-6 space-y-2.5">
+                        <Loader2 className="h-9 w-9 text-blue-600 animate-spin mx-auto" />
+                        <div className="text-sm sm:text-base font-semibold text-slate-900">
+                          AI is analyzing invoice and extracting line items...
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          Reading vendor details, HSN codes, unit rates, and GST calculations
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="inline-flex items-center justify-center h-12 w-12 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 mx-auto">
+                          <Upload className="h-5 w-5" />
+                        </div>
+                        <div className="text-sm text-slate-700">
+                          <span className="font-semibold text-slate-900 underline underline-offset-2">Click to upload</span> or drag and drop vendor invoice PDF / image
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          PDF, PNG, JPG up to 25MB (e.g. EMotorad, Cultsport, Hero Tax Invoices)
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                /* Step 2: Invoice Review & Edit */
+                <div className="space-y-5">
+                  {/* Vendor & Header Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Vendor Box */}
+                    <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <label htmlFor="ai-inv-vendor" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600 flex items-center gap-1.5">
+                          <Building className="h-3.5 w-3.5" />
+                          Vendor / Supplier
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          {selectedVendor?.id ? (
+                            <>
+                              <Badge variant="success" className="text-[10px]">
+                                Matched in DB
+                              </Badge>
+                              {isLinkedToZoho ? (
+                                <Badge variant="info" className="text-[10px]">
+                                  Linked in Zoho
+                                </Badge>
+                              ) : (
+                                <Badge variant="default" className="text-[10px]">
+                                  Auto-links in Zoho
+                                </Badge>
+                              )}
+                            </>
+                          ) : (
+                            <Badge variant="warning" className="text-[10px]">
+                              Select Vendor
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <select
+                        id="ai-inv-vendor"
+                        value={selectedVendorId}
+                        onChange={(e) => setSelectedVendorId(e.target.value)}
+                        className="w-full min-h-[40px] text-sm font-medium border border-slate-300 rounded-lg bg-white px-3 text-slate-900 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+                      >
+                        <option value="">-- Choose matching vendor --</option>
+                        {vendors.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name}
+                          </option>
+                        ))}
+                      </select>
+                      {invoiceData.vendor.gstin && (
+                        <div className="text-xs text-slate-500">
+                          Invoice GSTIN: <span className="font-mono font-semibold text-slate-800 tabular-nums">{invoiceData.vendor.gstin}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Invoice Meta Box */}
+                    <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label htmlFor="ai-inv-number" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
+                            Invoice No *
+                          </label>
+                          <Input
+                            id="ai-inv-number"
+                            value={invoiceNumber}
+                            autoCorrect="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            onChange={(e) => setInvoiceNumber(e.target.value)}
+                            className="h-9 text-xs sm:text-sm font-mono font-medium mt-1 tabular-nums"
+                            placeholder="e.g. 27-EM-2627-14004"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="ai-inv-date" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
+                            Invoice Date *
+                          </label>
+                          <Input
+                            id="ai-inv-date"
+                            type="date"
+                            value={invoiceDate}
+                            onChange={(e) => setInvoiceDate(e.target.value)}
+                            className="h-9 text-xs sm:text-sm mt-1 tabular-nums"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="ai-inv-due" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
+                            Due Date
+                          </label>
+                          <Input
+                            id="ai-inv-due"
+                            type="date"
+                            value={dueDate}
+                            onChange={(e) => setDueDate(e.target.value)}
+                            className="h-9 text-xs sm:text-sm mt-1 tabular-nums"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="ai-inv-ref" className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600">
+                            Order / Ref No
+                          </label>
+                          <Input
+                            id="ai-inv-ref"
+                            value={referenceNumber}
+                            autoCorrect="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            onChange={(e) => setReferenceNumber(e.target.value)}
+                            className="h-9 text-xs sm:text-sm font-mono mt-1 tabular-nums"
+                            placeholder="e.g. ORD/2627/666"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Line Items Table */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-bold text-slate-900">
+                        Extracted Line Items ({lineItems.length})
+                      </h2>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={addLineItem}
+                        className="min-h-[36px] text-xs gap-1"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Line
+                      </Button>
+                    </div>
+
+                    <div
+                      tabIndex={0}
+                      role="region"
+                      aria-label="Extracted invoice line items"
+                      className="border border-slate-200 rounded-lg overflow-x-auto bg-white"
+                    >
+                      <table className="w-full text-xs text-left border-collapse">
+                        <thead className="bg-slate-50 text-[11px] text-slate-600 uppercase tracking-[0.04em] font-semibold border-b border-slate-300">
+                          <tr>
+                            <th className="py-2.5 px-3 min-w-[260px]">Item Description & DB Product Match</th>
+                            <th className="py-2.5 px-2 w-24">HSN</th>
+                            <th className="py-2.5 px-2 w-20 text-right">Qty</th>
+                            <th className="py-2.5 px-2 w-28 text-right">Unit Rate (₹)</th>
+                            <th className="py-2.5 px-2 w-20 text-right">GST %</th>
+                            <th className="py-2.5 px-2 w-24 text-right">Tax (₹)</th>
+                            <th className="py-2.5 px-3 w-28 text-right">Total (₹)</th>
+                            <th className="py-2.5 px-2 w-10 text-center"><span className="sr-only">Remove</span></th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200 font-medium">
+                          {lineItems.map((li) => (
+                            <tr key={li.id} className="hover:bg-slate-50/80 transition-colors">
+                              <td className="p-2 align-top">
+                                <Input
+                                  aria-label="Item description"
+                                  value={li.name}
+                                  onChange={(e) => updateLineItem(li.id!, { name: e.target.value })}
+                                  className="h-8 text-xs font-medium"
+                                />
+
+                                {/* Matched Product Badge & Re-match Button */}
+                                <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                  {li.matchedProductId ? (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      <Check className="h-3 w-3" />
+                                      <span className="font-mono font-semibold">{li.matchedProductSku || "SKU"}</span>:{" "}
+                                      <span className="truncate max-w-[140px]">{li.matchedProductName}</span>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                      <Tag className="h-3 w-3" />
+                                      New Product (Auto-creates)
+                                    </span>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      activeSearchLineId === li.id
+                                        ? setActiveSearchLineId(null)
+                                        : handleOpenProductSearch(li.id!, li.name)
+                                    }
+                                    className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5 ml-1"
+                                  >
+                                    <Search className="h-2.5 w-2.5" />
+                                    {li.matchedProductId ? "Change match" : "Match to existing"}
+                                  </button>
+                                </div>
+
+                                {/* Inline Search Dropdown */}
+                                {activeSearchLineId === li.id && (
+                                  <div className="mt-2 p-2 bg-white border border-blue-200 rounded shadow-md text-xs space-y-2 relative z-10">
+                                    <div className="flex items-center gap-1">
+                                      <Input
+                                        value={searchQuery}
+                                        onChange={(e) => {
+                                          setSearchQuery(e.target.value);
+                                          void triggerProductSearch(e.target.value);
+                                        }}
+                                        placeholder="Type SKU or product name..."
+                                        className="h-7 text-xs"
+                                        autoFocus
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setActiveSearchLineId(null)}
+                                        className="h-7 w-7 p-0"
+                                      >
+                                        <X className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </div>
+
+                                    {searchingProduct ? (
+                                      <div className="py-2 text-center text-slate-400 flex items-center justify-center gap-1">
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                        <span>Searching catalog...</span>
+                                      </div>
+                                    ) : searchResults.length > 0 ? (
+                                      <div className="max-h-36 overflow-y-auto divide-y divide-slate-100">
+                                        {searchResults.map((p) => (
+                                          <button
+                                            key={p.id}
+                                            type="button"
+                                            onClick={() => selectMatchedProduct(li.id!, p)}
+                                            className="w-full text-left p-1.5 hover:bg-blue-50 rounded flex items-center justify-between gap-2"
+                                          >
+                                            <span className="truncate">{p.name}</span>
+                                            <span className="font-mono text-[10px] text-slate-500">{p.sku}</span>
+                                          </button>
+                                        ))}
+                                      </div>
+                                    ) : searchQuery.length >= 2 ? (
+                                      <div className="py-1 text-center text-slate-400">
+                                        No matching products found
+                                      </div>
+                                    ) : (
+                                      <div className="py-1 text-center text-slate-400">
+                                        Type at least 2 characters to search
+                                      </div>
+                                    )}
+
+                                    <div className="pt-1 border-t border-slate-100 flex justify-between items-center">
+                                      <button
+                                        type="button"
+                                        onClick={() => selectMatchedProduct(li.id!, null)}
+                                        className="text-[10px] text-amber-600 hover:underline"
+                                      >
+                                        Unlink (Treat as new product)
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </td>
+                              <td className="p-2">
+                                <Input
+                                  aria-label="HSN code"
+                                  value={li.hsn || ""}
+                                  autoCorrect="off"
+                                  autoCapitalize="none"
+                                  spellCheck={false}
+                                  onChange={(e) => updateLineItem(li.id!, { hsn: e.target.value })}
+                                  className="h-8 text-xs font-mono tabular-nums"
+                                  placeholder="HSN"
+                                />
+                              </td>
+                              <td className="p-2">
+                                <Input
+                                  aria-label="Quantity"
+                                  type="number"
+                                  value={li.quantity}
+                                  onChange={(e) => updateLineItem(li.id!, { quantity: parseInt(e.target.value) || 1 })}
+                                  className="h-8 text-xs text-right tabular-nums"
+                                  min={1}
+                                />
+                              </td>
+                              <td className="p-2">
+                                <Input
+                                  aria-label="Unit rate"
+                                  type="number"
+                                  step="0.01"
+                                  value={li.rate}
+                                  onChange={(e) => updateLineItem(li.id!, { rate: parseFloat(e.target.value) || 0 })}
+                                  className="h-8 text-xs text-right tabular-nums"
+                                />
+                              </td>
+                              <td className="p-2">
+                                <select
+                                  aria-label="GST percentage"
+                                  value={li.gstPercent}
+                                  onChange={(e) => updateLineItem(li.id!, { gstPercent: parseFloat(e.target.value) || 0 })}
+                                  className="h-8 text-xs border border-slate-300 rounded-md bg-white w-full text-right px-1.5 tabular-nums focus:outline-none focus:border-slate-900"
+                                >
+                                  <option value={0}>0%</option>
+                                  <option value={5}>5%</option>
+                                  <option value={12}>12%</option>
+                                  <option value={18}>18%</option>
+                                  <option value={28}>28%</option>
+                                </select>
+                              </td>
+                              <td className="p-2 text-right text-slate-600 font-mono tabular-nums whitespace-nowrap">
+                                {li.taxAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                              <td className="p-2 text-right font-bold text-slate-900 font-mono tabular-nums whitespace-nowrap">
+                                {li.total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              </td>
+                              <td className="p-2 text-center">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label="Remove line item"
+                                  onClick={() => removeLineItem(li.id!)}
+                                  className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Totals Summary */}
+                  <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 p-4 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="space-y-1 text-sm">
+                      <label className="inline-flex min-h-[36px] items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={pushToZoho}
+                          onChange={(e) => setPushToZoho(e.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 accent-slate-900"
+                        />
+                        <span className="font-semibold text-slate-900">
+                          Push Draft Bill to Zoho Books
+                        </span>
+                      </label>
+                      <p className="text-xs text-slate-500">
+                        Posts to Purchases → Bills as Draft with original PDF attached
+                      </p>
+                    </div>
+
+                    <div className="w-full sm:w-72 space-y-1.5 text-right text-xs tabular-nums">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Taxable Subtotal:</span>
+                        <span className="font-mono font-semibold text-slate-900">
+                          ₹{subTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Tax Total:</span>
+                        <span className="font-mono font-semibold text-slate-900">
+                          ₹{taxTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm font-bold text-slate-900 pt-1.5 border-t border-slate-300">
+                        <span>Grand Total:</span>
+                        <span className="font-mono text-slate-900">
+                          ₹{grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            {invoiceData && !successInfo && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-200 bg-slate-50">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setInvoiceData(null);
+                    setFile(null);
+                  }}
+                  disabled={saving}
+                  className="min-h-[40px]"
+                >
+                  Upload Different Invoice
+                </Button>
+
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="ghost" onClick={closeModal} disabled={saving} className="min-h-[40px]">
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="success"
+                    onClick={handleSaveAndPush}
+                    disabled={saving || !selectedVendorId || lineItems.length === 0}
+                    className="min-h-[44px] gap-2"
+                  >
+                    {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {pushToZoho ? "Save Draft & Sync to Zoho Books" : "Save Draft Purchase Order"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </dialog>
+      )}
+    </>
+  );
+}

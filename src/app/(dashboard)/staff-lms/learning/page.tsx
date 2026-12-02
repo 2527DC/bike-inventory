@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import { WorkbenchHeader } from '@/components/ui/workbench';
 import { LearnClient } from './learn-client';
 
 export default async function LearnPage() {
@@ -99,5 +100,16 @@ export default async function LearnPage() {
     };
   });
 
-  return <LearnClient courses={data} weeklyTests={tests} />;
+  return (
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/staff-lms"
+        backLabel="Staff LMS"
+        eyebrow="Staff Learning Hub"
+        title="Structured Learning"
+        subtitle="Complete weekly course tracks, video lessons, and Wednesday certifications"
+      />
+      <LearnClient courses={data} weeklyTests={tests} />
+    </div>
+  );
 }

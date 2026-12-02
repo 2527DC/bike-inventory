@@ -18,8 +18,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const targetUserId = searchParams.get("userId");
     const dateStr = searchParams.get("date"); // YYYY-MM-DD
-    // Seeing other people's activity is a team-oversight capability.
-    const isAdmin = await userCan(user.id, "team", "view");
+    // Seeing other people's activity is governed by activity.approve (matches /activity UI).
+    const isAdmin = await userCan(user.id, "activity", "approve");
 
     // Non-admins can only see their own activity
     const userId = isAdmin && targetUserId ? targetUserId : user.id;

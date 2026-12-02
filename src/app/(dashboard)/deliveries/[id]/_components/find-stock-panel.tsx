@@ -233,7 +233,7 @@ export function FindStockPanel({ deliveryId, onRaised }: { deliveryId: string; o
       <button
         onClick={create}
         disabled={saving || total === 0}
-        className="w-full flex items-center justify-center gap-2 bg-slate-900 text-white py-2.5 min-h-[44px] rounded-lg text-sm font-medium disabled:opacity-40"
+        className="w-full flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white py-2.5 min-h-[44px] rounded-lg text-sm font-medium transition-colors disabled:opacity-40"
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Truck className="h-4 w-4" />}
         {saving ? "Raising…" : `Create transfer request (${total})`}

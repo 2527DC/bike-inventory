@@ -81,6 +81,16 @@ export async function importZohoReceivable(
     }
     const data = parsed.data;
 
+    const rawBalance = Number.isFinite(inv.balance) ? Number(inv.balance) : data.amount;
+    const clampedBalance = Math.max(0, Math.min(data.amount, rawBalance));
+    const paidAmount = Math.max(0, Math.round((data.amount - clampedBalance) * 100) / 100);
+    const status =
+      paidAmount >= data.amount - 0.01
+        ? "PAID"
+        : paidAmount > 0.01
+          ? "PARTIALLY_PAID"
+          : "PENDING";
+
     try {
       await tx.$executeRaw`SAVEPOINT receivable_create`;
       await tx.customerInvoice.create({
@@ -90,6 +100,8 @@ export async function importZohoReceivable(
           invoiceDate: new Date(data.invoiceDate),
           dueDate: new Date(data.dueDate),
           amount: data.amount,
+          paidAmount,
+          status,
           notes: data.notes,
         },
       });

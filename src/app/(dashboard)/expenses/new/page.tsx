@@ -11,10 +11,12 @@
 import { useCallback, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { Zap } from "lucide-react";
 import { usePermissions } from "@/lib/use-permissions";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { Badge } from "@/components/ui/badge";
 import { BatchBar } from "./_components/batch-bar";
 import { StepShell } from "./_components/step-shell";
 import { AmountStep } from "./_components/amount-step";
@@ -35,6 +37,22 @@ import {
   type Draft,
   type Step,
 } from "./_components/types";
+import type { ExpenseCategory } from "@/types";
+
+const FLOOR_QUICK_PRESETS: Array<{
+  id: string;
+  label: string;
+  amount: string;
+  category: ExpenseCategory;
+  paymentMode: "UPI" | "CASH";
+}> = [
+  { id: "tea", label: "Tea & Snacks ₹60", amount: "60", category: "FOOD_TEA", paymentMode: "UPI" },
+  { id: "porter", label: "Porter Tempo ₹350", amount: "350", category: "TRANSPORT", paymentMode: "UPI" },
+  { id: "delivery", label: "Delivery Auto ₹250", amount: "250", category: "DELIVERY", paymentMode: "UPI" },
+  { id: "stationery", label: "Stationery / Tape ₹120", amount: "120", category: "STATIONERY", paymentMode: "CASH" },
+  { id: "cleaning", label: "Cleaning / Water ₹200", amount: "200", category: "SHOP_MAINTENANCE", paymentMode: "CASH" },
+  { id: "godown", label: "Godown Unloading ₹450", amount: "450", category: "SHOP_MAINTENANCE", paymentMode: "UPI" },
+];
 
 const log = createLogger("expenses:entry");
 
@@ -209,6 +227,40 @@ export default function NewExpensePage() {
         onStoreChange={setPickedStoreId}
         disabled={submitting}
       />
+
+      {/* INV-004: 1-Tap Mined Floor Expense Presets ("Tap-Tap-Tap" zero-friction entry) */}
+      <div className="max-w-lg mx-auto mb-3 rounded-lg border border-slate-200 bg-white p-3.5">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-1.5">
+            <Zap className="h-3.5 w-3.5 text-red-700" />
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              1-Tap Floor Presets
+            </span>
+          </div>
+          <Badge variant="warning" className="text-[10px]">Quick Fill</Badge>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {FLOOR_QUICK_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              disabled={submitting}
+              onClick={() => {
+                setDraft((d) => ({
+                  ...d,
+                  amount: preset.amount,
+                  category: preset.category,
+                  paymentMode: preset.paymentMode,
+                }));
+                go("photo");
+              }}
+              className="min-h-[40px] px-3 rounded-lg border border-slate-300 bg-slate-50 hover:bg-[#185ad8] hover:text-white hover:border-[#185ad8] text-xs font-semibold text-slate-800 tabular-nums transition-colors focus-ring"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <StepShell
         title={STEP_TITLES[step]}

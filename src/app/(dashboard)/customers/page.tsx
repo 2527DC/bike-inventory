@@ -10,6 +10,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { DesktopTable, type Column } from "@/components/desktop-table";
@@ -290,14 +291,15 @@ export default function CustomersPage() {
   /** Edit + receivables, shared by the table and the cards so they cannot drift apart. */
   function RowActions({ c }: { c: CustomerRow }) {
     return (
-      <div className="flex items-center gap-1 justify-end">
+      <div className="flex items-center gap-1.5 justify-end">
         {mayEdit && (
           <button
+            type="button"
             onClick={(e) => { e.stopPropagation(); e.preventDefault(); openEdit(c); }}
             aria-label={`Edit ${c.name}`}
-            className="h-9 w-9 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors focus-ring"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors focus-ring"
           >
-            <Pencil className="h-4 w-4" />
+            <Pencil className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
         <Link
@@ -305,10 +307,10 @@ export default function CustomersPage() {
           onClick={(e) => e.stopPropagation()}
           aria-label={`Receivables for ${c.name}`}
           title="Receivables"
-          className="h-9 px-2.5 flex items-center gap-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition-colors focus-ring"
+          className="min-h-[44px] sm:min-h-[36px] px-3 flex items-center gap-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 transition-colors focus-ring"
         >
-          <IndianRupee className="h-3.5 w-3.5" />
-          <span className="text-xs font-medium">Receivables</span>
+          <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="text-xs font-semibold">Receivables</span>
         </Link>
       </div>
     );
@@ -399,125 +401,147 @@ export default function CustomersPage() {
     // No wrapper of its own. (dashboard)/layout.tsx already applies the page padding and
     // max width; adding `p-4 pb-24 max-w-2xl mx-auto` here double-padded the screen and
     // pinned it to a phone-width column on a monitor.
-    <div>
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Users className="h-5 w-5 text-slate-700" />
-            <h1 className="text-lg font-bold text-slate-900">Customers</h1>
-          </div>
-          <p className="text-[11px] text-slate-500 ml-7 tabular-nums">
-            {loading ? "…" : `${total.toLocaleString("en-IN")} customer${total === 1 ? "" : "s"}`}
-          </p>
-        </div>
-
-      </div>
+    <div className="space-y-3.5">
+      <WorkbenchHeader
+        eyebrow="CRM & Ledger"
+        title="Customers"
+        badge={
+          !loading ? (
+            <Badge variant="default" className="tabular-nums">
+              {total.toLocaleString("en-IN")} total
+            </Badge>
+          ) : undefined
+        }
+        subtitle="Customer master directory, Google Contacts sync, and per-customer receivables"
+      />
 
       {error && <ErrorBanner message={error} onRetry={load} onDismiss={() => setError(null)} />}
 
       {flash && (
-        <div className="mb-3 rounded-xl border border-green-200 bg-green-50 px-3 py-2.5 flex items-center justify-between gap-3">
-          <p className="text-xs text-green-800">{flash}</p>
+        <div className="rounded-lg border border-green-200 bg-green-50 px-3.5 py-2.5 flex items-center justify-between gap-3">
+          <p className="text-xs font-medium text-green-800">{flash}</p>
           <button
+            type="button"
             onClick={() => setFlash(null)}
-            className="text-[11px] font-medium text-green-700 hover:text-green-900 focus-ring rounded"
+            className="min-h-[36px] px-2 text-[11px] font-semibold text-green-700 hover:text-green-900 focus-ring rounded"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      <div className="relative mb-2">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name or phone"
-          className="pl-9"
-        />
-      </div>
-
-      <div className="flex gap-1.5 mb-2 flex-wrap">
-        {TYPES.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setType(t.key)}
-            className={`min-h-[36px] px-3 rounded-full text-xs font-medium transition-colors focus-ring ${
-              type === t.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Google Contacts (plan 1709, R44, P14c). Filtering to "Not in Google" and paging through
-          is how the whole book is covered — the sync itself is capped at 200 a call. */}
-      {showGoogle && (
-        <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Contact className="h-4 w-4 text-slate-500 shrink-0" />
-            {GOOGLE_FILTERS.map((g) => (
-              <button
-                key={g.key}
-                onClick={() => setGoogle(g.key)}
-                className={`min-h-[32px] px-2.5 rounded-full text-[11px] font-medium transition-colors focus-ring ${
-                  google === g.key ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200"
-                }`}
-              >
-                {g.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => setSelected(new Set(notSyncedIds))}
-              disabled={notSyncedIds.length === 0}
-              className="min-h-[36px] px-3 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 disabled:opacity-40 focus-ring"
-            >
-              Select all not synced ({notSyncedIds.length})
-            </button>
-            {selected.size > 0 && (
-              <button
-                onClick={() => setSelected(new Set())}
-                className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-slate-500 focus-ring"
-              >
-                Clear
-              </button>
-            )}
-            <button
-              onClick={syncToGoogle}
-              disabled={syncing || selected.size === 0}
-              className="min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-slate-900 text-white flex items-center gap-1.5 disabled:opacity-40 focus-ring"
-            >
-              {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CloudUpload className="h-3.5 w-3.5" />}
-              {syncing ? "Syncing…" : `Sync to Google (${selected.size})`}
-            </button>
-            <span className="text-[11px] text-slate-500">
-              Saves into the shop&apos;s Google account, so every signed-in phone sees them.
-            </span>
-          </div>
-
-          {syncResults && syncResults.length > 0 && (
-            <ul className="space-y-1">
-              {syncResults.map((r) => (
-                <li key={r.customerId} className="text-[11px] text-red-700 bg-white border border-red-200 rounded-md px-2 py-1">
-                  <span className="font-medium">{r.name}</span>: {r.reason}
-                </li>
-              ))}
-            </ul>
-          )}
+      <search aria-label="Search and filter customers" className="space-y-2.5">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden="true" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name or phone"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="pl-9 min-h-[44px] sm:min-h-[40px]"
+          />
         </div>
-      )}
+
+        <div className="flex gap-1.5 flex-wrap">
+          {TYPES.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setType(t.key)}
+              className={`min-h-[44px] sm:min-h-[34px] px-3 rounded-full text-xs font-semibold transition-colors focus-ring ${
+                type === t.key
+                  ? "bg-[#185ad8] text-white"
+                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Google Contacts (plan 1709, R44, P14c). Filtering to "Not in Google" and paging through
+            is how the whole book is covered — the sync itself is capped at 200 a call. */}
+        {showGoogle && (
+          <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-2.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <Contact className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
+              {GOOGLE_FILTERS.map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  onClick={() => setGoogle(g.key)}
+                  className={`min-h-[40px] sm:min-h-[32px] px-2.5 rounded-full text-[11px] font-semibold transition-colors focus-ring ${
+                    google === g.key
+                      ? "bg-[#185ad8] text-white"
+                      : "bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setSelected(new Set(notSyncedIds))}
+                disabled={notSyncedIds.length === 0}
+                className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 disabled:opacity-40 focus-ring tabular-nums"
+              >
+                Select all not synced ({notSyncedIds.length})
+              </button>
+              {selected.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelected(new Set())}
+                  className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 focus-ring"
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={syncToGoogle}
+                disabled={syncing || selected.size === 0}
+                className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg text-xs font-semibold bg-[#185ad8] text-white hover:bg-[#1047b3] flex items-center gap-1.5 disabled:opacity-40 transition-colors focus-ring tabular-nums"
+              >
+                {syncing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <CloudUpload className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {syncing ? "Syncing…" : `Sync to Google (${selected.size})`}
+              </button>
+              <span className="text-[11px] text-slate-500">
+                Saves into the shop&apos;s Google account, so every signed-in phone sees them.
+              </span>
+            </div>
+
+            {syncResults && syncResults.length > 0 && (
+              <ul className="space-y-1">
+                {syncResults.map((r) => (
+                  <li key={r.customerId} className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-md px-2.5 py-1.5">
+                    <span className="font-semibold">{r.name}</span>: {r.reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </search>
 
       {loading ? (
         <SkeletonList />
       ) : rows.length === 0 ? (
-        <div className="text-center py-12">
-          <Users className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-500">{emptyText}</p>
-        </div>
+        <Card>
+          <CardContent className="text-center py-12">
+            <Users className="h-8 w-8 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+            <p className="text-sm text-slate-500">{emptyText}</p>
+          </CardContent>
+        </Card>
       ) : (
         <>
           {/* Desktop: a dense table, because the point of the screen is scanning one column
@@ -530,10 +554,19 @@ export default function CustomersPage() {
             emptyText={emptyText}
           />
 
-          <div className="space-y-1.5 lg:hidden">
+          <div className="space-y-2 lg:hidden">
             {rows.map((c) => (
-              <Card key={c.id} className={c.isActive ? "" : "opacity-60"}>
-                <CardContent className="p-3">
+              <Card
+                key={c.id}
+                className={`border-l-4 ${
+                  c.outstanding > 0
+                    ? "border-l-red-600"
+                    : c.outstanding < 0
+                      ? "border-l-green-600"
+                      : "border-l-slate-300"
+                } ${c.isActive ? "" : "opacity-60"}`}
+              >
+                <CardContent className="p-3.5">
                   <div className="flex items-start gap-3">
                     {showGoogle && (
                       <div className="pt-1 shrink-0">
@@ -554,26 +587,26 @@ export default function CustomersPage() {
                       <div className="flex items-center gap-3 mt-1 flex-wrap">
                         <a
                           href={`tel:${c.phone}`}
-                          className="flex items-center gap-1 text-xs text-slate-600 tabular-nums hover:text-slate-900 focus-ring rounded"
+                          className="flex items-center gap-1 text-xs text-slate-700 tabular-nums hover:text-slate-900 focus-ring rounded"
                         >
-                          <Phone className="h-3 w-3" />{c.phone}
+                          <Phone className="h-3 w-3" aria-hidden="true" />{c.phone}
                         </a>
                         {c.whatsapp && c.whatsapp !== c.phone && (
                           <span className="flex items-center gap-1 text-xs text-slate-400 tabular-nums">
-                            <MessageCircle className="h-3 w-3" />{c.whatsapp}
+                            <MessageCircle className="h-3 w-3" aria-hidden="true" />{c.whatsapp}
                           </span>
                         )}
                         {c.email && <span className="text-xs text-slate-400 truncate">{c.email}</span>}
                       </div>
 
                       {c.address && (
-                        <p className="text-[11px] text-slate-400 mt-0.5 flex items-start gap-1">
-                          <MapPin className="h-3 w-3 shrink-0 mt-0.5" />
+                        <p className="text-[11px] text-slate-500 mt-0.5 flex items-start gap-1">
+                          <MapPin className="h-3 w-3 shrink-0 mt-0.5" aria-hidden="true" />
                           <span className="line-clamp-1">{c.address}</span>
                         </p>
                       )}
 
-                      <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
+                      <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
                         {c._count.invoices} invoice{c._count.invoices === 1 ? "" : "s"}
                         {" · "}
                         {c._count.payments} payment{c._count.payments === 1 ? "" : "s"}
@@ -588,11 +621,11 @@ export default function CustomersPage() {
 
                     <div className="text-right shrink-0">
                       <p className="text-sm"><Outstanding value={c.outstanding} /></p>
-                      <p className="text-[10px] text-slate-400">outstanding</p>
+                      <p className="text-[10px] uppercase tracking-wide text-slate-400">outstanding</p>
                     </div>
                   </div>
 
-                  <div className="mt-2 pt-2 border-t border-slate-100">
+                  <div className="mt-2.5 pt-2.5 border-t border-slate-100">
                     <RowActions c={c} />
                   </div>
                 </CardContent>
@@ -603,21 +636,23 @@ export default function CustomersPage() {
       )}
 
       {!loading && total > PAGE_SIZE && (
-        <div className="flex items-center justify-between mt-4">
+        <div className="flex items-center justify-between pt-2">
           <button
+            type="button"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
-            className="min-h-[40px] px-3 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 disabled:opacity-40 focus-ring"
+            className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 disabled:opacity-40 focus-ring"
           >
             Previous
           </button>
-          <span className="text-[11px] text-slate-500 tabular-nums">
+          <span className="text-xs font-medium text-slate-500 tabular-nums">
             Page {page} of {Math.ceil(total / PAGE_SIZE)}
           </span>
           <button
+            type="button"
             onClick={() => setPage((p) => p + 1)}
             disabled={page >= Math.ceil(total / PAGE_SIZE)}
-            className="min-h-[40px] px-3 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 disabled:opacity-40 focus-ring"
+            className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 disabled:opacity-40 focus-ring"
           >
             Next
           </button>

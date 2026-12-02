@@ -519,7 +519,7 @@ export function AddStockSheet({ open, product, onClose, onAdded }: Props) {
                             onClick={() => setReason(r)}
                             className={`min-h-[44px] px-3 rounded-full border text-xs font-medium transition-colors focus-ring disabled:opacity-50 ${
                               reason === r
-                                ? "border-slate-900 bg-slate-900 text-white"
+                                ? "border-[#185ad8] bg-[#185ad8] text-white"
                                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                             }`}
                           >

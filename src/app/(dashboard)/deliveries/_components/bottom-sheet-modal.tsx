@@ -21,7 +21,7 @@ interface BottomSheetModalProps {
 
 const VARIANT_STYLES: Record<BottomSheetAction["variant"], string> = {
   danger: "bg-red-600 text-white disabled:opacity-50",
-  primary: "bg-slate-900 text-white disabled:opacity-50",
+  primary: "bg-[#185ad8] hover:bg-[#1047b3] text-white disabled:opacity-50",
   secondary: "bg-slate-100 text-slate-700",
 };
 

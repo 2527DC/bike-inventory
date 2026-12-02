@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 
 interface CustomerOption { id: string; name: string; phone?: string; }
 
@@ -62,108 +62,116 @@ export default function NewInvoicePage() {
   const disabled = !customerId || !invoiceNo || !invoiceDate || !dueDate || !amount || submitting;
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-4">
-        <Link
-          href="/receivables"
-          aria-label="Back"
-          className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring"
-        >
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <h1 className="text-lg font-bold text-slate-900 truncate">New Invoice</h1>
-      </div>
+    <div className="space-y-4 max-w-xl">
+      <WorkbenchHeader
+        backHref="/receivables"
+        backLabel="Receivables"
+        eyebrow="Accounts Receivable"
+        title="New Customer Invoice"
+        subtitle="Record an open receivable invoice against a registered customer."
+      />
 
-      {error && <div className="bg-red-50 text-red-700 text-sm p-3 rounded-lg mb-4">{error}</div>}
+      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm p-3 rounded-lg">{error}</div>}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Customer Dropdown */}
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Customer *</label>
-          <select
-            value={customerId}
-            onChange={(e) => setCustomerId(e.target.value)}
-            className="flex min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent"
-          >
-            <option value="">Select customer...</option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}{c.phone ? ` (${c.phone})` : ""}
-              </option>
-            ))}
-          </select>
-        </div>
+      <Card>
+        <CardContent className="p-4 sm:p-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Customer Dropdown */}
+            <div>
+              <label htmlFor="rec-customer" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Customer *</label>
+              <select
+                id="rec-customer"
+                value={customerId}
+                onChange={(e) => setCustomerId(e.target.value)}
+                className="flex min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+              >
+                <option value="">Select customer...</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}{c.phone ? ` (${c.phone})` : ""}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-slate-500">
+                Customer not listed? Import their Zoho invoice or open a service job.
+              </p>
+            </div>
 
-        {/* Customers are not created here. A customer row appears when a Zoho invoice is
-            imported or a service job is opened — both resolve on phone, which is the identity. */}
-        <p className="-mt-2 text-xs text-slate-500">
-          Customer not listed? Import their Zoho invoice or open a service job.
-        </p>
+            {/* Invoice No */}
+            <div>
+              <label htmlFor="rec-inv-no" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Invoice No *</label>
+              <Input
+                id="rec-inv-no"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="min-h-[44px] font-mono tabular-nums"
+                placeholder="INV-001"
+                value={invoiceNo}
+                onChange={(e) => setInvoiceNo(e.target.value)}
+              />
+            </div>
 
-        {/* Invoice No */}
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Invoice No *</label>
-          <Input
-            className="min-h-[44px] tabular-nums"
-            placeholder="INV-001"
-            value={invoiceNo}
-            onChange={(e) => setInvoiceNo(e.target.value)}
-          />
-        </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Invoice Date */}
+              <div>
+                <label htmlFor="rec-inv-date" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Invoice Date *</label>
+                <Input id="rec-inv-date" className="min-h-[44px] tabular-nums" type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+              </div>
 
-        {/* Invoice Date */}
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Invoice Date *</label>
-          <Input className="min-h-[44px]" type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
-        </div>
+              {/* Due Date */}
+              <div>
+                <label htmlFor="rec-due-date" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Due Date *</label>
+                <Input id="rec-due-date" className="min-h-[44px] tabular-nums" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </div>
+            </div>
 
-        {/* Due Date */}
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Due Date *</label>
-          <Input className="min-h-[44px]" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-        </div>
+            {/* Amount */}
+            <div>
+              <label htmlFor="rec-amount" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Amount (₹) *</label>
+              <Input
+                id="rec-amount"
+                type="number"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                min="0.01"
+                step="0.01"
+                className="min-h-[44px] text-lg font-bold tabular-nums"
+              />
+            </div>
 
-        {/* Amount */}
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Amount *</label>
-          <Input
-            type="number"
-            inputMode="decimal"
-            placeholder="0.00"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            min="0.01"
-            step="0.01"
-            className="min-h-[44px] text-lg tabular-nums"
-          />
-        </div>
+            {/* Notes */}
+            <div>
+              <label htmlFor="rec-notes" className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Notes</label>
+              <textarea
+                id="rec-notes"
+                placeholder="Any notes..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                rows={2}
+                className="flex min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+              />
+            </div>
 
-        {/* Notes */}
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Notes</label>
-          <textarea
-            placeholder="Any notes..."
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={2}
-            className="flex min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent"
-          />
-        </div>
-
-        <div className="space-y-1">
-          <Button
-            type="submit"
-            size="lg"
-            disabled={disabled}
-            className="w-full min-h-[48px] bg-green-600 hover:bg-green-700 text-white"
-          >
-            {submitting ? "Creating..." : "Create Invoice"}
-          </Button>
-          {!customerId || !invoiceNo || !invoiceDate || !dueDate || !amount ? (
-            <p className="text-xs text-slate-500 text-center">Customer, invoice no, dates and amount are required.</p>
-          ) : null}
-        </div>
-      </form>
+            <div className="space-y-1.5 pt-1">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                disabled={disabled}
+                className="w-full min-h-[48px]"
+              >
+                {submitting ? "Creating..." : "Create Invoice"}
+              </Button>
+              {!customerId || !invoiceNo || !invoiceDate || !dueDate || !amount ? (
+                <p className="text-xs text-slate-500 text-center">Customer, invoice no, dates and amount are required.</p>
+              ) : null}
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

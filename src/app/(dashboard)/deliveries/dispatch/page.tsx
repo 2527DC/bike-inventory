@@ -1,10 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Link from "next/link";
-import { ArrowLeft, Truck, CheckCircle2, Loader2, MapPin, Navigation, AlertTriangle } from "lucide-react";
+import { Suspense, useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import { Truck, CheckCircle2, Loader2, MapPin, Navigation, AlertTriangle, CheckSquare } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
+import { apiTry } from "@/lib/api-client";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("deliveries:batch-dispatch");
 
 interface ScheduledDelivery {
   id: string;
@@ -166,10 +171,20 @@ function buildMapsUrl(sorted: ScheduledDelivery[]): string {
 }
 
 export default function DispatchPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>}>
+      <DispatchPageContent />
+    </Suspense>
+  );
+}
+
+function DispatchPageContent() {
+  const searchParams = useSearchParams();
+  const initialSelectId = searchParams.get("select") || "";
   const [deliveries, setDeliveries] = useState<ScheduledDelivery[]>([]);
   const [outDeliveries, setOutDeliveries] = useState<ScheduledDelivery[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => (initialSelectId ? new Set([initialSelectId]) : new Set()));
   const [selectedOut, setSelectedOut] = useState<Set<string>>(new Set());
   const [dispatching, setDispatching] = useState(false);
   const [delivering, setDelivering] = useState(false);
@@ -180,16 +195,27 @@ export default function DispatchPage() {
   const [routeMode, setRouteMode] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/deliveries?status=SCHEDULED&limit=100&sortBy=scheduledDate").then((r) => r.json()),
-      fetch("/api/deliveries?status=OUT_FOR_DELIVERY&limit=100").then((r) => r.json()),
-    ])
-      .then(([schedRes, outRes]) => {
-        if (schedRes.success) setDeliveries(schedRes.data);
-        if (outRes.success) setOutDeliveries(outRes.data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    (async () => {
+      const [schedRes, outRes] = await Promise.all([
+        apiTry<ScheduledDelivery[]>("/api/deliveries?status=SCHEDULED&zone=BANGALORE&limit=100&sortBy=scheduledDate"),
+        apiTry<ScheduledDelivery[]>("/api/deliveries?status=OUT_FOR_DELIVERY&zone=BANGALORE&limit=100"),
+      ]);
+      if (cancelled) return;
+      if (schedRes.error) {
+        log.warn("scheduled bangalore deliveries load failed", { status: schedRes.status, message: schedRes.error });
+        setActionError(schedRes.error);
+      } else if (schedRes.data) {
+        setDeliveries(schedRes.data);
+      }
+      if (outRes.error) {
+        log.warn("out-for-delivery bangalore deliveries load failed", { status: outRes.status, message: outRes.error });
+      } else if (outRes.data) {
+        setOutDeliveries(outRes.data);
+      }
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   const toggleSelect = (id: string) => {
@@ -211,49 +237,46 @@ export default function DispatchPage() {
   const handleDispatch = async () => {
     if (selected.size === 0) return;
     setDispatching(true);
-    try {
-      const dispatched = deliveries.filter((d) => selected.has(d.id));
-      const res = await fetch("/api/deliveries/batch", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deliveryIds: Array.from(selected), action: "OUT_FOR_DELIVERY" }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setActionError(json.error || "Dispatch failed");
-        return;
-      }
-      // Screenshottable receipt of what just went out, for the WhatsApp group.
-      const rows = dispatched.slice(0, 8).map((d) => ({ label: d.customerName, value: d.invoiceNo }));
-      if (dispatched.length > 8) rows.push({ label: `+ ${dispatched.length - 8} more`, value: "" });
-      setReceipt({
-        referenceId: dispatched.length === 1 ? dispatched[0].invoiceNo : `${dispatched.length} orders dispatched`,
-        items: rows,
-      });
-      setDeliveries((prev) => prev.filter((d) => !selected.has(d.id)));
-      setSelected(new Set());
-    } catch (e) { setActionError(e instanceof Error ? e.message : "Dispatch failed"); }
-    finally { setDispatching(false); }
+    setActionError("");
+    const dispatched = deliveries.filter((d) => selected.has(d.id));
+    const { error, status } = await apiTry("/api/deliveries/batch", {
+      method: "PUT",
+      json: { deliveryIds: Array.from(selected), action: "OUT_FOR_DELIVERY" },
+    });
+    setDispatching(false);
+    if (error) {
+      log.warn("batch dispatch failed", { status, count: selected.size });
+      setActionError(error);
+      return;
+    }
+    // Screenshottable receipt of what just went out, for the WhatsApp group.
+    const rows = dispatched.slice(0, 8).map((d) => ({ label: d.customerName, value: d.invoiceNo }));
+    if (dispatched.length > 8) rows.push({ label: `+ ${dispatched.length - 8} more`, value: "" });
+    setReceipt({
+      referenceId: dispatched.length === 1 ? dispatched[0].invoiceNo : `${dispatched.length} orders dispatched`,
+      items: rows,
+    });
+    setDeliveries((prev) => prev.filter((d) => !selected.has(d.id)));
+    setOutDeliveries((prev) => [...dispatched, ...prev]);
+    setSelected(new Set());
   };
 
   const handleDelivered = async () => {
     if (selectedOut.size === 0) return;
     setDelivering(true);
-    try {
-      const res = await fetch("/api/deliveries/batch", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deliveryIds: Array.from(selectedOut), action: "DELIVERED" }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setActionError(json.error || "Mark delivered failed");
-        return;
-      }
-      setOutDeliveries((prev) => prev.filter((d) => !selectedOut.has(d.id)));
-      setSelectedOut(new Set());
-    } catch (e) { setActionError(e instanceof Error ? e.message : "Mark delivered failed"); }
-    finally { setDelivering(false); }
+    setActionError("");
+    const { error, status } = await apiTry("/api/deliveries/batch", {
+      method: "PUT",
+      json: { deliveryIds: Array.from(selectedOut), action: "DELIVERED" },
+    });
+    setDelivering(false);
+    if (error) {
+      log.warn("batch mark delivered failed", { status, count: selectedOut.size });
+      setActionError(error);
+      return;
+    }
+    setOutDeliveries((prev) => prev.filter((d) => !selectedOut.has(d.id)));
+    setSelectedOut(new Set());
   };
 
   // ── Route computation for selected deliveries ──
@@ -282,27 +305,78 @@ export default function DispatchPage() {
   }
 
   return (
-    <div className="pb-36">
+    <div className="space-y-3.5 pb-36">
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700">
-          {actionError}
-          <button onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError("")} className="underline font-semibold shrink-0 cursor-pointer">
+            dismiss
+          </button>
         </div>
       )}
 
-      <div className="flex items-center gap-3 mb-3">
-        <Link href="/deliveries" className="p-1"><ArrowLeft className="h-5 w-5 text-slate-600" /></Link>
-        <h1 className="text-lg font-bold text-slate-900">Batch Dispatch</h1>
+      <WorkbenchHeader
+        eyebrow="Outbound & Deliveries · Route Execution"
+        title="Batch Dispatch"
+        subtitle="Select scheduled Bangalore deliveries, optimize stop order, and record handover"
+        backHref="/deliveries"
+        backLabel="Deliveries"
+      />
+
+      {/* KPI Summary Strip */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <KpiTile
+          label="Scheduled"
+          value={deliveries.length.toLocaleString("en-IN")}
+          hint="Ready for van"
+          icon={<Truck className="h-4 w-4" />}
+          active={tab === "dispatch"}
+          onClick={() => setTab("dispatch")}
+        />
+        <KpiTile
+          label="Out for Delivery"
+          value={outDeliveries.length.toLocaleString("en-IN")}
+          hint="In transit"
+          tone="info"
+          icon={<Navigation className="h-4 w-4" />}
+          active={tab === "return"}
+          onClick={() => setTab("return")}
+        />
+        <KpiTile
+          label="Selected"
+          value={(tab === "dispatch" ? selected.size : selectedOut.size).toLocaleString("en-IN")}
+          hint={tab === "dispatch" ? "To dispatch" : "To complete"}
+          tone={(tab === "dispatch" ? selected.size : selectedOut.size) > 0 ? "success" : "neutral"}
+          icon={<CheckSquare className="h-4 w-4" />}
+        />
       </div>
 
       {/* Tabs */}
-      <div className="flex bg-slate-100 rounded-lg p-0.5 mb-3">
-        <button onClick={() => setTab("dispatch")}
-          className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${tab === "dispatch" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>
+      <div role="tablist" aria-label="Dispatch views" className="flex bg-slate-100 border border-slate-200/80 rounded-lg p-1 gap-1">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "dispatch"}
+          onClick={() => setTab("dispatch")}
+          className={`relative flex-1 min-h-[44px] sm:min-h-[38px] px-3 rounded-md text-xs font-semibold tabular-nums transition-colors focus-ring cursor-pointer ${
+            tab === "dispatch"
+              ? "bg-white text-slate-900 shadow-2xs ring-1 ring-slate-300/80 after:absolute after:inset-x-4 after:bottom-1 after:border-b-2 after:border-slate-900"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
           Dispatch ({deliveries.length})
         </button>
-        <button onClick={() => setTab("return")}
-          className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${tab === "return" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "return"}
+          onClick={() => setTab("return")}
+          className={`relative flex-1 min-h-[44px] sm:min-h-[38px] px-3 rounded-md text-xs font-semibold tabular-nums transition-colors focus-ring cursor-pointer ${
+            tab === "return"
+              ? "bg-white text-slate-900 shadow-2xs ring-1 ring-slate-300/80 after:absolute after:inset-x-4 after:bottom-1 after:border-b-2 after:border-slate-900"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
           Mark Delivered ({outDeliveries.length})
         </button>
       </div>
@@ -310,38 +384,40 @@ export default function DispatchPage() {
       {/* Route mode toggle (dispatch tab only) */}
       {tab === "dispatch" && deliveries.length > 0 && (
         <button
+          type="button"
+          aria-pressed={routeMode}
           onClick={() => setRouteMode((v) => !v)}
-          className={`w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium mb-3 border transition-colors ${
+          className={`w-full min-h-[44px] flex items-center justify-center gap-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer focus-ring ${
             routeMode
-              ? "bg-blue-600 text-white border-blue-600"
-              : "bg-white text-slate-600 border-slate-200"
+              ? "bg-[#185ad8] text-white border-[#185ad8]"
+              : "bg-white text-[#18283e] border-[#cbd6e5] hover:bg-[#f0f4fa]"
           }`}
         >
-          <Navigation className="h-3.5 w-3.5" />
-          {routeMode ? "Route Mode ON — select deliveries to plan" : "Enable Route Planning"}
+          <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{routeMode ? "Route Mode ON — select deliveries to plan" : "Enable Route Planning"}</span>
         </button>
       )}
 
       {/* Route summary panel (shown when deliveries are selected in route mode) */}
       {tab === "dispatch" && routeMode && selected.size > 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-3 space-y-2">
-          <p className="text-xs font-semibold text-blue-900">
+        <div className="bg-white border border-slate-300 border-l-4 border-l-blue-600 rounded-lg p-3.5 space-y-2.5">
+          <p className="text-xs font-semibold text-slate-900">
             Route: BCH → {routeSorted.map((d, i) => `#${i + 1} ${d.customerArea || d.customerPincode || d.customerName}`).join(" → ")}
           </p>
-          <p className="text-[10px] text-blue-600">
+          <p className="text-[11px] text-slate-500 tabular-nums">
             ~{totalRouteKm(routeSorted)} km straight-line total distance
           </p>
 
           {/* Missing data warnings */}
           {missingPincode.length > 0 && (
-            <div className="flex items-start gap-1.5 text-xs text-amber-700 bg-amber-50 rounded p-2">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
               <span><b>Missing pincode:</b> {missingPincode.map((d) => d.customerName).join(", ")}</span>
             </div>
           )}
           {missingMaps.length > 0 && (
-            <div className="flex items-start gap-1.5 text-xs text-amber-700 bg-amber-50 rounded p-2">
-              <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+              <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
               <span><b>Missing Maps link:</b> {missingMaps.map((d) => d.customerName).join(", ")}<br />
               Ask customer to share Google Maps location before dispatch.</span>
             </div>
@@ -353,40 +429,41 @@ export default function DispatchPage() {
               href={buildMapsUrl(routeSorted)}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full bg-green-600 text-white py-2.5 rounded-lg text-xs font-semibold"
+              className="flex items-center justify-center gap-2 w-full min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-xs font-semibold transition-colors focus-ring"
             >
-              <Navigation className="h-3.5 w-3.5" /> Open Route in Google Maps
+              <Navigation className="h-3.5 w-3.5" aria-hidden="true" /> Open Route in Google Maps
             </a>
           ) : (
             <button
+              type="button"
               disabled
-              className="flex items-center justify-center gap-2 w-full bg-slate-200 text-slate-400 py-2.5 rounded-lg text-xs font-semibold cursor-not-allowed"
+              className="flex items-center justify-center gap-2 w-full min-h-[44px] bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-xs font-semibold cursor-not-allowed"
             >
-              <Navigation className="h-3.5 w-3.5" /> Route unavailable — fix warnings above
+              <Navigation className="h-3.5 w-3.5" aria-hidden="true" /> Route unavailable — fix warnings above
             </button>
           )}
 
           {/* Individual Maps pins with per-stop distance */}
           {routeSorted.length > 0 && (
-            <div className="space-y-1">
+            <div className="space-y-1.5 pt-1 border-t border-slate-100">
               {routeSorted.map((d, idx) => {
                 const prevCoords = idx === 0 ? BCH_COORDS : getPincodeCoords(routeSorted[idx - 1].customerPincode);
                 const currCoords = getPincodeCoords(d.customerPincode);
                 const legKm = prevCoords && currCoords ? Math.round(haversineKm(prevCoords, currCoords) * 10) / 10 : null;
                 return (
                   <div key={d.id} className="flex items-center gap-2">
-                    <span className="text-[10px] text-slate-500 w-12 shrink-0">
+                    <span className="text-[11px] font-mono text-slate-500 w-14 shrink-0 tabular-nums">
                       {legKm !== null ? `~${legKm}km` : "?km"}
                     </span>
                     {d.mapsLink ? (
                       <a href={d.mapsLink} target="_blank" rel="noopener noreferrer"
-                        className="text-xs text-blue-700 underline flex items-center gap-1">
-                        <MapPin className="h-3 w-3 shrink-0" />
+                        className="text-xs font-medium text-blue-700 underline flex items-center gap-1">
+                        <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                         #{routeSequence[d.id]} {d.customerName}
                       </a>
                     ) : (
                       <span className="text-xs text-slate-500 flex items-center gap-1">
-                        <MapPin className="h-3 w-3 shrink-0 text-amber-400" />
+                        <MapPin className="h-3 w-3 shrink-0 text-amber-500" aria-hidden="true" />
                         #{routeSequence[d.id]} {d.customerName}
                       </span>
                     )}
@@ -400,16 +477,18 @@ export default function DispatchPage() {
 
       {/* Delivery list */}
       {Object.keys(areaGroups).length === 0 ? (
-        <div className="text-center py-12">
-          <Truck className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-400">{tab === "dispatch" ? "No scheduled deliveries" : "No deliveries out"}</p>
+        <div className="rounded-lg border border-slate-200 bg-white text-center py-12 px-4">
+          <Truck className="h-8 w-8 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-500">{tab === "dispatch" ? "No scheduled deliveries" : "No deliveries out"}</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {Object.entries(areaGroups).map(([area, items]) => (
-            <div key={area}>
-              <p className="text-xs font-semibold text-slate-500 mb-1.5">{area} ({items.length})</p>
-              <div className="space-y-1.5">
+            <section key={area} aria-label={area}>
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 mb-1.5 tabular-nums">
+                {area} ({items.length})
+              </h2>
+              <div className="space-y-2">
                 {items.map((d) => {
                   const isSelected = tab === "dispatch" ? selected.has(d.id) : selectedOut.has(d.id);
                   const toggle = tab === "dispatch" ? toggleSelect : toggleSelectOut;
@@ -418,78 +497,106 @@ export default function DispatchPage() {
                   const hasPincode = !!d.customerPincode;
 
                   return (
-                    <Card key={d.id} className={isSelected ? "border-blue-300 bg-blue-50" : ""}>
-                      <CardContent className="p-2.5 flex items-center gap-2.5">
-                        <div className="relative shrink-0">
-                          <input type="checkbox" checked={isSelected} onChange={() => toggle(d.id)}
-                            className="h-4 w-4 rounded border-slate-300 text-blue-600" />
+                    <Card
+                      key={d.id}
+                      className={`rounded-lg shadow-none border-l-4 transition-colors ${
+                        isSelected
+                          ? "border-slate-900 border-l-blue-600 bg-blue-50/40"
+                          : "border-slate-200 border-l-slate-300 bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      <CardContent className="p-3 flex items-center gap-3">
+                        <label className="relative shrink-0 min-h-[44px] min-w-[36px] flex items-center justify-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${d.invoiceNo} for ${d.customerName}`}
+                            checked={isSelected}
+                            onChange={() => toggle(d.id)}
+                            className="h-4.5 w-4.5 rounded border-slate-300 accent-slate-900"
+                          />
                           {seqNum && (
-                            <span className="absolute -top-2.5 -left-1 bg-blue-600 text-white text-[9px] font-bold rounded-full h-4 w-4 flex items-center justify-center">
+                            <span className="absolute -top-0.5 -right-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full h-4 w-4 flex items-center justify-center tabular-nums">
                               {seqNum}
                             </span>
                           )}
-                        </div>
+                        </label>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <p className="text-xs font-medium text-slate-900 truncate">{d.invoiceNo} — {d.customerName}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">{d.invoiceNo}</span>
+                            <span className="text-slate-300" aria-hidden="true">·</span>
+                            <span className="text-xs font-semibold text-slate-900 truncate">{d.customerName}</span>
                           </div>
-                          <p className="text-[10px] text-slate-500">
-                            {d.lineItems?.slice(0, 1).map((it) => `${it.name} x${it.quantity}`).join(", ")}
+                          <p className="text-[11px] text-slate-600 mt-0.5">
+                            {d.lineItems?.slice(0, 1).map((it) => `${it.name} ×${it.quantity}`).join(", ")}
                             {d.lineItems && d.lineItems.length > 1 ? ` +${d.lineItems.length - 1}` : ""}
                           </p>
                           {d.customerAddress && (
-                            <p className="text-[10px] text-slate-400 truncate">{d.customerAddress}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{d.customerAddress}</p>
                           )}
-                          <div className="flex items-center gap-2 mt-0.5">
+                          <div className="flex items-center gap-2 mt-1 flex-wrap">
                             {d.customerPincode && (
-                              <span className="text-[10px] text-slate-500">{d.customerPincode}</span>
+                              <span className="text-[11px] font-mono text-slate-600 tabular-nums">{d.customerPincode}</span>
                             )}
                             {hasMaps ? (
-                              <a href={d.mapsLink!} target="_blank" rel="noopener noreferrer"
-                                className="text-[10px] text-green-600 flex items-center gap-0.5">
-                                <MapPin className="h-2.5 w-2.5" /> Maps ✓
+                              <a
+                                href={d.mapsLink!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[11px] font-medium text-green-700 inline-flex items-center gap-0.5"
+                              >
+                                <MapPin className="h-3 w-3" aria-hidden="true" /> Maps ✓
                               </a>
                             ) : (
-                              <span className="text-[10px] text-amber-500 flex items-center gap-0.5">
-                                <MapPin className="h-2.5 w-2.5" /> No Maps
+                              <span className="text-[11px] font-medium text-amber-700 inline-flex items-center gap-0.5">
+                                <MapPin className="h-3 w-3" aria-hidden="true" /> No Maps
                               </span>
                             )}
                             {!hasPincode && (
-                              <span className="text-[10px] text-red-500">No pincode</span>
+                              <span className="text-[11px] font-medium text-red-600">No pincode</span>
                             )}
                           </div>
                         </div>
-                        <p className="text-xs font-medium text-slate-700 shrink-0">{formatINR(d.invoiceAmount)}</p>
+                        <p className="text-xs font-bold text-slate-900 tabular-nums shrink-0">{formatINR(d.invoiceAmount)}</p>
                       </CardContent>
                     </Card>
                   );
                 })}
               </div>
-            </div>
+            </section>
           ))}
         </div>
       )}
 
       {/* Action Bar */}
       {tab === "dispatch" && selected.size > 0 && (
-        <div className="fixed above-nav left-0 right-0 px-4 space-y-2">
+        <div className="fixed above-nav left-0 right-0 px-4 space-y-2 z-40">
           {selected.size > 5 && (
-            <div className="w-full max-w-lg mx-auto bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs text-amber-700 text-center">
+            <div className="w-full max-w-lg mx-auto bg-amber-50 border border-amber-300 rounded-lg px-3 py-2 text-xs font-medium text-amber-800 text-center tabular-nums">
               ⚠ {selected.size} deliveries selected — recommended max is 5 per vehicle
             </div>
           )}
-          <button onClick={handleDispatch} disabled={dispatching}
-            className="w-full max-w-lg mx-auto flex items-center justify-center gap-2 bg-orange-600 text-white py-3 rounded-xl text-sm font-medium shadow-lg disabled:opacity-50">
-            <Truck className="h-4 w-4" /> {dispatching ? "Dispatching..." : `Dispatch ${selected.size} Selected`}
+          <button
+            type="button"
+            onClick={() => void handleDispatch()}
+            disabled={dispatching}
+            className="w-full max-w-lg mx-auto min-h-[48px] flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-sm font-semibold shadow-lg disabled:opacity-50 cursor-pointer"
+          >
+            <Truck className="h-4 w-4" aria-hidden="true" />
+            {dispatching ? "Dispatching…" : `Dispatch ${selected.size} Selected`}
           </button>
         </div>
       )}
 
       {tab === "return" && selectedOut.size > 0 && (
-        <div className="fixed above-nav left-0 right-0 px-4">
-          <button onClick={handleDelivered} disabled={delivering}
-            className="w-full max-w-lg mx-auto flex items-center justify-center gap-2 bg-green-600 text-white py-3 rounded-xl text-sm font-medium shadow-lg disabled:opacity-50">
-            <CheckCircle2 className="h-4 w-4" /> {delivering ? "Updating..." : `Mark ${selectedOut.size} Delivered`}
+        <div className="fixed above-nav left-0 right-0 px-4 z-40">
+          <button
+            type="button"
+            onClick={() => void handleDelivered()}
+            disabled={delivering}
+            className="w-full max-w-lg mx-auto min-h-[48px] flex items-center justify-center gap-2 bg-[#11633e] hover:bg-[#0d4f31] text-white rounded-lg text-sm font-semibold shadow-lg disabled:opacity-50 cursor-pointer"
+          >
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            {delivering ? "Updating…" : `Mark ${selectedOut.size} Delivered`}
           </button>
         </div>
       )}

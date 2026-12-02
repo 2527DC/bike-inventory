@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { prisma } from "@/lib/db";
-import { userCan, usersWithPermission } from "@/lib/rbac";
+import { userCan, usersWithPermission, assertApprovalHierarchy } from "@/lib/rbac";
 import { getWarehouseBreakdown } from "@/lib/stock-location";
 import { warehouseById } from "@/lib/warehouses";
 import { assertTransition, TransitionError } from "@/lib/transfers/transitions";
@@ -51,6 +51,7 @@ export async function approveTransfer(
     select: {
       id: true,
       orderNo: true,
+      createdById: true,
       status: true,
       fromWarehouseId: true,
       requiredDocType: true,
@@ -60,6 +61,14 @@ export async function approveTransfer(
     },
   });
   if (!order) return { ok: false, error: "Transfer order not found", httpStatus: 404 };
+  if (order.createdById === actor.id) {
+    log.warn("transfer self-approval blocked", { orderId: order.id, actorId: actor.id });
+    return { ok: false, error: "Self-approval is blocked: you cannot approve a transfer order you created.", httpStatus: 403 };
+  }
+  const tierCheck = await assertApprovalHierarchy(actor.id, order.createdById);
+  if (!tierCheck.ok) {
+    return { ok: false, error: tierCheck.error, httpStatus: 403 };
+  }
 
   try {
     assertTransition(order.status, "APPROVED");
@@ -171,6 +180,10 @@ export async function returnTransfer(
     select: { id: true, orderNo: true, status: true, createdById: true },
   });
   if (!order) return { ok: false, error: "Transfer order not found", httpStatus: 404 };
+  if (order.createdById === actor.id) {
+    log.warn("transfer self-return blocked", { orderId: order.id, actorId: actor.id });
+    return { ok: false, error: "You cannot return a transfer order you created.", httpStatus: 403 };
+  }
 
   try {
     assertTransition(order.status, "RETURNED");

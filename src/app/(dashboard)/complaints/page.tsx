@@ -1,14 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import { usePermissions } from "@/lib/use-permissions";
 import {
   AlertCircle,
   Search,
   Wrench,
   CheckCircle2,
-  XCircle,
-  Clock,
   User,
   Phone,
   Barcode,
@@ -17,18 +16,16 @@ import {
   Calendar,
   Filter,
   RefreshCw,
-  Eye,
-  Camera,
   Check,
   X,
   PlusCircle,
-  TrendingUp,
   Award,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 
@@ -89,12 +86,28 @@ interface UnitLookupResult {
 }
 
 export default function ComplaintsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center py-12">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-900 border-t-transparent" />
+        </div>
+      }
+    >
+      <ComplaintsPageContent />
+    </Suspense>
+  );
+}
+
+function ComplaintsPageContent() {
+  const searchParams = useSearchParams();
   const { canCreate, canApprove: canApproveCheck, canEdit } = usePermissions();
   const canLogComplaint = canCreate("complaints");
   const canApproveFault = canApproveCheck("complaints");
   const canEditComplaint = canEdit("complaints");
 
-  const [activeTab, setActiveTab] = useState<"intake" | "queue" | "analytics">("queue");
+  const initialTab = searchParams.get("tab") === "intake" ? "intake" : searchParams.get("tab") === "analytics" ? "analytics" : "queue";
+  const [activeTab, setActiveTab] = useState<"intake" | "queue" | "analytics">(initialTab);
 
   // Queue state
   const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
@@ -104,14 +117,17 @@ export default function ComplaintsPage() {
   const [faultFilter, setFaultFilter] = useState("ALL");
 
   // Counter intake state
-  const [unitCodeInput, setUnitCodeInput] = useState("");
+  const initialUnitCode = searchParams.get("unitCode") || "";
+  const [unitCodeInput, setUnitCodeInput] = useState(initialUnitCode);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState("");
   const [matchedUnit, setMatchedUnit] = useState<UnitLookupResult | null>(null);
 
-  const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
-  const [description, setDescription] = useState("");
+  const [customerName, setCustomerName] = useState(searchParams.get("customerName") || "");
+  const [customerPhone, setCustomerPhone] = useState(searchParams.get("customerPhone") || "");
+  const [description, setDescription] = useState(
+    searchParams.get("reason") || searchParams.get("issue") || ""
+  );
   const [photoUrl, setPhotoUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -133,11 +149,11 @@ export default function ComplaintsPage() {
     if (faultFilter === "NOT_FAULT") params.set("isAssemblyFault", "false");
     if (search.trim()) params.set("search", search.trim());
 
-    const { data, error } = await apiTry<{ items: ComplaintItem[]; total: number }>(
+    const { data, error } = await apiTry<ComplaintItem[] | { items: ComplaintItem[]; total: number }>(
       `/api/complaints?${params.toString()}`
     );
     if (!error && data) {
-      setComplaints(data.items || []);
+      setComplaints(Array.isArray(data) ? data : data.items || []);
     } else {
       log.error("Failed to load complaints", { error });
     }
@@ -150,12 +166,38 @@ export default function ComplaintsPage() {
 
   // Load mechanics for attribution dropdown
   useEffect(() => {
-    apiTry<{ items: Array<{ id: string; name: string }> }>("/api/users?limit=100").then(({ data }) => {
-      if (data?.items) {
-        setMechanicsList(data.items);
+    apiTry<Array<{ id: string; name: string }> | { items: Array<{ id: string; name: string }> }>("/api/users?limit=100").then(
+      ({ data }) => {
+        if (Array.isArray(data)) {
+          setMechanicsList(data);
+        } else if (data?.items) {
+          setMechanicsList(data.items);
+        }
       }
-    });
+    );
   }, []);
+
+  // Auto-lookup unit code when pre-filled via URL query param
+  useEffect(() => {
+    if (!initialUnitCode.trim()) return;
+    let cancelled = false;
+    (async () => {
+      setLookupLoading(true);
+      setLookupError("");
+      const code = initialUnitCode.trim().toUpperCase();
+      const { data, error } = await apiTry<UnitLookupResult>(`/api/complaints/lookup?code=${encodeURIComponent(code)}`);
+      if (cancelled) return;
+      if (error || !data) {
+        setLookupError(error || "No bicycle found with this unit code. Check the frame sticker.");
+      } else {
+        setMatchedUnit(data);
+      }
+      setLookupLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialUnitCode]);
 
   const handleLookup = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -289,269 +331,296 @@ export default function ComplaintsPage() {
   );
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-rose-100 text-rose-700 rounded-xl shadow-sm">
-              <AlertCircle className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                Cycle Complaints & Quality Audit
-              </h1>
-              <p className="text-xs text-slate-500 font-medium">
-                Log post-sale customer issues by frame sticker code (U-xxxxxx) and attribute assembly quality faults.
-              </p>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-4 pb-10">
+      <WorkbenchHeader
+        eyebrow="Quality Assurance"
+        title="Cycle Complaints & Quality Audit"
+        subtitle="Frame sticker lookup (U-xxxxxx) and mechanic fault attribution"
+        actions={
+          canLogComplaint ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setActiveTab("intake");
+                setSubmitSuccess(null);
+              }}
+              className="min-h-[44px] sm:min-h-[36px] gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Log Complaint</span>
+            </Button>
+          ) : undefined
+        }
+      />
 
-        {canLogComplaint && (
-          <Button
-            onClick={() => {
-              setActiveTab("intake");
-              setSubmitSuccess(null);
-            }}
-            className="bg-slate-900 hover:bg-slate-800 text-white gap-2 h-10 shadow-sm"
-          >
-            <PlusCircle className="h-4 w-4" /> Log New Complaint
-          </Button>
-        )}
+      {/* 4-Column KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <KpiTile label="Total Logged" value={totalComplaints} hint="All tickets" />
+        <KpiTile
+          label="Open Queue"
+          value={openComplaints}
+          tone={openComplaints > 0 ? "warning" : "neutral"}
+          hint="Pending resolution"
+        />
+        <KpiTile
+          label="Assembly Faults"
+          value={assemblyFaults}
+          tone={assemblyFaults > 0 ? "danger" : "neutral"}
+          hint="Mechanic attributed"
+        />
+        <KpiTile label="Resolved" value={resolvedComplaints} tone="success" hint="Closed" />
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="border-slate-200/80 shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Complaints</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">{totalComplaints}</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">Recorded in database</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-amber-200/80 bg-amber-50/40 shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider">Open Issues</p>
-            <p className="text-2xl font-black text-amber-900 mt-1">{openComplaints}</p>
-            <p className="text-[11px] text-amber-600 mt-0.5">Pending resolution</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-rose-200/80 bg-rose-50/40 shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-xs font-semibold text-rose-700 uppercase tracking-wider">Assembly Faults</p>
-            <p className="text-2xl font-black text-rose-900 mt-1">{assemblyFaults}</p>
-            <p className="text-[11px] text-rose-600 mt-0.5">Attributed to mechanics</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-emerald-200/80 bg-emerald-50/40 shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Resolved</p>
-            <p className="text-2xl font-black text-emerald-900 mt-1">{resolvedComplaints}</p>
-            <p className="text-[11px] text-emerald-600 mt-0.5">Service closed</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-slate-200 space-x-6">
+      {/* Segmented Tabs */}
+      <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1">
         <button
+          type="button"
           onClick={() => setActiveTab("queue")}
-          className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
+          className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "queue"
-              ? "border-slate-900 text-slate-900"
-              : "border-transparent text-slate-400 hover:text-slate-700"
+              ? "bg-[#185ad8] text-white"
+              : "text-[#526178] hover:text-[#18283e]"
           }`}
         >
-          <Filter className="h-4 w-4" /> Complaints Queue ({totalComplaints})
+          <Filter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="tabular-nums">Queue ({totalComplaints})</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab("intake")}
-          className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
+          className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "intake"
-              ? "border-slate-900 text-slate-900"
-              : "border-transparent text-slate-400 hover:text-slate-700"
+              ? "bg-[#185ad8] text-white"
+              : "text-[#526178] hover:text-[#18283e]"
           }`}
         >
-          <Barcode className="h-4 w-4" /> Frame Sticker Intake
+          <Barcode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Sticker Intake</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab("analytics")}
-          className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 border-b-2 ${
+          className={`min-h-[44px] sm:min-h-[36px] px-2 rounded-md text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap focus-ring ${
             activeTab === "analytics"
-              ? "border-slate-900 text-slate-900"
-              : "border-transparent text-slate-400 hover:text-slate-700"
+              ? "bg-[#185ad8] text-white"
+              : "text-[#526178] hover:text-[#18283e]"
           }`}
         >
-          <Award className="h-4 w-4" /> Mechanic Quality Audit
+          <Award className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>Quality Audit</span>
         </button>
       </div>
 
       {/* TAB 1: COUNTER INTAKE */}
       {activeTab === "intake" && (
-        <div className="max-w-2xl mx-auto space-y-6">
+        <div className="space-y-3">
           {submitSuccess && (
-            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 mt-0.5 shrink-0" />
-              <div className="flex-1">
-                <h4 className="text-sm font-bold text-emerald-900">Complaint Ticket Created!</h4>
-                <p className="text-xs text-emerald-700 mt-0.5">
-                  Ticket reference <span className="font-mono font-bold text-emerald-800">{submitSuccess.ticketNo}</span> has been logged for unit{" "}
-                  <span className="font-bold">{submitSuccess.unit.unitCode}</span>.
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setSubmitSuccess(null)}
-                    className="text-xs h-8 bg-white"
-                  >
-                    Log Another
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => setActiveTab("queue")}
-                    className="text-xs h-8 bg-emerald-700 hover:bg-emerald-800 text-white"
-                  >
-                    View in Queue
-                  </Button>
+            <div className="p-3.5 rounded-lg bg-green-50 border border-green-200 border-l-4 border-l-green-600 flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <CheckCircle2 className="h-4 w-4 text-green-700 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-green-900 tabular-nums">
+                    Logged {submitSuccess.ticketNo} · {submitSuccess.unit.unitCode}
+                  </p>
+                  <p className="text-[11px] text-green-800">
+                    Complaint recorded and added to queue.
+                  </p>
                 </div>
+              </div>
+              <div className="flex gap-1.5 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSubmitSuccess(null)}
+                  className="min-h-[40px] sm:min-h-[32px] text-xs bg-white"
+                >
+                  New
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setActiveTab("queue")}
+                  className="min-h-[40px] sm:min-h-[32px] text-xs"
+                >
+                  View Queue
+                </Button>
               </div>
             </div>
           )}
 
-          <Card className="border-slate-200/90 shadow-sm">
-            <CardContent className="p-6 space-y-5">
+          <Card>
+            <CardContent className="p-4 space-y-4">
               <div>
-                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Barcode className="h-5 w-5 text-indigo-600" /> 1. Scan or Type Frame Unit Code
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Enter the unique barcode/QR code printed on the bicycle frame sticker (e.g. U-000001).
-                </p>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-[0.04em] flex items-center gap-1.5">
+                    <Barcode className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" /> 1. Frame Unit Code
+                  </h3>
+                  <span className="text-[11px] font-mono text-slate-400">Sticker e.g. U-000101</span>
+                </div>
 
-                <form onSubmit={handleLookup} className="flex gap-2 mt-3">
+                <form onSubmit={handleLookup} className="flex gap-2 mt-2">
                   <Input
                     value={unitCodeInput}
                     onChange={(e) => setUnitCodeInput(e.target.value.toUpperCase())}
                     placeholder="Enter U-xxxxxx..."
-                    className="font-mono font-semibold uppercase tracking-wider text-base"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    className="min-h-[44px] sm:min-h-[40px] font-mono font-semibold uppercase tracking-wider text-xs"
                     disabled={lookupLoading}
                   />
-                  <Button type="submit" disabled={lookupLoading || !unitCodeInput.trim()} className="shrink-0 gap-1.5">
-                    {lookupLoading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                    Search
+                  <Button
+                    type="submit"
+                    disabled={lookupLoading || !unitCodeInput.trim()}
+                    className="min-h-[44px] sm:min-h-[40px] px-4 text-xs shrink-0 gap-1.5"
+                  >
+                    {lookupLoading ? (
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    Lookup
                   </Button>
                 </form>
-                {lookupError && <p className="text-xs font-medium text-rose-600 mt-2">{lookupError}</p>}
+                {lookupError && <p className="text-xs font-medium text-red-600 mt-1.5">{lookupError}</p>}
               </div>
 
               {/* Matched bicycle card */}
               {matchedUnit && (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3 animate-in fade-in duration-200">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
-                        <Bike className="h-5 w-5" />
+                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 border-l-4 border-l-slate-900 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="p-2 bg-white border border-slate-200 text-slate-800 rounded-md shrink-0">
+                        <Bike className="h-4 w-4" aria-hidden="true" />
                       </div>
-                      <div>
-                        <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
-                          {matchedUnit.unitCode}
-                        </span>
-                        <h4 className="text-sm font-bold text-slate-900 mt-1">{matchedUnit.product.name}</h4>
-                        <p className="text-xs text-slate-500">
-                          {matchedUnit.product.brand?.name || "No Brand"} · {matchedUnit.product.category?.name || "General"}
-                        </p>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mono text-[11px] font-bold text-white bg-slate-900 px-2 py-0.5 rounded tabular-nums">
+                            {matchedUnit.unitCode}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {matchedUnit.product.brand?.name || "No Brand"} · {matchedUnit.product.category?.name || "Cycle"}
+                          </span>
+                        </div>
+                        <h4 className="text-xs font-bold text-slate-900 mt-1 break-words">
+                          {matchedUnit.product.name}
+                        </h4>
                       </div>
                     </div>
-                    <Badge variant="default" className="text-xs font-mono">
+                    <Badge variant="default" className="font-mono shrink-0">
                       {matchedUnit.status}
                     </Badge>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/80 text-xs">
-                    <div>
-                      <span className="text-slate-400">Assembled By:</span>
-                      <p className="font-semibold text-slate-800 flex items-center gap-1 mt-0.5">
-                        <Wrench className="h-3.5 w-3.5 text-slate-500" />
-                        {matchedUnit.assembledBy?.name || "Unassigned"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">Warehouse:</span>
-                      <p className="font-semibold text-slate-800 mt-0.5">{matchedUnit.warehouse.name}</p>
-                    </div>
+                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200 text-[11px] flex-wrap">
+                    <span className="text-slate-600 flex items-center gap-1">
+                      <Wrench className="h-3 w-3 text-slate-400 shrink-0" aria-hidden="true" />
+                      Builder: <strong className="text-slate-900">{matchedUnit.assembledBy?.name || "Unassigned"}</strong>
+                    </span>
+                    <span className="text-slate-500">
+                      Store: <strong className="text-slate-800">{matchedUnit.warehouse.name}</strong>
+                    </span>
                   </div>
 
                   {matchedUnit.complaints?.length > 0 && (
-                    <div className="p-2.5 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-800">
-                      ⚠️ This bicycle already has <span className="font-bold">{matchedUnit.complaints.length}</span> past complaint(s).
+                    <div className="px-2.5 py-1.5 bg-amber-50 rounded-md border border-amber-200 text-[11px] text-amber-800 tabular-nums">
+                      Has <span className="font-bold">{matchedUnit.complaints.length}</span> prior complaint(s).
                     </div>
                   )}
                 </div>
               )}
 
               {/* Complaint Form */}
-              {matchedUnit && (
-                <form onSubmit={handleCreateComplaint} className="space-y-4 pt-2 border-t border-slate-200">
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <User className="h-5 w-5 text-indigo-600" /> 2. Customer & Issue Details
+              {(matchedUnit || customerName || customerPhone || description) && (
+                <form onSubmit={handleCreateComplaint} className="space-y-3 pt-3 border-t border-slate-200">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-[0.04em] flex items-center gap-1.5">
+                    <User className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" /> 2. Customer & Issue Details
                   </h3>
+                  {!matchedUnit && (
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+                      Scan or lookup the bicycle frame unit code above to submit.
+                    </p>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Customer Name *</label>
+                      <label htmlFor="complaint-cust-name" className="block text-xs font-semibold text-slate-700 mb-1">
+                        Customer Name *
+                      </label>
                       <Input
+                        id="complaint-cust-name"
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         placeholder="Full name"
+                        autoComplete="name"
+                        className="min-h-[44px] sm:min-h-[40px]"
                         required
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Customer Phone *</label>
+                      <label htmlFor="complaint-cust-phone" className="block text-xs font-semibold text-slate-700 mb-1">
+                        Customer Phone *
+                      </label>
                       <Input
+                        id="complaint-cust-phone"
+                        type="tel"
+                        inputMode="tel"
                         value={customerPhone}
                         onChange={(e) => setCustomerPhone(e.target.value)}
-                        placeholder="+91 9876543210"
+                        placeholder="9845012345"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        className="min-h-[44px] sm:min-h-[40px] tabular-nums"
                         required
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Complaint Description *</label>
+                    <label htmlFor="complaint-desc" className="block text-xs font-semibold text-slate-700 mb-1">
+                      Complaint Description *
+                    </label>
                     <textarea
+                      id="complaint-desc"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Describe what the customer reported (e.g. Brake cable loose, gears slipping, handlebar misalignment)..."
-                      className="w-full rounded-md border border-slate-300 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[90px]"
+                      placeholder="Describe reported issue (e.g. brake rub, derailleur skipping)..."
+                      className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 min-h-[76px]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Photo Reference (Optional)</label>
+                    <label htmlFor="complaint-photo-url" className="block text-xs font-semibold text-slate-700 mb-1">
+                      Photo URL (Optional)
+                    </label>
                     <Input
+                      id="complaint-photo-url"
+                      type="url"
+                      inputMode="url"
                       value={photoUrl}
                       onChange={(e) => setPhotoUrl(e.target.value)}
-                      placeholder="https://... or photo URL"
+                      placeholder="https://..."
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className="min-h-[44px] sm:min-h-[40px]"
                     />
                   </div>
 
-                  {submitError && <p className="text-xs font-medium text-rose-600">{submitError}</p>}
+                  {submitError && <p className="text-xs font-medium text-red-600">{submitError}</p>}
 
                   <Button
                     type="submit"
                     disabled={submitting}
-                    className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold h-11"
+                    className="w-full min-h-[44px]"
                   >
-                    {submitting ? "Logging Complaint Ticket..." : "Submit Complaint Ticket"}
+                    {submitting ? "Logging Ticket..." : "Submit Complaint Ticket"}
                   </Button>
                 </form>
               )}
@@ -562,173 +631,187 @@ export default function ComplaintsPage() {
 
       {/* TAB 2: QUEUE */}
       {activeTab === "queue" && (
-        <div className="space-y-4">
-          {/* Filters */}
-          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+        <div className="space-y-3">
+          {/* Filter Bar */}
+          <search aria-label="Filter complaints queue" className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" aria-hidden="true" />
               <Input
+                type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search ticket, customer, unit code..."
-                className="pl-9 h-9 text-xs"
+                placeholder="Search ticket, customer, unit..."
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="pl-9 min-h-[44px] sm:min-h-[38px] text-xs"
               />
             </div>
 
-            <div className="flex gap-2 items-center flex-wrap">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-9 px-3 rounded-md border border-slate-300 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="OPEN">Open Only</option>
-                <option value="RESOLVED">Resolved</option>
-                <option value="DISMISSED">Dismissed</option>
-              </select>
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="min-h-[44px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 shrink-0"
+            >
+              <option value="ALL">All Status</option>
+              <option value="OPEN">Open</option>
+              <option value="RESOLVED">Resolved</option>
+              <option value="DISMISSED">Dismissed</option>
+            </select>
 
-              <select
-                value={faultFilter}
-                onChange={(e) => setFaultFilter(e.target.value)}
-                className="h-9 px-3 rounded-md border border-slate-300 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
-              >
-                <option value="ALL">All Types</option>
-                <option value="FAULT">Assembly Faults Only</option>
-                <option value="NOT_FAULT">General Issues</option>
-              </select>
+            <select
+              aria-label="Filter by fault type"
+              value={faultFilter}
+              onChange={(e) => setFaultFilter(e.target.value)}
+              className="min-h-[44px] sm:min-h-[38px] px-3 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900 bg-white focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 shrink-0"
+            >
+              <option value="ALL">All Types</option>
+              <option value="FAULT">Faults</option>
+              <option value="NOT_FAULT">General</option>
+            </select>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchComplaints}
-                disabled={loading}
-                className="h-9 text-xs gap-1.5"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
-              </Button>
-            </div>
-          </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={fetchComplaints}
+              disabled={loading}
+              aria-label="Refresh complaints"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-[38px] p-0 shrink-0"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+            </Button>
+          </search>
 
           {/* List */}
           {loading ? (
-            <div className="text-center py-12 text-slate-400 text-sm">Loading complaints...</div>
+            <div className="text-center py-8 text-slate-400 text-xs">Loading complaints...</div>
           ) : complaints.length === 0 ? (
-            <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-              <CheckCircle2 className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-slate-700">No complaints found</p>
-              <p className="text-xs text-slate-400 mt-0.5">Everything looks clean or matches no filters.</p>
-            </div>
+            <Card>
+              <CardContent className="text-center py-10">
+                <CheckCircle2 className="h-7 w-7 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+                <p className="text-sm font-semibold text-slate-700">No complaints found</p>
+                <p className="text-xs text-slate-400 mt-0.5">Everything looks clean or matches no filters.</p>
+              </CardContent>
+            </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-3">
+            <div className="space-y-2">
               {complaints.map((c) => (
                 <Card
                   key={c.id}
-                  className={`border-slate-200/90 shadow-sm transition-all hover:border-slate-300 ${
-                    c.isAssemblyFault ? "border-l-4 border-l-rose-500" : ""
+                  className={`border-l-4 transition-colors hover:border-slate-300 ${
+                    c.isAssemblyFault
+                      ? "border-l-red-600"
+                      : c.status === "OPEN"
+                        ? "border-l-amber-500"
+                        : c.status === "RESOLVED"
+                          ? "border-l-green-600"
+                          : "border-l-slate-300"
                   }`}
                 >
-                  <CardContent className="p-4">
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
-                            {c.ticketNo}
-                          </span>
-                          <span className="font-mono text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded">
-                            {c.unit.unitCode}
-                          </span>
-                          <Badge
-                            variant={
-                              c.status === "OPEN"
-                                ? "warning"
-                                : c.status === "RESOLVED"
+                  <CardContent className="p-3.5 space-y-2.5">
+                    {/* Top row: Badges + Action buttons */}
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-[11px] font-bold text-slate-900 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded tabular-nums">
+                          {c.ticketNo}
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-white bg-slate-900 px-2 py-0.5 rounded tabular-nums">
+                          {c.unit.unitCode}
+                        </span>
+                        <Badge
+                          variant={
+                            c.status === "OPEN"
+                              ? "warning"
+                              : c.status === "RESOLVED"
                                 ? "success"
                                 : "default"
-                            }
-                            className="text-[10px]"
-                          >
-                            {c.status}
+                          }
+                        >
+                          {c.status}
+                        </Badge>
+                        {c.isAssemblyFault ? (
+                          <Badge variant="danger" className="gap-1">
+                            <ShieldAlert className="h-3 w-3" aria-hidden="true" /> Fault
                           </Badge>
-                          {c.isAssemblyFault ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 flex items-center gap-1">
-                              <ShieldAlert className="h-3 w-3" /> Assembly Fault
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                              General Issue
-                            </span>
-                          )}
-                        </div>
-
-                        <h4 className="text-sm font-bold text-slate-900 mt-2">
-                          {c.unit.product.name}
-                          <span className="text-slate-400 font-normal text-xs ml-1.5">
-                            ({c.unit.product.brand?.name || "BCH"} · {c.unit.product.category?.name || "Cycle"})
-                          </span>
-                        </h4>
-
-                        <p className="text-xs text-slate-700 mt-1 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                          {c.description}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-y-1 gap-x-4 mt-2.5 text-[11px] text-slate-500">
-                          <span className="flex items-center gap-1">
-                            <User className="h-3 w-3 text-slate-400" /> {c.customerName}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Phone className="h-3 w-3 text-slate-400" /> {c.customerPhone}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Wrench className="h-3 w-3 text-slate-400" /> Builder:{" "}
-                            <span className="font-medium text-slate-700">
-                              {c.unit.assembledBy?.name || "Unknown"}
-                            </span>
-                          </span>
-                          {c.isAssemblyFault && c.faultMechanic && (
-                            <span className="text-rose-700 font-semibold">
-                              Attributed: {c.faultMechanic.name}
-                            </span>
-                          )}
-                          <span className="flex items-center gap-1 text-slate-400">
-                            <Calendar className="h-3 w-3" /> {new Date(c.createdAt).toLocaleDateString("en-IN")}
-                          </span>
-                        </div>
+                        ) : (
+                          <Badge variant="default">General</Badge>
+                        )}
                       </div>
 
-                      {/* Actions */}
-                      <div className="flex sm:flex-col gap-1.5 shrink-0 self-end sm:self-auto">
+                      <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                         {canApproveFault && (
                           <Button
+                            type="button"
                             size="sm"
                             variant="outline"
                             onClick={() => openAttribution(c)}
-                            className="text-xs h-8 gap-1 border-rose-200 hover:bg-rose-50 hover:text-rose-800"
+                            className="min-h-[40px] sm:min-h-[32px] text-xs px-2.5 gap-1 border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
                           >
-                            <ShieldAlert className="h-3.5 w-3.5" /> Attribute Fault
+                            <ShieldAlert className="h-3 w-3" aria-hidden="true" /> Attribute Fault
                           </Button>
                         )}
-
                         {canEditComplaint && c.status === "OPEN" && (
                           <Button
+                            type="button"
                             size="sm"
                             onClick={() => handleStatusChange(c.id, "RESOLVED")}
-                            className="text-xs h-8 bg-emerald-700 hover:bg-emerald-800 text-white gap-1"
+                            className="min-h-[40px] sm:min-h-[32px] text-xs px-2.5 bg-green-700 hover:bg-green-800 text-white gap-1"
                           >
-                            <Check className="h-3.5 w-3.5" /> Resolve
+                            <Check className="h-3 w-3" aria-hidden="true" /> Resolve
                           </Button>
                         )}
-
                         {canEditComplaint && c.status === "OPEN" && (
                           <Button
+                            type="button"
                             size="sm"
                             variant="ghost"
                             onClick={() => handleStatusChange(c.id, "DISMISSED")}
-                            className="text-xs h-8 text-slate-500 hover:bg-slate-100"
+                            className="min-h-[40px] sm:min-h-[32px] text-xs px-2 text-slate-600"
                           >
                             Dismiss
                           </Button>
                         )}
                       </div>
+                    </div>
+
+                    {/* Product & Description */}
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 break-words">
+                        {c.unit.product.name}
+                        <span className="text-slate-500 font-normal text-[11px] ml-1.5">
+                          ({c.unit.product.brand?.name || "BCH"})
+                        </span>
+                      </h4>
+                      <p className="text-xs text-slate-700 mt-1.5 bg-slate-50 px-3 py-2 rounded-md border border-slate-200">
+                        {c.description}
+                      </p>
+                    </div>
+
+                    {/* Footer Meta */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                        <span className="inline-flex items-center gap-1">
+                          <User className="h-3 w-3 text-slate-400" aria-hidden="true" /> {c.customerName}
+                        </span>
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          <Phone className="h-3 w-3 text-slate-400" aria-hidden="true" /> {c.customerPhone}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Wrench className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                          <strong className="text-slate-700">{c.unit.assembledBy?.name || "Unknown"}</strong>
+                        </span>
+                        {c.isAssemblyFault && c.faultMechanic && (
+                          <span className="text-red-700 font-semibold">
+                            Fault: {c.faultMechanic.name}
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 tabular-nums">
+                        <Calendar className="h-3 w-3" aria-hidden="true" />{" "}
+                        {new Date(c.createdAt).toLocaleDateString("en-IN")}
+                      </span>
                     </div>
                   </CardContent>
                 </Card>
@@ -740,70 +823,73 @@ export default function ComplaintsPage() {
 
       {/* TAB 3: MECHANIC QUALITY AUDIT */}
       {activeTab === "analytics" && (
-        <div className="space-y-4">
-          <div className="bg-slate-900 text-white p-5 rounded-xl shadow-sm flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-bold">Mechanic Quality & Reliability Index</h3>
-              <p className="text-xs text-slate-300 mt-1">
-                Objective attribution of complaints to mechanics to guide training and avoid recurring build defects.
+        <div className="space-y-3">
+          <div className="bg-[#14243b] text-white px-4 py-3 rounded-lg flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold">Mechanic Quality & Reliability Index</h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Attributed build faults per mechanic from post-sale customer complaints.
               </p>
             </div>
-            <Award className="h-8 w-8 text-amber-400 shrink-0" />
+            <Award className="h-5 w-5 text-amber-400 shrink-0" aria-hidden="true" />
           </div>
 
-          <Card className="border-slate-200/90 shadow-sm">
+          <Card className="overflow-hidden">
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Mechanic quality audit table"
+                className="overflow-x-auto focus-ring"
+              >
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+                  <thead className="bg-slate-50 text-slate-600 text-[11px] uppercase tracking-[0.04em] font-semibold border-b border-slate-300">
                     <tr>
-                      <th className="px-4 py-3">Mechanic</th>
-                      <th className="px-4 py-3 text-center">Complaints Linked</th>
-                      <th className="px-4 py-3 text-center">Confirmed Assembly Faults</th>
-                      <th className="px-4 py-3 text-center">Quality Status</th>
+                      <th className="px-3.5 py-2.5">Mechanic</th>
+                      <th className="px-3 py-2.5 text-right">Complaints</th>
+                      <th className="px-3 py-2.5 text-right">Faults</th>
+                      <th className="px-3.5 py-2.5 text-right">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-200">
                     {mechanicStats.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="text-center py-8 text-slate-400">
+                        <td colSpan={4} className="text-center py-8 text-slate-400 text-xs">
                           No mechanic complaint records yet.
                         </td>
                       </tr>
                     ) : (
                       mechanicStats.map((m) => (
-                        <tr key={m.id} className="hover:bg-slate-50/50">
-                          <td className="px-4 py-3 font-bold text-slate-900 flex items-center gap-2">
-                            <div className="p-1.5 bg-slate-100 rounded-full">
-                              <User className="h-3.5 w-3.5 text-slate-600" />
+                        <tr key={m.id} className="hover:bg-slate-50">
+                          <td className="px-3.5 py-2.5 font-semibold text-slate-900">
+                            <div className="flex items-center gap-2">
+                              <div className="p-1 bg-slate-100 rounded-md shrink-0">
+                                <User className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                              </div>
+                              <span>{m.name}</span>
                             </div>
-                            {m.name}
                           </td>
-                          <td className="px-4 py-3 text-center font-semibold text-slate-700">{m.totalComplaints}</td>
-                          <td className="px-4 py-3 text-center">
+                          <td className="px-3 py-2.5 text-right font-semibold text-slate-700 tabular-nums">
+                            {m.totalComplaints}
+                          </td>
+                          <td className="px-3 py-2.5 text-right">
                             <span
-                              className={`px-2 py-0.5 rounded-full font-bold ${
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
                                 m.assemblyFaults > 0
-                                  ? "bg-rose-100 text-rose-800 border border-rose-200"
-                                  : "bg-emerald-100 text-emerald-800"
+                                  ? "bg-red-50 text-red-700 border border-red-200"
+                                  : "bg-green-50 text-green-700 border border-green-200"
                               }`}
                             >
                               {m.assemblyFaults}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-center">
+                          <td className="px-3.5 py-2.5 text-right">
                             {m.assemblyFaults === 0 ? (
-                              <Badge variant="success" className="text-[10px]">
-                                Flawless
-                              </Badge>
+                              <Badge variant="success">Flawless</Badge>
                             ) : m.assemblyFaults <= 2 ? (
-                              <Badge variant="warning" className="text-[10px]">
-                                Attention Needed
-                              </Badge>
+                              <Badge variant="warning">Attention</Badge>
                             ) : (
-                              <Badge variant="danger" className="text-[10px]">
-                                High Fault Rate
-                              </Badge>
+                              <Badge variant="danger">High Faults</Badge>
                             )}
                           </td>
                         </tr>
@@ -819,51 +905,60 @@ export default function ComplaintsPage() {
 
       {/* Attribution Modal */}
       {selectedComplaint && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl animate-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <ShieldAlert className="h-5 w-5 text-rose-600" /> Quality Fault Attribution
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg border border-slate-300 max-w-sm w-full p-4 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <ShieldAlert className="h-4 w-4 text-red-600" aria-hidden="true" /> Quality Fault Attribution
               </h3>
               <button
+                type="button"
+                aria-label="Close modal"
                 onClick={() => setSelectedComplaint(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-full"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100 focus-ring"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="p-3 bg-slate-50 rounded-lg">
-                <p className="font-bold text-slate-900">{selectedComplaint.unit.product.name}</p>
-                <p className="text-slate-500 font-mono mt-0.5">Unit: {selectedComplaint.unit.unitCode}</p>
-                <p className="text-slate-700 italic mt-1.5">"{selectedComplaint.description}"</p>
+            <div className="space-y-2.5 text-xs">
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-slate-900 break-words">{selectedComplaint.unit.product.name}</p>
+                  <span className="font-mono text-[11px] font-bold text-white bg-slate-900 px-2 py-0.5 rounded shrink-0 tabular-nums">
+                    {selectedComplaint.unit.unitCode}
+                  </span>
+                </div>
+                <p className="text-slate-600 mt-1">&ldquo;{selectedComplaint.description}&rdquo;</p>
               </div>
 
-              <div className="space-y-2 pt-2">
-                <label className="flex items-center gap-2 cursor-pointer">
+              <div className="space-y-1.5 pt-1">
+                <label className="flex items-center gap-2.5 cursor-pointer min-h-[36px]">
                   <input
                     type="checkbox"
                     checked={isFault}
                     onChange={(e) => setIsFault(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                    className="h-4 w-4 rounded border-slate-300 accent-slate-900"
                   />
-                  <span className="text-sm font-semibold text-slate-800">
+                  <span className="text-xs font-semibold text-slate-900">
                     Confirm as Mechanic Assembly Fault
                   </span>
                 </label>
                 <p className="text-[11px] text-slate-500 pl-6">
-                  Check this if the issue arose due to faulty assembly or improper adjustment during workshop build.
+                  Attributes this issue to faulty assembly or adjustment during workshop build.
                 </p>
               </div>
 
               {isFault && (
-                <div className="pt-2 pl-6 space-y-1">
-                  <label className="block text-xs font-semibold text-slate-700">Attributed Mechanic *</label>
+                <div className="pt-1 pl-6 space-y-1">
+                  <label htmlFor="fault-mechanic-select" className="block text-[11px] font-semibold text-slate-700">
+                    Attributed Mechanic *
+                  </label>
                   <select
+                    id="fault-mechanic-select"
                     value={faultMechanicId}
                     onChange={(e) => setFaultMechanicId(e.target.value)}
-                    className="w-full h-9 rounded-md border border-slate-300 text-xs px-2.5 font-medium bg-white"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-2.5 rounded-lg border border-slate-300 text-xs font-medium bg-white focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
                   >
                     <option value="">Select Mechanic...</option>
                     {mechanicsList.map((m) => (
@@ -875,22 +970,24 @@ export default function ComplaintsPage() {
                 </div>
               )}
 
-              {attrError && <p className="text-xs font-medium text-rose-600 mt-2">{attrError}</p>}
+              {attrError && <p className="text-xs font-medium text-red-600">{attrError}</p>}
             </div>
 
-            <div className="flex gap-2 pt-3 border-t border-slate-100">
+            <div className="flex gap-2 pt-2.5 border-t border-slate-200">
               <Button
+                type="button"
                 variant="outline"
                 onClick={() => setSelectedComplaint(null)}
                 disabled={attributing}
-                className="flex-1 text-xs"
+                className="flex-1 min-h-[44px] sm:min-h-[36px] text-xs"
               >
                 Cancel
               </Button>
               <Button
+                type="button"
                 onClick={handleSaveAttribution}
                 disabled={attributing}
-                className="flex-1 text-xs bg-slate-900 hover:bg-slate-800 text-white"
+                className="flex-1 min-h-[44px] sm:min-h-[36px] text-xs"
               >
                 {attributing ? "Saving..." : "Save Attribution"}
               </Button>

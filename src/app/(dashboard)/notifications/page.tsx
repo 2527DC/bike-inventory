@@ -121,8 +121,11 @@ export default function NotificationsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg font-bold text-slate-900">Notifications</h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+            Operator Inbox
+          </p>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">Notifications</h1>
+          <p className="text-xs sm:text-sm text-slate-500">
             {unread > 0 ? `${unread} unread` : "You're all caught up"}
           </p>
         </div>

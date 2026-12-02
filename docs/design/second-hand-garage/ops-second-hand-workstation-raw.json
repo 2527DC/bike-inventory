@@ -1,0 +1,546 @@
+{
+  "outputComponents": [
+    {
+      "designSystem": {
+        "designSystem": {
+          "displayName": "BCH OPS Console",
+          "styleGuidelines": "## Brand & Style\n\nThis design system delivers an operational interface tailored for bicycle intake, mechanical inspection, valuation, cataloging, and multi-channel publishing. The audience consists of warehouse operators, certified mechanics, intake specialists, and inventory managers processing hundreds of second-hand units per shift.\n\nThe aesthetic philosophy is **Utilitarian High-Density Enterprise**:\n- **Zero Decorative Bloat:** Avoid decorative gradients, floating blur orbs, or arbitrary illustrations. Every pixel serves inventory triage, state verification, or throughput efficiency.\n- **Instrument Precision:** Surfaces function like physical workbench readouts—crisp separators, tabular numeric alignments, and tight spatial economy that minimize vertical scrolling.\n- **Ergonomic Restraint:** A neutral light-mode canvas reduces eye strain during 8-hour warehouse shifts under overhead fluorescent lighting, while deliberate status tokens direct operator focus immediately to blockers, intake anomalies, and publishing readiness.\n\n## Layout & Spacing\n\nThe workstation uses a master shell architecture configured for multi-pane productivity:\n\n- **Primary Navigation Anchor:** Fixed left navigation sidebar with a width of exactly `240px`, pinned from viewport top to bottom (`h-screen`). It never collapses into a generic hamburger menu on desktop viewports.\n- **Content Canvas:** A flexible layout model anchored with `margin: 1.5rem` outer padding, expanding dynamically to consume high-resolution 1080p, 1440p, and ultra-wide warehouse terminals without arbitrary maximum width limits.\n- **The Split-Pane Workspace:** Bicycle cataloging requires simultaneous media and inspection views:\n  - Left Pane (40% width or fixed 480px–540px): Frame photo gallery, component zoom inspection, and OCR tag verification.\n  - Right Pane (60% flexible width): Form controls for drivetrain wear, frame specs, brake condition, price derivation, and publishing toggles.\n- **Dense Data Rhythm:** \n  - Standard table row height is locked to `36px` (compact) or `44px` (with bicycle thumbnail).\n  - Gaps between form fields utilize `space-md` (`0.75rem`), packing essential vehicle specifications onto a single viewport screen without excessive vertical paging.\n\n## Elevation & Depth\n\nThis design system deliberately eschews deep atmospheric shadows and heavy blur filtration in favor of **Crisp Flat Tiering with Structural Outlines**:\n\n- **Ground Level (Canvas):** `#F8FAFC`. Houses the application framework, persistent sidebar, and breadcrumbs.\n- **Tier 1 (Cards, Workspaces, Tables):** Solid `#FFFFFF` enclosed by a 1px border of `#E2E8F0`. No box shadow is applied in default states.\n- **Tier 2 (Popovers, Context Menus, Dropdown Menus):** Pure `#FFFFFF` surface, 1px border of `#CBD5E1`, with a subtle utility shadow: `box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04)`.\n- **Tier 3 (Modal Drawers & Detail Inspection Overlays):** Pinned right-side drawers or centered dialogs, framed by `#CBD5E1` with a dim backdrop (`rgba(15, 23, 42, 0.4)`), applying `box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.12)`.\n\n## Components\n\n### Buttons\n- **Primary:** Solid `#0F172A` background, `#FFFFFF` text, `0.25rem` radius, `32px` default height (compact operational profile), `padding: 0 12px`. Hover: `#1E293B`. Active: `#334155`.\n- **Secondary (Action):** `#FFFFFF` background, `1px solid #CBD5E1` border, `#0F172A` text. Hover: `#F8FAFC` and border `#94A3B8`.\n- **Destructive:** `#FFFFFF` background, `1px solid #FECDD3`, `#BE123C` text. Hover: `#FFF1F2`.\n- **Icon Utility:** Square `32px × 32px` ghost button, `#475569` text, `0.25rem` radius, hover `#F1F5F9`.\n\n### Badges & Status Indicators\n- **Architecture:** Compact rectangular badges (`font-size: 0.6875rem`, `font-weight: 600`, `text-transform: uppercase`, `padding: 2px 6px`, `border-radius: 4px`, `border: 1px solid`).\n- **Variants:**\n  - *Ready to Publish:* Emerald badge with a solid `6px` circular emerald indicator dot preceding text.\n  - *Inspection Blocked:* Amber badge indicating unverified serial number or bottom bracket play.\n  - *In Stock / Staged:* Slate badge for intake items pending cleaning.\n\n### Input Fields & Controls\n- **Height & Spacing:** Uniform `32px` height for inputs, selects, and steppers. Inner padding `0 8px`.\n- **Borders & Background:** `#FFFFFF` background, `1px solid #CBD5E1`. Hover: `#94A3B8`. Focus: `1px solid #2563EB` with `2px #BFDBFE` focus ring.\n- **Numeric Steppers:** Component wear inputs (chain stretch %, brake pad thickness mm) include dedicated increment/decrement chevron steppers and right-aligned monospaced units (`mm`, `%`, `kg`).\n\n### Checkboxes & Radios\n- **Dimensions:** Sharp `16px × 16px` with `0.125rem` (2px) corner radius for checkboxes; circular `16px` for radios.\n- **Colorway:** Unchecked `1px solid #CBD5E1`, pure white fill. Checked `#0F172A` fill with white checkmark glyph. Focus: offset blue ring.\n\n### Data Tables\n- **Header Cells:** `#F8FAFC` surface, `28px` height, `border-bottom: 1px solid #CBD5E1`, text styled with `label-xs` in `#475569`.\n- **Body Rows:** `#FFFFFF` alternating or pure white with `#F1F5F9` bottom divider. Row hover: `#F8FAFC`. Selected row: `#EFF6FF` with a left `2px solid #2563EB` accent strip.\n- **Alignment:** Strings align left; quantities, prices, frame sizes, and dates align right with tabular numerals.\n\n### Bicycle Specification Cards\n- **Structure:** Surface `#FFFFFF`, border `1px solid #E2E8F0`, header bar height `40px` with integrated badge and action button group.\n- **Inspection Checklist Section:** Dense key-value rows partitioned by `#F1F5F9` hairpins: label (`body-sm`, `#475569`) on the left, specification/state value (`title-sm`, `#0F172A`) on the right.",
+          "theme": {
+            "bodyFont": "INTER",
+            "bodyFontFamily": "Inter",
+            "colorMode": "LIGHT",
+            "colorVariant": "FIDELITY",
+            "customColor": "#0f172a",
+            "designMd": "---\nname: BCH OPS Console\ncolors:\n  surface: '#f8f9ff'\n  surface-dim: '#cbdbf5'\n  surface-bright: '#f8f9ff'\n  surface-container-lowest: '#ffffff'\n  surface-container-low: '#eff4ff'\n  surface-container: '#e5eeff'\n  surface-container-high: '#dce9ff'\n  surface-container-highest: '#d3e4fe'\n  on-surface: '#0b1c30'\n  on-surface-variant: '#45464d'\n  inverse-surface: '#213145'\n  inverse-on-surface: '#eaf1ff'\n  outline: '#76777d'\n  outline-variant: '#c6c6cd'\n  surface-tint: '#565e74'\n  primary: '#000000'\n  on-primary: '#ffffff'\n  primary-container: '#131b2e'\n  on-primary-container: '#7c839b'\n  inverse-primary: '#bec6e0'\n  secondary: '#0051d5'\n  on-secondary: '#ffffff'\n  secondary-container: '#316bf3'\n  on-secondary-container: '#fefcff'\n  tertiary: '#000000'\n  on-tertiary: '#ffffff'\n  tertiary-container: '#002114'\n  on-tertiary-container: '#069669'\n  error: '#ba1a1a'\n  on-error: '#ffffff'\n  error-container: '#ffdad6'\n  on-error-container: '#93000a'\n  primary-fixed: '#dae2fd'\n  primary-fixed-dim: '#bec6e0'\n  on-primary-fixed: '#131b2e'\n  on-primary-fixed-variant: '#3f465c'\n  secondary-fixed: '#dbe1ff'\n  secondary-fixed-dim: '#b4c5ff'\n  on-secondary-fixed: '#00174b'\n  on-secondary-fixed-variant: '#003ea8'\n  tertiary-fixed: '#85f8c4'\n  tertiary-fixed-dim: '#68dba9'\n  on-tertiary-fixed: '#002114'\n  on-tertiary-fixed-variant: '#005137'\n  background: '#f8f9ff'\n  on-background: '#0b1c30'\n  surface-variant: '#d3e4fe'\ntypography:\n  headline-lg:\n    fontFamily: Inter\n    fontSize: 1.5rem\n    fontWeight: '600'\n    lineHeight: 2rem\n    letterSpacing: -0.02em\n  headline-md:\n    fontFamily: Inter\n    fontSize: 1.25rem\n    fontWeight: '600'\n    lineHeight: 1.75rem\n    letterSpacing: -0.015em\n  headline-sm:\n    fontFamily: Inter\n    fontSize: 1.125rem\n    fontWeight: '600'\n    lineHeight: 1.5rem\n    letterSpacing: -0.01em\n  title-md:\n    fontFamily: Inter\n    fontSize: 0.9375rem\n    fontWeight: '600'\n    lineHeight: 1.375rem\n    letterSpacing: -0.005em\n  title-sm:\n    fontFamily: Inter\n    fontSize: 0.875rem\n    fontWeight: '600'\n    lineHeight: 1.25rem\n  body-lg:\n    fontFamily: Inter\n    fontSize: 0.9375rem\n    fontWeight: '400'\n    lineHeight: 1.375rem\n  body-md:\n    fontFamily: Inter\n    fontSize: 0.875rem\n    fontWeight: '400'\n    lineHeight: 1.25rem\n  body-sm:\n    fontFamily: Inter\n    fontSize: 0.8125rem\n    fontWeight: '400'\n    lineHeight: 1.125rem\n  label-md:\n    fontFamily: Inter\n    fontSize: 0.8125rem\n    fontWeight: '500'\n    lineHeight: 1rem\n  label-sm:\n    fontFamily: Inter\n    fontSize: 0.75rem\n    fontWeight: '500'\n    lineHeight: 1rem\n  label-xs:\n    fontFamily: Inter\n    fontSize: 0.6875rem\n    fontWeight: '600'\n    lineHeight: 0.875rem\n    letterSpacing: 0.04em\n  data-mono:\n    fontFamily: JetBrains Mono\n    fontSize: 0.8125rem\n    fontWeight: '500'\n    lineHeight: 1.125rem\nrounded:\n  sm: 0.125rem\n  DEFAULT: 0.25rem\n  md: 0.375rem\n  lg: 0.5rem\n  xl: 0.75rem\n  full: 9999px\nspacing:\n  gutter: 1rem\n  gutter-dense: 0.5rem\n  margin: 1.5rem\n  margin-dense: 1rem\n  space-2xs: 0.125rem\n  space-xs: 0.25rem\n  space-sm: 0.5rem\n  space-md: 0.75rem\n  space-lg: 1rem\n  space-xl: 1.5rem\n  space-2xl: 2rem\n---\n\n## Brand & Style\n\nThis design system delivers an operational interface tailored for bicycle intake, mechanical inspection, valuation, cataloging, and multi-channel publishing. The audience consists of warehouse operators, certified mechanics, intake specialists, and inventory managers processing hundreds of second-hand units per shift.\n\nThe aesthetic philosophy is **Utilitarian High-Density Enterprise**:\n- **Zero Decorative Bloat:** Avoid decorative gradients, floating blur orbs, or arbitrary illustrations. Every pixel serves inventory triage, state verification, or throughput efficiency.\n- **Instrument Precision:** Surfaces function like physical workbench readouts—crisp separators, tabular numeric alignments, and tight spatial economy that minimize vertical scrolling.\n- **Ergonomic Restraint:** A neutral light-mode canvas reduces eye strain during 8-hour warehouse shifts under overhead fluorescent lighting, while deliberate status tokens direct operator focus immediately to blockers, intake anomalies, and publishing readiness.\n\n## Colors\n\nThe color system reinforces a structured operational hierarchy through rigorous functional separation:\n\n- **Canvas & Structural Surfaces:**\n  - Base Application Canvas: `#F8FAFC` (Slate-50)\n  - Card & Data Tile Surface: `#FFFFFF` (Pure White)\n  - Interactive Hover Surface: `#F1F5F9` (Slate-100)\n  - Selected / Active Row Surface: `#F8FAFC` to `#EFF6FF` (Blue-50)\n\n- **Borders & Dividers:**\n  - Structural Panel Borders: `#E2E8F0` (Slate-200)\n  - Subdued Inner Table Rules: `#F1F5F9` (Slate-100)\n  - Input & Interactive Bounds: `#CBD5E1` (Slate-300)\n  - Focus Ring: `#2563EB` (Blue-600) with a 2px offset\n\n- **Core Typography:**\n  - Primary Content / Headers: `#0F172A` (Slate-900)\n  - Secondary Data / Table Column Labels: `#475569` (Slate-600)\n  - Metadata / Disabled States: `#94A3B8` (Slate-400)\n\n- **Semantic Status Accents (Intake & Publishing Pipeline):**\n  - **Ready / Published / Inspected (Emerald):** Badge Fill `#ECFDF5`, Border `#A7F3D0`, Text `#047857`\n  - **Draft / In-Triage / Intake Pending (Slate):** Badge Fill `#F1F5F9`, Border `#CBD5E1`, Text `#334155`\n  - **Awaiting Parts / Action Required (Amber):** Badge Fill `#FFFBEB`, Border `#FDE68A`, Text `#B45309`\n  - **Syncing / Multi-Channel Active (Blue):** Badge Fill `#EFF6FF`, Border `#BFDBFE`, Text `#1D4ED8`\n  - **Rejected / Stolen Registry Flag / Scrap (Rose):** Badge Fill `#FFF1F2`, Border `#FECDD3`, Text `#BE123C`\n\n## Typography\n\nThe typography scale balances maximum legibility with screen-space conservation. \n\n- **Tabular Numerals (`font-feature-settings: \"tnum\" 1`):** Mandatory across all table columns, component measurements, serial/frame numbers, stock counts, and currency readouts (EUR/GBP/USD) to guarantee vertical alignment.\n- **Serial Numbers & Barcodes:** Rendered using `data-mono` (JetBrains Mono) to eliminate ambiguity between `0`/`O` and `1`/`l`/`I` during physical frame checks.\n- **Labeling Discipline:** Table headers and status tags employ `label-xs` uppercase styling with deliberate tracking (`letterSpacing: 0.04em`) to provide distinct structural separation from data rows.\n- **No Mobile-Scale Blowup:** Because this is an operations console used on fixed desktop terminals, tablet inspection tablets, and ruggedized workstations, headline scales remain compact, topping out at `1.5rem` (24px).\n\n## Layout & Spacing\n\nThe workstation uses a master shell architecture configured for multi-pane productivity:\n\n- **Primary Navigation Anchor:** Fixed left navigation sidebar with a width of exactly `240px`, pinned from viewport top to bottom (`h-screen`). It never collapses into a generic hamburger menu on desktop viewports.\n- **Content Canvas:** A flexible layout model anchored with `margin: 1.5rem` outer padding, expanding dynamically to consume high-resolution 1080p, 1440p, and ultra-wide warehouse terminals without arbitrary maximum width limits.\n- **The Split-Pane Workspace:** Bicycle cataloging requires simultaneous media and inspection views:\n  - Left Pane (40% width or fixed 480px–540px): Frame photo gallery, component zoom inspection, and OCR tag verification.\n  - Right Pane (60% flexible width): Form controls for drivetrain wear, frame specs, brake condition, price derivation, and publishing toggles.\n- **Dense Data Rhythm:** \n  - Standard table row height is locked to `36px` (compact) or `44px` (with bicycle thumbnail).\n  - Gaps between form fields utilize `space-md` (`0.75rem`), packing essential vehicle specifications onto a single viewport screen without excessive vertical paging.\n\n## Elevation & Depth\n\nThis design system deliberately eschews deep atmospheric shadows and heavy blur filtration in favor of **Crisp Flat Tiering with Structural Outlines**:\n\n- **Ground Level (Canvas):** `#F8FAFC`. Houses the application framework, persistent sidebar, and breadcrumbs.\n- **Tier 1 (Cards, Workspaces, Tables):** Solid `#FFFFFF` enclosed by a 1px border of `#E2E8F0`. No box shadow is applied in default states.\n- **Tier 2 (Popovers, Context Menus, Dropdown Menus):** Pure `#FFFFFF` surface, 1px border of `#CBD5E1`, with a subtle utility shadow: `box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04)`.\n- **Tier 3 (Modal Drawers & Detail Inspection Overlays):** Pinned right-side drawers or centered dialogs, framed by `#CBD5E1` with a dim backdrop (`rgba(15, 23, 42, 0.4)`), applying `box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.12)`.\n\n## Shapes\n\nThe design system employs **Soft Industrial Geometry (Level 1)**:\n\n- **Base Radius (0.25rem / 4px):** Applied to buttons, text input fields, table selection cells, dropdown triggers, and tabular badges. This maintains an engineered, instrument-grade posture.\n- **Panel Radius (0.375rem to 0.5rem / 6px to 8px):** Applied strictly to top-level content cards, side-sheet containers, and imagery intake canvases.\n- **Status Badges & Pill Toggles:** Maintain `roundedness: 1` (`0.25rem`) rather than stadium pills. Rectangular badges with tight internal padding (`2px 6px`) fit cleanly within condensed data rows without distorting line-height equilibrium.\n\n## Components\n\n### Buttons\n- **Primary:** Solid `#0F172A` background, `#FFFFFF` text, `0.25rem` radius, `32px` default height (compact operational profile), `padding: 0 12px`. Hover: `#1E293B`. Active: `#334155`.\n- **Secondary (Action):** `#FFFFFF` background, `1px solid #CBD5E1` border, `#0F172A` text. Hover: `#F8FAFC` and border `#94A3B8`.\n- **Destructive:** `#FFFFFF` background, `1px solid #FECDD3`, `#BE123C` text. Hover: `#FFF1F2`.\n- **Icon Utility:** Square `32px × 32px` ghost button, `#475569` text, `0.25rem` radius, hover `#F1F5F9`.\n\n### Badges & Status Indicators\n- **Architecture:** Compact rectangular badges (`font-size: 0.6875rem`, `font-weight: 600`, `text-transform: uppercase`, `padding: 2px 6px`, `border-radius: 4px`, `border: 1px solid`).\n- **Variants:**\n  - *Ready to Publish:* Emerald badge with a solid `6px` circular emerald indicator dot preceding text.\n  - *Inspection Blocked:* Amber badge indicating unverified serial number or bottom bracket play.\n  - *In Stock / Staged:* Slate badge for intake items pending cleaning.\n\n### Input Fields & Controls\n- **Height & Spacing:** Uniform `32px` height for inputs, selects, and steppers. Inner padding `0 8px`.\n- **Borders & Background:** `#FFFFFF` background, `1px solid #CBD5E1`. Hover: `#94A3B8`. Focus: `1px solid #2563EB` with `2px #BFDBFE` focus ring.\n- **Numeric Steppers:** Component wear inputs (chain stretch %, brake pad thickness mm) include dedicated increment/decrement chevron steppers and right-aligned monospaced units (`mm`, `%`, `kg`).\n\n### Checkboxes & Radios\n- **Dimensions:** Sharp `16px × 16px` with `0.125rem` (2px) corner radius for checkboxes; circular `16px` for radios.\n- **Colorway:** Unchecked `1px solid #CBD5E1`, pure white fill. Checked `#0F172A` fill with white checkmark glyph. Focus: offset blue ring.\n\n### Data Tables\n- **Header Cells:** `#F8FAFC` surface, `28px` height, `border-bottom: 1px solid #CBD5E1`, text styled with `label-xs` in `#475569`.\n- **Body Rows:** `#FFFFFF` alternating or pure white with `#F1F5F9` bottom divider. Row hover: `#F8FAFC`. Selected row: `#EFF6FF` with a left `2px solid #2563EB` accent strip.\n- **Alignment:** Strings align left; quantities, prices, frame sizes, and dates align right with tabular numerals.\n\n### Bicycle Specification Cards\n- **Structure:** Surface `#FFFFFF`, border `1px solid #E2E8F0`, header bar height `40px` with integrated badge and action button group.\n- **Inspection Checklist Section:** Dense key-value rows partitioned by `#F1F5F9` hairpins: label (`body-sm`, `#475569`) on the left, specification/state value (`title-sm`, `#0F172A`) on the right.",
+            "font": "INTER",
+            "headlineFont": "INTER",
+            "headlineFontFamily": "Inter",
+            "labelFont": "INTER",
+            "labelFontFamily": "Inter",
+            "namedColors": {
+              "background": "#f8f9ff",
+              "error": "#ba1a1a",
+              "error_container": "#ffdad6",
+              "inverse_on_surface": "#eaf1ff",
+              "inverse_primary": "#bec6e0",
+              "inverse_surface": "#213145",
+              "on_background": "#0b1c30",
+              "on_error": "#ffffff",
+              "on_error_container": "#93000a",
+              "on_primary": "#ffffff",
+              "on_primary_container": "#7c839b",
+              "on_primary_fixed": "#131b2e",
+              "on_primary_fixed_variant": "#3f465c",
+              "on_secondary": "#ffffff",
+              "on_secondary_container": "#fefcff",
+              "on_secondary_fixed": "#00174b",
+              "on_secondary_fixed_variant": "#003ea8",
+              "on_surface": "#0b1c30",
+              "on_surface_variant": "#45464d",
+              "on_tertiary": "#ffffff",
+              "on_tertiary_container": "#069669",
+              "on_tertiary_fixed": "#002114",
+              "on_tertiary_fixed_variant": "#005137",
+              "outline": "#76777d",
+              "outline_variant": "#c6c6cd",
+              "primary": "#000000",
+              "primary_container": "#131b2e",
+              "primary_fixed": "#dae2fd",
+              "primary_fixed_dim": "#bec6e0",
+              "secondary": "#0051d5",
+              "secondary_container": "#316bf3",
+              "secondary_fixed": "#dbe1ff",
+              "secondary_fixed_dim": "#b4c5ff",
+              "surface": "#f8f9ff",
+              "surface_bright": "#f8f9ff",
+              "surface_container": "#e5eeff",
+              "surface_container_high": "#dce9ff",
+              "surface_container_highest": "#d3e4fe",
+              "surface_container_low": "#eff4ff",
+              "surface_container_lowest": "#ffffff",
+              "surface_dim": "#cbdbf5",
+              "surface_tint": "#565e74",
+              "surface_variant": "#d3e4fe",
+              "tertiary": "#000000",
+              "tertiary_container": "#002114",
+              "tertiary_fixed": "#85f8c4",
+              "tertiary_fixed_dim": "#68dba9"
+            },
+            "overrideNeutralColor": "#64748b",
+            "overridePrimaryColor": "#0f172a",
+            "overrideSecondaryColor": "#2563eb",
+            "overrideTertiaryColor": "#059669",
+            "roundness": "ROUND_FOUR",
+            "spacing": {
+              "gutter": "1rem",
+              "gutter-dense": "0.5rem",
+              "margin": "1.5rem",
+              "margin-dense": "1rem",
+              "space-2xl": "2rem",
+              "space-2xs": "0.125rem",
+              "space-lg": "1rem",
+              "space-md": "0.75rem",
+              "space-sm": "0.5rem",
+              "space-xl": "1.5rem",
+              "space-xs": "0.25rem"
+            },
+            "spacingScale": 2,
+            "typography": {
+              "body-lg": {
+                "fontFamily": "Inter",
+                "fontSize": "0.9375rem",
+                "fontWeight": "400",
+                "lineHeight": "1.375rem"
+              },
+              "body-md": {
+                "fontFamily": "Inter",
+                "fontSize": "0.875rem",
+                "fontWeight": "400",
+                "lineHeight": "1.25rem"
+              },
+              "body-sm": {
+                "fontFamily": "Inter",
+                "fontSize": "0.8125rem",
+                "fontWeight": "400",
+                "lineHeight": "1.125rem"
+              },
+              "data-mono": {
+                "fontFamily": "JetBrains Mono",
+                "fontSize": "0.8125rem",
+                "fontWeight": "500",
+                "lineHeight": "1.125rem"
+              },
+              "headline-lg": {
+                "fontFamily": "Inter",
+                "fontSize": "1.5rem",
+                "fontWeight": "600",
+                "letterSpacing": "-0.02em",
+                "lineHeight": "2rem"
+              },
+              "headline-md": {
+                "fontFamily": "Inter",
+                "fontSize": "1.25rem",
+                "fontWeight": "600",
+                "letterSpacing": "-0.015em",
+                "lineHeight": "1.75rem"
+              },
+              "headline-sm": {
+                "fontFamily": "Inter",
+                "fontSize": "1.125rem",
+                "fontWeight": "600",
+                "letterSpacing": "-0.01em",
+                "lineHeight": "1.5rem"
+              },
+              "label-md": {
+                "fontFamily": "Inter",
+                "fontSize": "0.8125rem",
+                "fontWeight": "500",
+                "lineHeight": "1rem"
+              },
+              "label-sm": {
+                "fontFamily": "Inter",
+                "fontSize": "0.75rem",
+                "fontWeight": "500",
+                "lineHeight": "1rem"
+              },
+              "label-xs": {
+                "fontFamily": "Inter",
+                "fontSize": "0.6875rem",
+                "fontWeight": "600",
+                "letterSpacing": "0.04em",
+                "lineHeight": "0.875rem"
+              },
+              "title-md": {
+                "fontFamily": "Inter",
+                "fontSize": "0.9375rem",
+                "fontWeight": "600",
+                "letterSpacing": "-0.005em",
+                "lineHeight": "1.375rem"
+              },
+              "title-sm": {
+                "fontFamily": "Inter",
+                "fontSize": "0.875rem",
+                "fontWeight": "600",
+                "lineHeight": "1.25rem"
+              }
+            }
+          }
+        },
+        "name": "assets/eb97a9ed72d84b1da0fb591004d4098d",
+        "version": "1"
+      }
+    },
+    {
+      "design": {
+        "screens": [
+          {
+            "designSystem": {
+              "designSystem": {
+                "displayName": "BCH OPS Console",
+                "styleGuidelines": "## Brand & Style\n\nThis design system delivers an operational interface tailored for bicycle intake, mechanical inspection, valuation, cataloging, and multi-channel publishing. The audience consists of warehouse operators, certified mechanics, intake specialists, and inventory managers processing hundreds of second-hand units per shift.\n\nThe aesthetic philosophy is **Utilitarian High-Density Enterprise**:\n- **Zero Decorative Bloat:** Avoid decorative gradients, floating blur orbs, or arbitrary illustrations. Every pixel serves inventory triage, state verification, or throughput efficiency.\n- **Instrument Precision:** Surfaces function like physical workbench readouts—crisp separators, tabular numeric alignments, and tight spatial economy that minimize vertical scrolling.\n- **Ergonomic Restraint:** A neutral light-mode canvas reduces eye strain during 8-hour warehouse shifts under overhead fluorescent lighting, while deliberate status tokens direct operator focus immediately to blockers, intake anomalies, and publishing readiness.\n\n## Layout & Spacing\n\nThe workstation uses a master shell architecture configured for multi-pane productivity:\n\n- **Primary Navigation Anchor:** Fixed left navigation sidebar with a width of exactly `240px`, pinned from viewport top to bottom (`h-screen`). It never collapses into a generic hamburger menu on desktop viewports.\n- **Content Canvas:** A flexible layout model anchored with `margin: 1.5rem` outer padding, expanding dynamically to consume high-resolution 1080p, 1440p, and ultra-wide warehouse terminals without arbitrary maximum width limits.\n- **The Split-Pane Workspace:** Bicycle cataloging requires simultaneous media and inspection views:\n  - Left Pane (40% width or fixed 480px–540px): Frame photo gallery, component zoom inspection, and OCR tag verification.\n  - Right Pane (60% flexible width): Form controls for drivetrain wear, frame specs, brake condition, price derivation, and publishing toggles.\n- **Dense Data Rhythm:** \n  - Standard table row height is locked to `36px` (compact) or `44px` (with bicycle thumbnail).\n  - Gaps between form fields utilize `space-md` (`0.75rem`), packing essential vehicle specifications onto a single viewport screen without excessive vertical paging.\n\n## Elevation & Depth\n\nThis design system deliberately eschews deep atmospheric shadows and heavy blur filtration in favor of **Crisp Flat Tiering with Structural Outlines**:\n\n- **Ground Level (Canvas):** `#F8FAFC`. Houses the application framework, persistent sidebar, and breadcrumbs.\n- **Tier 1 (Cards, Workspaces, Tables):** Solid `#FFFFFF` enclosed by a 1px border of `#E2E8F0`. No box shadow is applied in default states.\n- **Tier 2 (Popovers, Context Menus, Dropdown Menus):** Pure `#FFFFFF` surface, 1px border of `#CBD5E1`, with a subtle utility shadow: `box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04)`.\n- **Tier 3 (Modal Drawers & Detail Inspection Overlays):** Pinned right-side drawers or centered dialogs, framed by `#CBD5E1` with a dim backdrop (`rgba(15, 23, 42, 0.4)`), applying `box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.12)`.\n\n## Components\n\n### Buttons\n- **Primary:** Solid `#0F172A` background, `#FFFFFF` text, `0.25rem` radius, `32px` default height (compact operational profile), `padding: 0 12px`. Hover: `#1E293B`. Active: `#334155`.\n- **Secondary (Action):** `#FFFFFF` background, `1px solid #CBD5E1` border, `#0F172A` text. Hover: `#F8FAFC` and border `#94A3B8`.\n- **Destructive:** `#FFFFFF` background, `1px solid #FECDD3`, `#BE123C` text. Hover: `#FFF1F2`.\n- **Icon Utility:** Square `32px × 32px` ghost button, `#475569` text, `0.25rem` radius, hover `#F1F5F9`.\n\n### Badges & Status Indicators\n- **Architecture:** Compact rectangular badges (`font-size: 0.6875rem`, `font-weight: 600`, `text-transform: uppercase`, `padding: 2px 6px`, `border-radius: 4px`, `border: 1px solid`).\n- **Variants:**\n  - *Ready to Publish:* Emerald badge with a solid `6px` circular emerald indicator dot preceding text.\n  - *Inspection Blocked:* Amber badge indicating unverified serial number or bottom bracket play.\n  - *In Stock / Staged:* Slate badge for intake items pending cleaning.\n\n### Input Fields & Controls\n- **Height & Spacing:** Uniform `32px` height for inputs, selects, and steppers. Inner padding `0 8px`.\n- **Borders & Background:** `#FFFFFF` background, `1px solid #CBD5E1`. Hover: `#94A3B8`. Focus: `1px solid #2563EB` with `2px #BFDBFE` focus ring.\n- **Numeric Steppers:** Component wear inputs (chain stretch %, brake pad thickness mm) include dedicated increment/decrement chevron steppers and right-aligned monospaced units (`mm`, `%`, `kg`).\n\n### Checkboxes & Radios\n- **Dimensions:** Sharp `16px × 16px` with `0.125rem` (2px) corner radius for checkboxes; circular `16px` for radios.\n- **Colorway:** Unchecked `1px solid #CBD5E1`, pure white fill. Checked `#0F172A` fill with white checkmark glyph. Focus: offset blue ring.\n\n### Data Tables\n- **Header Cells:** `#F8FAFC` surface, `28px` height, `border-bottom: 1px solid #CBD5E1`, text styled with `label-xs` in `#475569`.\n- **Body Rows:** `#FFFFFF` alternating or pure white with `#F1F5F9` bottom divider. Row hover: `#F8FAFC`. Selected row: `#EFF6FF` with a left `2px solid #2563EB` accent strip.\n- **Alignment:** Strings align left; quantities, prices, frame sizes, and dates align right with tabular numerals.\n\n### Bicycle Specification Cards\n- **Structure:** Surface `#FFFFFF`, border `1px solid #E2E8F0`, header bar height `40px` with integrated badge and action button group.\n- **Inspection Checklist Section:** Dense key-value rows partitioned by `#F1F5F9` hairpins: label (`body-sm`, `#475569`) on the left, specification/state value (`title-sm`, `#0F172A`) on the right.",
+                "theme": {
+                  "bodyFont": "INTER",
+                  "bodyFontFamily": "Inter",
+                  "colorMode": "LIGHT",
+                  "colorVariant": "FIDELITY",
+                  "customColor": "#0f172a",
+                  "designMd": "---\nname: BCH OPS Console\ncolors:\n  surface: '#f8f9ff'\n  surface-dim: '#cbdbf5'\n  surface-bright: '#f8f9ff'\n  surface-container-lowest: '#ffffff'\n  surface-container-low: '#eff4ff'\n  surface-container: '#e5eeff'\n  surface-container-high: '#dce9ff'\n  surface-container-highest: '#d3e4fe'\n  on-surface: '#0b1c30'\n  on-surface-variant: '#45464d'\n  inverse-surface: '#213145'\n  inverse-on-surface: '#eaf1ff'\n  outline: '#76777d'\n  outline-variant: '#c6c6cd'\n  surface-tint: '#565e74'\n  primary: '#000000'\n  on-primary: '#ffffff'\n  primary-container: '#131b2e'\n  on-primary-container: '#7c839b'\n  inverse-primary: '#bec6e0'\n  secondary: '#0051d5'\n  on-secondary: '#ffffff'\n  secondary-container: '#316bf3'\n  on-secondary-container: '#fefcff'\n  tertiary: '#000000'\n  on-tertiary: '#ffffff'\n  tertiary-container: '#002114'\n  on-tertiary-container: '#069669'\n  error: '#ba1a1a'\n  on-error: '#ffffff'\n  error-container: '#ffdad6'\n  on-error-container: '#93000a'\n  primary-fixed: '#dae2fd'\n  primary-fixed-dim: '#bec6e0'\n  on-primary-fixed: '#131b2e'\n  on-primary-fixed-variant: '#3f465c'\n  secondary-fixed: '#dbe1ff'\n  secondary-fixed-dim: '#b4c5ff'\n  on-secondary-fixed: '#00174b'\n  on-secondary-fixed-variant: '#003ea8'\n  tertiary-fixed: '#85f8c4'\n  tertiary-fixed-dim: '#68dba9'\n  on-tertiary-fixed: '#002114'\n  on-tertiary-fixed-variant: '#005137'\n  background: '#f8f9ff'\n  on-background: '#0b1c30'\n  surface-variant: '#d3e4fe'\ntypography:\n  headline-lg:\n    fontFamily: Inter\n    fontSize: 1.5rem\n    fontWeight: '600'\n    lineHeight: 2rem\n    letterSpacing: -0.02em\n  headline-md:\n    fontFamily: Inter\n    fontSize: 1.25rem\n    fontWeight: '600'\n    lineHeight: 1.75rem\n    letterSpacing: -0.015em\n  headline-sm:\n    fontFamily: Inter\n    fontSize: 1.125rem\n    fontWeight: '600'\n    lineHeight: 1.5rem\n    letterSpacing: -0.01em\n  title-md:\n    fontFamily: Inter\n    fontSize: 0.9375rem\n    fontWeight: '600'\n    lineHeight: 1.375rem\n    letterSpacing: -0.005em\n  title-sm:\n    fontFamily: Inter\n    fontSize: 0.875rem\n    fontWeight: '600'\n    lineHeight: 1.25rem\n  body-lg:\n    fontFamily: Inter\n    fontSize: 0.9375rem\n    fontWeight: '400'\n    lineHeight: 1.375rem\n  body-md:\n    fontFamily: Inter\n    fontSize: 0.875rem\n    fontWeight: '400'\n    lineHeight: 1.25rem\n  body-sm:\n    fontFamily: Inter\n    fontSize: 0.8125rem\n    fontWeight: '400'\n    lineHeight: 1.125rem\n  label-md:\n    fontFamily: Inter\n    fontSize: 0.8125rem\n    fontWeight: '500'\n    lineHeight: 1rem\n  label-sm:\n    fontFamily: Inter\n    fontSize: 0.75rem\n    fontWeight: '500'\n    lineHeight: 1rem\n  label-xs:\n    fontFamily: Inter\n    fontSize: 0.6875rem\n    fontWeight: '600'\n    lineHeight: 0.875rem\n    letterSpacing: 0.04em\n  data-mono:\n    fontFamily: JetBrains Mono\n    fontSize: 0.8125rem\n    fontWeight: '500'\n    lineHeight: 1.125rem\nrounded:\n  sm: 0.125rem\n  DEFAULT: 0.25rem\n  md: 0.375rem\n  lg: 0.5rem\n  xl: 0.75rem\n  full: 9999px\nspacing:\n  gutter: 1rem\n  gutter-dense: 0.5rem\n  margin: 1.5rem\n  margin-dense: 1rem\n  space-2xs: 0.125rem\n  space-xs: 0.25rem\n  space-sm: 0.5rem\n  space-md: 0.75rem\n  space-lg: 1rem\n  space-xl: 1.5rem\n  space-2xl: 2rem\n---\n\n## Brand & Style\n\nThis design system delivers an operational interface tailored for bicycle intake, mechanical inspection, valuation, cataloging, and multi-channel publishing. The audience consists of warehouse operators, certified mechanics, intake specialists, and inventory managers processing hundreds of second-hand units per shift.\n\nThe aesthetic philosophy is **Utilitarian High-Density Enterprise**:\n- **Zero Decorative Bloat:** Avoid decorative gradients, floating blur orbs, or arbitrary illustrations. Every pixel serves inventory triage, state verification, or throughput efficiency.\n- **Instrument Precision:** Surfaces function like physical workbench readouts—crisp separators, tabular numeric alignments, and tight spatial economy that minimize vertical scrolling.\n- **Ergonomic Restraint:** A neutral light-mode canvas reduces eye strain during 8-hour warehouse shifts under overhead fluorescent lighting, while deliberate status tokens direct operator focus immediately to blockers, intake anomalies, and publishing readiness.\n\n## Colors\n\nThe color system reinforces a structured operational hierarchy through rigorous functional separation:\n\n- **Canvas & Structural Surfaces:**\n  - Base Application Canvas: `#F8FAFC` (Slate-50)\n  - Card & Data Tile Surface: `#FFFFFF` (Pure White)\n  - Interactive Hover Surface: `#F1F5F9` (Slate-100)\n  - Selected / Active Row Surface: `#F8FAFC` to `#EFF6FF` (Blue-50)\n\n- **Borders & Dividers:**\n  - Structural Panel Borders: `#E2E8F0` (Slate-200)\n  - Subdued Inner Table Rules: `#F1F5F9` (Slate-100)\n  - Input & Interactive Bounds: `#CBD5E1` (Slate-300)\n  - Focus Ring: `#2563EB` (Blue-600) with a 2px offset\n\n- **Core Typography:**\n  - Primary Content / Headers: `#0F172A` (Slate-900)\n  - Secondary Data / Table Column Labels: `#475569` (Slate-600)\n  - Metadata / Disabled States: `#94A3B8` (Slate-400)\n\n- **Semantic Status Accents (Intake & Publishing Pipeline):**\n  - **Ready / Published / Inspected (Emerald):** Badge Fill `#ECFDF5`, Border `#A7F3D0`, Text `#047857`\n  - **Draft / In-Triage / Intake Pending (Slate):** Badge Fill `#F1F5F9`, Border `#CBD5E1`, Text `#334155`\n  - **Awaiting Parts / Action Required (Amber):** Badge Fill `#FFFBEB`, Border `#FDE68A`, Text `#B45309`\n  - **Syncing / Multi-Channel Active (Blue):** Badge Fill `#EFF6FF`, Border `#BFDBFE`, Text `#1D4ED8`\n  - **Rejected / Stolen Registry Flag / Scrap (Rose):** Badge Fill `#FFF1F2`, Border `#FECDD3`, Text `#BE123C`\n\n## Typography\n\nThe typography scale balances maximum legibility with screen-space conservation. \n\n- **Tabular Numerals (`font-feature-settings: \"tnum\" 1`):** Mandatory across all table columns, component measurements, serial/frame numbers, stock counts, and currency readouts (EUR/GBP/USD) to guarantee vertical alignment.\n- **Serial Numbers & Barcodes:** Rendered using `data-mono` (JetBrains Mono) to eliminate ambiguity between `0`/`O` and `1`/`l`/`I` during physical frame checks.\n- **Labeling Discipline:** Table headers and status tags employ `label-xs` uppercase styling with deliberate tracking (`letterSpacing: 0.04em`) to provide distinct structural separation from data rows.\n- **No Mobile-Scale Blowup:** Because this is an operations console used on fixed desktop terminals, tablet inspection tablets, and ruggedized workstations, headline scales remain compact, topping out at `1.5rem` (24px).\n\n## Layout & Spacing\n\nThe workstation uses a master shell architecture configured for multi-pane productivity:\n\n- **Primary Navigation Anchor:** Fixed left navigation sidebar with a width of exactly `240px`, pinned from viewport top to bottom (`h-screen`). It never collapses into a generic hamburger menu on desktop viewports.\n- **Content Canvas:** A flexible layout model anchored with `margin: 1.5rem` outer padding, expanding dynamically to consume high-resolution 1080p, 1440p, and ultra-wide warehouse terminals without arbitrary maximum width limits.\n- **The Split-Pane Workspace:** Bicycle cataloging requires simultaneous media and inspection views:\n  - Left Pane (40% width or fixed 480px–540px): Frame photo gallery, component zoom inspection, and OCR tag verification.\n  - Right Pane (60% flexible width): Form controls for drivetrain wear, frame specs, brake condition, price derivation, and publishing toggles.\n- **Dense Data Rhythm:** \n  - Standard table row height is locked to `36px` (compact) or `44px` (with bicycle thumbnail).\n  - Gaps between form fields utilize `space-md` (`0.75rem`), packing essential vehicle specifications onto a single viewport screen without excessive vertical paging.\n\n## Elevation & Depth\n\nThis design system deliberately eschews deep atmospheric shadows and heavy blur filtration in favor of **Crisp Flat Tiering with Structural Outlines**:\n\n- **Ground Level (Canvas):** `#F8FAFC`. Houses the application framework, persistent sidebar, and breadcrumbs.\n- **Tier 1 (Cards, Workspaces, Tables):** Solid `#FFFFFF` enclosed by a 1px border of `#E2E8F0`. No box shadow is applied in default states.\n- **Tier 2 (Popovers, Context Menus, Dropdown Menus):** Pure `#FFFFFF` surface, 1px border of `#CBD5E1`, with a subtle utility shadow: `box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04)`.\n- **Tier 3 (Modal Drawers & Detail Inspection Overlays):** Pinned right-side drawers or centered dialogs, framed by `#CBD5E1` with a dim backdrop (`rgba(15, 23, 42, 0.4)`), applying `box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.12)`.\n\n## Shapes\n\nThe design system employs **Soft Industrial Geometry (Level 1)**:\n\n- **Base Radius (0.25rem / 4px):** Applied to buttons, text input fields, table selection cells, dropdown triggers, and tabular badges. This maintains an engineered, instrument-grade posture.\n- **Panel Radius (0.375rem to 0.5rem / 6px to 8px):** Applied strictly to top-level content cards, side-sheet containers, and imagery intake canvases.\n- **Status Badges & Pill Toggles:** Maintain `roundedness: 1` (`0.25rem`) rather than stadium pills. Rectangular badges with tight internal padding (`2px 6px`) fit cleanly within condensed data rows without distorting line-height equilibrium.\n\n## Components\n\n### Buttons\n- **Primary:** Solid `#0F172A` background, `#FFFFFF` text, `0.25rem` radius, `32px` default height (compact operational profile), `padding: 0 12px`. Hover: `#1E293B`. Active: `#334155`.\n- **Secondary (Action):** `#FFFFFF` background, `1px solid #CBD5E1` border, `#0F172A` text. Hover: `#F8FAFC` and border `#94A3B8`.\n- **Destructive:** `#FFFFFF` background, `1px solid #FECDD3`, `#BE123C` text. Hover: `#FFF1F2`.\n- **Icon Utility:** Square `32px × 32px` ghost button, `#475569` text, `0.25rem` radius, hover `#F1F5F9`.\n\n### Badges & Status Indicators\n- **Architecture:** Compact rectangular badges (`font-size: 0.6875rem`, `font-weight: 600`, `text-transform: uppercase`, `padding: 2px 6px`, `border-radius: 4px`, `border: 1px solid`).\n- **Variants:**\n  - *Ready to Publish:* Emerald badge with a solid `6px` circular emerald indicator dot preceding text.\n  - *Inspection Blocked:* Amber badge indicating unverified serial number or bottom bracket play.\n  - *In Stock / Staged:* Slate badge for intake items pending cleaning.\n\n### Input Fields & Controls\n- **Height & Spacing:** Uniform `32px` height for inputs, selects, and steppers. Inner padding `0 8px`.\n- **Borders & Background:** `#FFFFFF` background, `1px solid #CBD5E1`. Hover: `#94A3B8`. Focus: `1px solid #2563EB` with `2px #BFDBFE` focus ring.\n- **Numeric Steppers:** Component wear inputs (chain stretch %, brake pad thickness mm) include dedicated increment/decrement chevron steppers and right-aligned monospaced units (`mm`, `%`, `kg`).\n\n### Checkboxes & Radios\n- **Dimensions:** Sharp `16px × 16px` with `0.125rem` (2px) corner radius for checkboxes; circular `16px` for radios.\n- **Colorway:** Unchecked `1px solid #CBD5E1`, pure white fill. Checked `#0F172A` fill with white checkmark glyph. Focus: offset blue ring.\n\n### Data Tables\n- **Header Cells:** `#F8FAFC` surface, `28px` height, `border-bottom: 1px solid #CBD5E1`, text styled with `label-xs` in `#475569`.\n- **Body Rows:** `#FFFFFF` alternating or pure white with `#F1F5F9` bottom divider. Row hover: `#F8FAFC`. Selected row: `#EFF6FF` with a left `2px solid #2563EB` accent strip.\n- **Alignment:** Strings align left; quantities, prices, frame sizes, and dates align right with tabular numerals.\n\n### Bicycle Specification Cards\n- **Structure:** Surface `#FFFFFF`, border `1px solid #E2E8F0`, header bar height `40px` with integrated badge and action button group.\n- **Inspection Checklist Section:** Dense key-value rows partitioned by `#F1F5F9` hairpins: label (`body-sm`, `#475569`) on the left, specification/state value (`title-sm`, `#0F172A`) on the right.",
+                  "font": "INTER",
+                  "headlineFont": "INTER",
+                  "headlineFontFamily": "Inter",
+                  "labelFont": "INTER",
+                  "labelFontFamily": "Inter",
+                  "namedColors": {
+                    "background": "#f8f9ff",
+                    "error": "#ba1a1a",
+                    "error_container": "#ffdad6",
+                    "inverse_on_surface": "#eaf1ff",
+                    "inverse_primary": "#bec6e0",
+                    "inverse_surface": "#213145",
+                    "on_background": "#0b1c30",
+                    "on_error": "#ffffff",
+                    "on_error_container": "#93000a",
+                    "on_primary": "#ffffff",
+                    "on_primary_container": "#7c839b",
+                    "on_primary_fixed": "#131b2e",
+                    "on_primary_fixed_variant": "#3f465c",
+                    "on_secondary": "#ffffff",
+                    "on_secondary_container": "#fefcff",
+                    "on_secondary_fixed": "#00174b",
+                    "on_secondary_fixed_variant": "#003ea8",
+                    "on_surface": "#0b1c30",
+                    "on_surface_variant": "#45464d",
+                    "on_tertiary": "#ffffff",
+                    "on_tertiary_container": "#069669",
+                    "on_tertiary_fixed": "#002114",
+                    "on_tertiary_fixed_variant": "#005137",
+                    "outline": "#76777d",
+                    "outline_variant": "#c6c6cd",
+                    "primary": "#000000",
+                    "primary_container": "#131b2e",
+                    "primary_fixed": "#dae2fd",
+                    "primary_fixed_dim": "#bec6e0",
+                    "secondary": "#0051d5",
+                    "secondary_container": "#316bf3",
+                    "secondary_fixed": "#dbe1ff",
+                    "secondary_fixed_dim": "#b4c5ff",
+                    "surface": "#f8f9ff",
+                    "surface_bright": "#f8f9ff",
+                    "surface_container": "#e5eeff",
+                    "surface_container_high": "#dce9ff",
+                    "surface_container_highest": "#d3e4fe",
+                    "surface_container_low": "#eff4ff",
+                    "surface_container_lowest": "#ffffff",
+                    "surface_dim": "#cbdbf5",
+                    "surface_tint": "#565e74",
+                    "surface_variant": "#d3e4fe",
+                    "tertiary": "#000000",
+                    "tertiary_container": "#002114",
+                    "tertiary_fixed": "#85f8c4",
+                    "tertiary_fixed_dim": "#68dba9"
+                  },
+                  "overrideNeutralColor": "#64748b",
+                  "overridePrimaryColor": "#0f172a",
+                  "overrideSecondaryColor": "#2563eb",
+                  "overrideTertiaryColor": "#059669",
+                  "roundness": "ROUND_FOUR",
+                  "spacing": {
+                    "gutter": "1rem",
+                    "gutter-dense": "0.5rem",
+                    "margin": "1.5rem",
+                    "margin-dense": "1rem",
+                    "space-2xl": "2rem",
+                    "space-2xs": "0.125rem",
+                    "space-lg": "1rem",
+                    "space-md": "0.75rem",
+                    "space-sm": "0.5rem",
+                    "space-xl": "1.5rem",
+                    "space-xs": "0.25rem"
+                  },
+                  "spacingScale": 2,
+                  "typography": {
+                    "body-lg": {
+                      "fontFamily": "Inter",
+                      "fontSize": "0.9375rem",
+                      "fontWeight": "400",
+                      "lineHeight": "1.375rem"
+                    },
+                    "body-md": {
+                      "fontFamily": "Inter",
+                      "fontSize": "0.875rem",
+                      "fontWeight": "400",
+                      "lineHeight": "1.25rem"
+                    },
+                    "body-sm": {
+                      "fontFamily": "Inter",
+                      "fontSize": "0.8125rem",
+                      "fontWeight": "400",
+                      "lineHeight": "1.125rem"
+                    },
+                    "data-mono": {
+                      "fontFamily": "JetBrains Mono",
+                      "fontSize": "0.8125rem",
+                      "fontWeight": "500",
+                      "lineHeight": "1.125rem"
+                    },
+                    "headline-lg": {
+                      "fontFamily": "Inter",
+                      "fontSize": "1.5rem",
+                      "fontWeight": "600",
+                      "letterSpacing": "-0.02em",
+                      "lineHeight": "2rem"
+                    },
+                    "headline-md": {
+                      "fontFamily": "Inter",
+                      "fontSize": "1.25rem",
+                      "fontWeight": "600",
+                      "letterSpacing": "-0.015em",
+                      "lineHeight": "1.75rem"
+                    },
+                    "headline-sm": {
+                      "fontFamily": "Inter",
+                      "fontSize": "1.125rem",
+                      "fontWeight": "600",
+                      "letterSpacing": "-0.01em",
+                      "lineHeight": "1.5rem"
+                    },
+                    "label-md": {
+                      "fontFamily": "Inter",
+                      "fontSize": "0.8125rem",
+                      "fontWeight": "500",
+                      "lineHeight": "1rem"
+                    },
+                    "label-sm": {
+                      "fontFamily": "Inter",
+                      "fontSize": "0.75rem",
+                      "fontWeight": "500",
+                      "lineHeight": "1rem"
+                    },
+                    "label-xs": {
+                      "fontFamily": "Inter",
+                      "fontSize": "0.6875rem",
+                      "fontWeight": "600",
+                      "letterSpacing": "0.04em",
+                      "lineHeight": "0.875rem"
+                    },
+                    "title-md": {
+                      "fontFamily": "Inter",
+                      "fontSize": "0.9375rem",
+                      "fontWeight": "600",
+                      "letterSpacing": "-0.005em",
+                      "lineHeight": "1.375rem"
+                    },
+                    "title-sm": {
+                      "fontFamily": "Inter",
+                      "fontSize": "0.875rem",
+                      "fontWeight": "600",
+                      "lineHeight": "1.25rem"
+                    }
+                  }
+                }
+              },
+              "name": "assets/eb97a9ed72d84b1da0fb591004d4098d",
+              "version": "1"
+            },
+            "deviceType": "DESKTOP",
+            "generatedBy": "figaro_agent",
+            "height": "2996",
+            "htmlCode": {
+              "downloadUrl": "https://stitch.googleapis.com/v1/projects/15974661318062132630/files/1fa0887929a344088c75c99e7b1ba410:download",
+              "mimeType": "text/html",
+              "name": "projects/15974661318062132630/files/1fa0887929a344088c75c99e7b1ba410"
+            },
+            "id": "7366840f82c8465fb5de84be7e459ca5",
+            "name": "projects/15974661318062132630/screens/7366840f82c8465fb5de84be7e459ca5",
+            "prompt": "Generate the complete, high-fidelity internal enterprise console screen: BCH OPS — SECOND-HAND BICYCLE & DIGITAL GARAGE PUBLISHING WORKSTATION (Route: /second-hand/[id], e.g. SH-0021 Trek Marlin 5 29T) for 1440px desktop.\n\nVISUAL STYLING & BRANDING:\n- Canvas background: #F8FAFC, crisp pure white cards (#FFFFFF) with 1px border (#E2E8F0) and rounded-xl styling.\n- Zero decorative emojis. Use clean SVG outline icons (Lucide/heroicon style).\n- Tabular figures (tabular-nums font-mono) for prices (₹), SKUs, batch references, and margins.\n\nLAYOUT STRUCTURE:\n1. LEFT SIDEBAR (Width 240px, fixed or full-height left, #FFFFFF with border-r border-[#E2E8F0]):\n   - Brand header: \"BCH OPS\" logo badge + \"Digital Garage Console v2.4\".\n   - Navigation Sections:\n     * OVERVIEW: \"Dashboard\", \"Activity Log\"\n     * OPERATIONS: \"Build-Line Assembly\", \"Stock Management\"\n     * PURCHASE: \"Vendors\", \"Purchase Orders\"\n     * SALES: \"Customers\", \"Customer Complaints\", Active item: \"Second-Hand Cycles\" (highlighted with active dark pill #0F172A and white text, badge \"14 Pending\")\n     * ACCOUNTS: \"Ledger\", \"Invoices\"\n   - User profile at bottom: \"Marcus V. · Senior Inspector (Yelahanka Bay #4)\".\n\n2. MAIN WORKSTATION WORKSPACE (ml-60 / calc(100% - 240px), max-w-[1200px] inner content, py-6 px-8):\n   - TOP STICKY STATUS & ACTION HEADER BAR (#FFFFFF, border border-[#E2E8F0], rounded-xl px-6 py-4 shadow-sm mb-6 flex items-center justify-between):\n     * Left: Back arrow button (\"← Back to Second-Hand Queue\") + Monospace SKU Badge (\"SH-0021\", font-mono font-bold bg-slate-100 text-slate-800 px-2.5 py-1 rounded border border-slate-300) + Editable H1 Title (\"Trek Marlin 5 29T\") + Status Badges row:\n       - Physical Stock Badge: \"● In Stock · 1 Unit\" (emerald-50 text-emerald-700 border-emerald-200)\n       - Verification Badge: \"✓ Verified by BCH\" (blue-50 text-blue-700 border-blue-200)\n       - Storefront Status Badge: \"⏳ Pending Owner Approval\" (amber-50 text-amber-800 border-amber-300 font-semibold)\n     * Right CTAs:\n       - Secondary button: \"Preview on Digital Garage ↗\" (slate outline, text-slate-700, hover:bg-slate-50)\n       - Primary emerald CTA button: \"Approve & Publish to Website\" (bg-[#059669] hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-lg shadow-sm flex items-center gap-2)\n\n   - 2-COLUMN ASYMMETRIC OPERATIONAL GRID (7 Cols Left + 5 Cols Right, gap-6):\n\n     LEFT COLUMN (7 Columns — Bicycle Media, Core Specs & Storefront Listing Editor):\n     * CARD A: BICYCLE PHOTO GALLERY & VIDEO MEDIA:\n       - Header: \"Storefront Media Assets\" with \"4 of 4 Photos Loaded\" badge.\n       - Clean 16:10 / 4:3 split layout:\n         * Left media viewport: Display the crisp MTB photo {{DATA:IMAGE:IMAGE_18}} with \"Primary Cover Angle\" badge overlay, zoom icon, and photo resolution \"1200 × 896px · Studio Backing\".\n         * 4 thumbnail selector strip below: [Angle 1: Drive-Side Profile (Active)], [Angle 2: Cockpit & Shifters], [Angle 3: Shimano Drivetrain], [Angle 4: Frame Serial & Bottom Bracket].\n         * Right side media details panel:\n           - \"Primary Angle Selection\": Radio group (Drive-Side Profile checked).\n           - \"Add Photo URL / Upload\": Input field with \"Add Photo\" button.\n           - \"Video Reference Link\": Google Drive Video ID / Direct MP4 URL input (\"drive.google.com/file/d/1X89.../view\") with \"Test Video Stream\" link and green \"✓ Video Ready\" check.\n     \n     * CARD B: CORE BICYCLE & PRICING DETAILS (Editable Grid):\n       - Header: \"Bicycle Specifications & Financials\"\n       - Inputs Grid:\n         * Bicycle Title: \"Trek Marlin 5 29T\" (text input)\n         * Brand: \"Trek\" (dropdown or text) | Model: \"Marlin 5\" (text)\n         * Storefront Category: \"MOUNTAIN\" (dropdown: Kids, Geared, Mountain, City / Hybrid, Electric)\n         * Wheel Size: \"29\\\"\" (dropdown: 20\", 24\", 26\", 27.5\", 29\", 700C)\n         * Condition Grade: \"EXCELLENT\" selected in a 4-button segmented pill group: [EXCELLENT (Selected)] [GOOD] [FAIR] [SCRAP]\n       - Pricing & Commercials Row (highlighted box):\n         * Storefront Selling Price: ₹32,999 (large tabular input)\n         * Flash / Approved Promo Price: ₹29,999 (optional input) with \"Enable Flash Sale Tag\" toggle switch (Active)\n         * Cost Price (Trade-in / Exchange Buyout): ₹21,000 (with \"Confidential — Admin Only\" lock badge)\n         * Calculated Gross Margin: \"+₹11,999 (36.3% Margin)\" in bold emerald badge.\n\n     * CARD C: PUBLIC CONDITION, DEFECTS & WORKSHOP INSPECTION LINK:\n       - Header: \"Storefront Condition & Defect Disclosures\"\n       - Public Condition Summary textarea: \"Serviced at BCH Yelahanka workshop. Hydraulic disc brakes bled and drivetrain tuned. Ready for immediate trail ride.\"\n       - Visible Cosmetic / Mechanical Defects Tag List:\n         * Disclosed Defect 1: \"Minor paint chip on top tube (approx 3mm)\" [×]\n         * Disclosed Defect 2: \"Light shoe rub on drive-side crank arm\" [×]\n         * \"+ Add Known Defect / Wear Disclosure\" button & input.\n       - Linked Workshop ServiceJob & PKB Specs:\n         * Service Job ID: \"BCH-0412\" (Verified workshop ticket link pill)\n         * PKB Model Master Slug: \"trek-marlin-5-29t\" (Matched factory geometry & component specs)\n         * Refurbishment Highlights tags: [\"Brake Bleed Completed\", \"Gear Indexing Calibrated\", \"Ultrasonic Chain Cleaned\"]\n       - Action Footer Bar:\n         * \"Save Storefront Changes (Draft)\" (slate button)\n         * \"Submit for Owner Approval\" (blue button)\n\n     RIGHT COLUMN (5 Columns — Owner Approval Governance, 6-Point Readiness Gate & Showroom Sale):\n     * CARD D: DIGITAL GARAGE PUBLICATION & OWNER APPROVAL GATE (Highlighted Governance Card with border-emerald-300 or border-amber-300):\n       - Status Header: Current Publication State: \"PENDING OWNER APPROVAL\" (amber banner with warning icon)\n       - 6-Point Storefront Publication Readiness Checklist (Interactive audit list, all 6 checked):\n         1. [✓] Physical Verification Completed — Inspected by Lead Tech Marcus Vance\n         2. [✓] Valid Selling Price Configured — ₹32,999 (Min threshold ₹0 passed)\n         3. [✓] Eligible Condition Grade — EXCELLENT (Grade passes public listing policy)\n         4. [✓] Physical Stock Available — In Bay BCH-GF-02 (Not archived)\n         5. [✓] Media & Defect Disclosures Logged — 4 studio photos + 2 wear tags disclosed\n         6. [✓] Digital Signature Ready — Locks price, photos, and wear notes snapshot\n       - Critical Owner Governance Policy Notice:\n         \"Notice: Any subsequent edits to price, discount, photos, video, condition notes, or defect tags will automatically invalidate this approval and unpublish the bicycle until re-verified.\"\n       - High-visibility action block:\n         * Large Emerald Button: \"Owner Approve & Publish Live (Digital Garage)\" (bg-[#059669] hover:bg-emerald-700 text-white font-bold py-3 w-full rounded-lg shadow-sm text-center flex items-center justify-center gap-2)\n         * Secondary Action: \"Unpublish / Hold from Storefront\" (slate outline button w-full mt-2)\n\n     * CARD E: TRADE-IN SOURCE & STORAGE BIN (Internal Only — Never Exposed Publicly):\n       - Header: \"Acquisition & Physical Bay Location\" with \"Internal Only\" lock badge.\n       - Details grid:\n         * Traded In By: \"Vikramaditya Hegde\"\n         * Contact: \"+91 98450 82190\" [Call] [WhatsApp]\n         * Exchange Inward Invoice: \"ZOHO-INV-88219\"\n         * Physical Storage Bin: \"BCH-GF-02 · Ground Floor Second-Hand Bay (Yelahanka)\"\n         * Intake Date: \"24 Feb 2025 (3 days in triage)\"\n\n     * CARD F: PHYSICAL STATUS & SHOWROOM SALE:\n       - Header: \"Showroom Physical Status\"\n       - Current Physical Status dropdown: [IN_STOCK (Selected)] [RESERVED] [SOLD]\n       - \"Mark as Sold at Showroom (POS / Walk-in)\" collapsible trigger/card:\n         * Buyer Name, Buyer Phone Number, Showroom POS Receipt No, Final Selling Price.\n         * Note: \"Selling at showroom will instantly auto-archive this unit from Digital Garage website.\"\n\nDeliver crisp typography, sharp enterprise borders, balanced contrast, and realistic operational content matching Bharath Cycle Hub's brand.",
+            "screenMetadata": {
+              "agentType": "PRO_AGENT",
+              "status": "COMPLETE"
+            },
+            "screenType": "DESIGN",
+            "screenshot": {
+              "downloadUrl": "https://stitch.googleapis.com/v1/projects/15974661318062132630/files/f9d423131f64400780ab0bc4c6cb7b38:download",
+              "name": "projects/15974661318062132630/files/f9d423131f64400780ab0bc4c6cb7b38"
+            },
+            "theme": {
+              "bodyFont": "INTER",
+              "bodyFontFamily": "Inter",
+              "colorMode": "LIGHT",
+              "colorVariant": "FIDELITY",
+              "customColor": "#0f172a",
+              "font": "INTER",
+              "headlineFont": "INTER",
+              "headlineFontFamily": "Inter",
+              "labelFont": "INTER",
+              "labelFontFamily": "Inter",
+              "namedColors": {
+                "background": "#f8f9ff",
+                "error": "#ba1a1a",
+                "error_container": "#ffdad6",
+                "inverse_on_surface": "#eaf1ff",
+                "inverse_primary": "#bec6e0",
+                "inverse_surface": "#213145",
+                "on_background": "#0b1c30",
+                "on_error": "#ffffff",
+                "on_error_container": "#93000a",
+                "on_primary": "#ffffff",
+                "on_primary_container": "#7c839b",
+                "on_primary_fixed": "#131b2e",
+                "on_primary_fixed_variant": "#3f465c",
+                "on_secondary": "#ffffff",
+                "on_secondary_container": "#fefcff",
+                "on_secondary_fixed": "#00174b",
+                "on_secondary_fixed_variant": "#003ea8",
+                "on_surface": "#0b1c30",
+                "on_surface_variant": "#45464d",
+                "on_tertiary": "#ffffff",
+                "on_tertiary_container": "#069669",
+                "on_tertiary_fixed": "#002114",
+                "on_tertiary_fixed_variant": "#005137",
+                "outline": "#76777d",
+                "outline_variant": "#c6c6cd",
+                "primary": "#000000",
+                "primary_container": "#131b2e",
+                "primary_fixed": "#dae2fd",
+                "primary_fixed_dim": "#bec6e0",
+                "secondary": "#0051d5",
+                "secondary_container": "#316bf3",
+                "secondary_fixed": "#dbe1ff",
+                "secondary_fixed_dim": "#b4c5ff",
+                "surface": "#f8f9ff",
+                "surface_bright": "#f8f9ff",
+                "surface_container": "#e5eeff",
+                "surface_container_high": "#dce9ff",
+                "surface_container_highest": "#d3e4fe",
+                "surface_container_low": "#eff4ff",
+                "surface_container_lowest": "#ffffff",
+                "surface_dim": "#cbdbf5",
+                "surface_tint": "#565e74",
+                "surface_variant": "#d3e4fe",
+                "tertiary": "#000000",
+                "tertiary_container": "#002114",
+                "tertiary_fixed": "#85f8c4",
+                "tertiary_fixed_dim": "#68dba9"
+              },
+              "overrideNeutralColor": "#64748b",
+              "overridePrimaryColor": "#0f172a",
+              "overrideSecondaryColor": "#2563eb",
+              "overrideTertiaryColor": "#059669",
+              "roundness": "ROUND_FOUR",
+              "spacing": {
+                "gutter": "1rem",
+                "gutter-dense": "0.5rem",
+                "margin": "1.5rem",
+                "margin-dense": "1rem",
+                "space-2xl": "2rem",
+                "space-2xs": "0.125rem",
+                "space-lg": "1rem",
+                "space-md": "0.75rem",
+                "space-sm": "0.5rem",
+                "space-xl": "1.5rem",
+                "space-xs": "0.25rem"
+              },
+              "spacingScale": 2,
+              "typography": {
+                "body-lg": {
+                  "fontFamily": "Inter",
+                  "fontSize": "0.9375rem",
+                  "fontWeight": "400",
+                  "lineHeight": "1.375rem"
+                },
+                "body-md": {
+                  "fontFamily": "Inter",
+                  "fontSize": "0.875rem",
+                  "fontWeight": "400",
+                  "lineHeight": "1.25rem"
+                },
+                "body-sm": {
+                  "fontFamily": "Inter",
+                  "fontSize": "0.8125rem",
+                  "fontWeight": "400",
+                  "lineHeight": "1.125rem"
+                },
+                "data-mono": {
+                  "fontFamily": "JetBrains Mono",
+                  "fontSize": "0.8125rem",
+                  "fontWeight": "500",
+                  "lineHeight": "1.125rem"
+                },
+                "headline-lg": {
+                  "fontFamily": "Inter",
+                  "fontSize": "1.5rem",
+                  "fontWeight": "600",
+                  "letterSpacing": "-0.02em",
+                  "lineHeight": "2rem"
+                },
+                "headline-md": {
+                  "fontFamily": "Inter",
+                  "fontSize": "1.25rem",
+                  "fontWeight": "600",
+                  "letterSpacing": "-0.015em",
+                  "lineHeight": "1.75rem"
+                },
+                "headline-sm": {
+                  "fontFamily": "Inter",
+                  "fontSize": "1.125rem",
+                  "fontWeight": "600",
+                  "letterSpacing": "-0.01em",
+                  "lineHeight": "1.5rem"
+                },
+                "label-md": {
+                  "fontFamily": "Inter",
+                  "fontSize": "0.8125rem",
+                  "fontWeight": "500",
+                  "lineHeight": "1rem"
+                },
+                "label-sm": {
+                  "fontFamily": "Inter",
+                  "fontSize": "0.75rem",
+                  "fontWeight": "500",
+                  "lineHeight": "1rem"
+                },
+                "label-xs": {
+                  "fontFamily": "Inter",
+                  "fontSize": "0.6875rem",
+                  "fontWeight": "600",
+                  "letterSpacing": "0.04em",
+                  "lineHeight": "0.875rem"
+                },
+                "title-md": {
+                  "fontFamily": "Inter",
+                  "fontSize": "0.9375rem",
+                  "fontWeight": "600",
+                  "letterSpacing": "-0.005em",
+                  "lineHeight": "1.375rem"
+                },
+                "title-sm": {
+                  "fontFamily": "Inter",
+                  "fontSize": "0.875rem",
+                  "fontWeight": "600",
+                  "lineHeight": "1.25rem"
+                }
+              }
+            },
+            "title": "BCH OPS — Second-Hand Bicycle & Digital Garage Publishing Workstation",
+            "width": "2560"
+          }
+        ],
+        "theme": {}
+      }
+    },
+    {
+      "text": "I have designed and generated the **BCH OPS — Second-Hand Bicycle & Digital Garage Publishing Workstation** (`/second-hand/[id]` — SKU `SH-0021 Trek Marlin 5 29T`) at 1440px desktop resolution (BCH OPS — Second-Hand Bicycle & Digital Garage Publishing Workstation).\n\n### Key Architectural & Design Decisions:\n1. **Console Visual Identity & Design System**:\n   - Built on light-mode enterprise styling (`#F8FAFC` canvas, crisp `#FFFFFF` cards, 1px `#E2E8F0` structural borders, and `rounded-xl` corners).\n   - Dedicated 240px Left Navigation Sidebar containing **OVERVIEW**, **OPERATIONS**, **PURCHASE**, **SALES** (with active dark pill `#0F172A` on *Second-Hand Cycles* with live count badge), and operator session metadata.\n   - Rigorous typography using tabular numerals (`font-mono` / `tabular-nums`) for SKUs, inventory bins, margins, and INR prices (`₹`).\n\n2. **Top Sticky Status & Action Header**:\n   - Monospace SKU pill badge (`SH-0021`), editable bicycle title (`Trek Marlin 5 29T`), physical inventory badge (`● In Stock · 1 Unit`), technician verification status (`✓ Verified by BCH`), and the active storefront gate pill (`Pending Owner Approval`).\n   - Action controls: Quick link to *\"Preview on Digital Garage ↗\"* and primary emerald CTA button (`#059669`) *\"Approve & Publish to Website\"*.\n\n3. **Left Column (7 Cols — Bicycle Media, Core Specs & Storefront Listing Editor)**:\n   - **Card A (Storefront Media Assets)**: Studio photography panel showcasing the 27.5/29T MTB with active cover badge, 4-angle thumbnail strip (Drive-Side, Cockpit, Drivetrain, Serial), Google Drive MP4 video reference stream tester, and primary angle selector.\n   - **Card B (Bicycle Specifications & Financials)**: Editable attributes (Title, Brand, Model, Category, Wheel size, 4-state Condition Grade pills). Pricing suite with Selling Price (₹32,999), Flash Promo Price (₹29,999), confidential Trade-in Cost Price (₹21,000), and automated gross margin calculation (+₹11,999 / 36.3% in emerald).\n   - **Card C (Condition Disclosures & Workshop Inspection)**: Customer-facing condition summary markdown textarea, visible defect tags (`Minor paint chip on top tube`, `Light shoe rub on crank arm`) with interactive tag dismissal, verified linked workshop service job (`BCH-0412`), PKB blueprint mapping (`trek-marlin-5-29t`), and draft action buttons.\n\n4. **Right Column (5 Cols — Governance Gate, Internal Traceability & Showroom POS)**:\n   - **Card D (Digital Garage Publishing Gate & Owner Governance)**: Highlighted golden audit lock banner with the 6-point verification gate (Physical Verification, Price Configuration, Condition Eligibility, Stock Availability, Defect Logging, and Digital Signature Lock). Emphasizes the governance rule invalidating approval if key listing parameters drift.\n   - **Card E (Acquisition & Physical Bay Location - Internal Only)**: Customer trade-in traceability (Customer Name, Phone, WhatsApp action, Zoho Exchange Inward Invoice, and Physical Bay `BCH-GF-02`).\n   - **Card F (Showroom Physical Status & Walk-in Sale)**: Physical state dropdown (`IN_STOCK`) with a dedicated showroom POS form for instant walk-in sale archival."
+    },
+    {
+      "suggestion": "Would you like to design the Mobile/Tablet responsive view of this workstation?"
+    },
+    {
+      "suggestion": "Would you like to design the 'Preview on Digital Garage' live modal or side-by-side view?"
+    },
+    {
+      "suggestion": "Would you like to add batch publishing controls for bulk second-hand triage?"
+    }
+  ],
+  "projectId": "15974661318062132630",
+  "sessionId": "10350349137451319554"
+}

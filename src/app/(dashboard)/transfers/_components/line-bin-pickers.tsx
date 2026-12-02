@@ -71,7 +71,7 @@ interface Props {
 }
 
 const selectClass =
-  "w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none disabled:bg-slate-50 disabled:opacity-70";
+  "w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#185ad8] focus:outline-none disabled:bg-slate-50 disabled:opacity-70";
 
 export function LineBinPickers({
   productId,
@@ -129,7 +129,7 @@ export function LineBinPickers({
             type="button"
             onClick={onSplit}
             disabled={disabled}
-            className="mt-1 inline-flex min-h-[32px] items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
+            className="mt-1 inline-flex min-h-[32px] items-center gap-1 text-[11px] font-medium text-[#185ad8] hover:text-[#1047b3] disabled:opacity-50"
           >
             <Plus className="h-3 w-3" /> from another bin
           </button>

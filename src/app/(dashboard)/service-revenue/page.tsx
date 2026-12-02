@@ -69,7 +69,7 @@ export default function ServiceRevenuePage() {
         {[7, 15, 30, 90].map((d) => (
           <button key={d} onClick={() => setDays(d)}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              days === d ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600"
+              days === d ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-600"
             }`}>
             {d}d
           </button>

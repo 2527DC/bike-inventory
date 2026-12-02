@@ -43,6 +43,8 @@ export interface ApiEnvelope<T> {
    * see it. Callers that need the page block use `apiFetchEnvelope` below.
    */
   pagination?: PageMeta;
+  /** Optional status-tab counts returned alongside paginated `/api/products?includeCounts=1`. */
+  counts?: Record<string, number>;
 }
 
 /** The block `paginatedResponse` attaches. Shape is fixed by src/lib/api-utils.ts. */

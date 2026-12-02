@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, Share2, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -65,16 +66,16 @@ interface OverviewResponse {
 }
 
 const TONE_CARD: Record<Tone, string> = {
-  neutral: "border-slate-200",
-  good: "border-green-200",
-  warn: "border-amber-300 bg-amber-50",
-  bad: "border-red-300 bg-red-50",
+  neutral: "border-slate-200 bg-white hover:border-slate-300",
+  good: "border-green-200 border-l-4 border-l-green-600 bg-white hover:border-green-300",
+  warn: "border-amber-200 border-l-4 border-l-amber-500 bg-amber-50/40 hover:border-amber-300",
+  bad: "border-red-200 border-l-4 border-l-red-600 bg-red-50/40 hover:border-red-300",
 };
 
 const TONE_VALUE: Record<Tone, string> = {
   neutral: "text-slate-900",
   good: "text-green-700",
-  warn: "text-amber-700",
+  warn: "text-amber-800",
   bad: "text-red-700",
 };
 
@@ -88,16 +89,16 @@ function cardValue(card: OverviewCard): string {
 function OverviewTile({ card }: { card: OverviewCard }) {
   const tone: Tone = card.tone ?? "neutral";
   return (
-    <Link href={card.href} className="focus-ring rounded-xl block">
-      <Card className={`min-h-[44px] h-full ${TONE_CARD[tone]}`}>
-        <CardContent className="p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+    <Link href={card.href} className="focus-ring rounded-lg block">
+      <Card className={`min-h-[76px] h-full transition-colors ${TONE_CARD[tone]}`}>
+        <CardContent className="p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">
             {card.label}
           </p>
-          <p className={`mt-1 text-xl font-bold tabular-nums leading-none ${TONE_VALUE[tone]}`}>
+          <p className={`mt-1.5 text-xl sm:text-2xl font-bold tabular-nums tracking-tight leading-none ${TONE_VALUE[tone]}`}>
             {cardValue(card)}
           </p>
-          {card.hint && <p className="mt-1 text-[10px] text-slate-500">{card.hint}</p>}
+          {card.hint && <p className="mt-1.5 text-[11px] text-slate-500 leading-snug">{card.hint}</p>}
         </CardContent>
       </Card>
     </Link>
@@ -311,9 +312,17 @@ function InwardsEODReport() {
 }
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { data: session } = useSession();
   const { role, can, loading: permsLoading } = usePermissions();
   const userName = session?.user?.name || "User";
+
+  useEffect(() => {
+    if (permsLoading) return;
+    if (!can("dashboard", "view") && can("work", "view")) {
+      router.replace("/work");
+    }
+  }, [permsLoading, can, router]);
 
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -348,13 +357,30 @@ export default function DashboardPage() {
   const sections = overview?.sections ?? [];
 
   return (
-    <div className="pb-6">
-      <div className="mb-4">
-        <h1 className="text-lg font-bold text-slate-900">Hello, {userName}</h1>
-        <p className="text-sm text-slate-500 tabular-nums">
-          {new Date().toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-        </p>
-        <p className="text-xs font-medium text-slate-400 mt-0.5">{role?.name || "Team Member"}</p>
+    <div className="space-y-5 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#526178]">
+            Operations Dashboard · {role?.name || "Team Member"}
+          </p>
+          <div className="flex items-center gap-2.5 flex-wrap mt-0.5">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18283e]">Hello, {userName}</h1>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#e9f6ef] border border-[#bedfcd] text-[11px] font-semibold text-[#11633e]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#11633e]" aria-hidden="true" />
+              Live System Active
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-[#526178] tabular-nums mt-0.5">
+            {new Date().toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+          </p>
+        </div>
+
+        <Link
+          href="/work"
+          className="inline-flex items-center justify-center h-10 px-4 rounded-lg bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold shrink-0 shadow-2xs focus-ring"
+        >
+          Open My Work Queue →
+        </Link>
       </div>
 
       {/* Above the shop's numbers: audits and assembly builds assigned to YOU. */}

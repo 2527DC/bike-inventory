@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { usePermissions } from "@/lib/use-permissions";
@@ -207,20 +208,26 @@ export default function AnalyticsDevicesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">Counting devices</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Camera agents allowed to report footfall. Each holds one API key.
-          </p>
-        </div>
-        {editable && !showForm && (
-          <Button size="sm" onClick={() => setShowForm(true)} className="shrink-0">
-            <Plus className="mr-1.5 h-4 w-4" />
-            Add
-          </Button>
-        )}
-      </div>
+      <WorkbenchHeader
+        backHref="/analytics"
+        backLabel="Store Analytics"
+        eyebrow="Store Intelligence"
+        title="Counting Devices"
+        subtitle="Camera agents allowed to report footfall. Each holds one API key."
+        actions={
+          editable && !showForm ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setShowForm(true)}
+              className="min-h-[44px] sm:min-h-[36px] shrink-0"
+            >
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              <span>Add Device</span>
+            </Button>
+          ) : undefined
+        }
+      />
 
       {error && <ErrorBanner message={error} onDismiss={() => setError("")} />}
 
@@ -237,23 +244,30 @@ export default function AnalyticsDevicesPage() {
           <CardContent className="p-4">
             <form onSubmit={create} className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">Label</label>
+                <label htmlFor="device-label" className="mb-1 block text-xs font-semibold text-slate-700">
+                  Label
+                </label>
                 <Input
+                  id="device-label"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   placeholder="BCH front door laptop"
                   required
                   maxLength={80}
+                  className="min-h-[44px] sm:min-h-[40px]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Store</label>
+                  <label htmlFor="device-store" className="mb-1 block text-xs font-semibold text-slate-700">
+                    Store
+                  </label>
                   <select
+                    id="device-store"
                     value={storeId}
                     onChange={(e) => setStoreId(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    className="min-h-[44px] sm:min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
                   >
                     {COUNTABLE_STORES.length === 0 && <option value="">Loading stores…</option>}
                     {COUNTABLE_STORES.map((s) => (
@@ -264,24 +278,31 @@ export default function AnalyticsDevicesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Agent id</label>
+                  <label htmlFor="device-agent-id" className="mb-1 block text-xs font-semibold text-slate-700">
+                    Agent ID
+                  </label>
                   <Input
+                    id="device-agent-id"
                     value={agentId}
                     onChange={(e) => setAgentId(e.target.value)}
                     placeholder="edge-1"
                     required
                     maxLength={64}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    className="min-h-[44px] sm:min-h-[40px] font-mono"
                   />
                 </div>
               </div>
 
               <p className="text-xs text-slate-500">
                 One device per store and agent id. A second door at the same store needs its own
-                agent id — for example <code>edge-2</code>.
+                agent id — for example <code className="font-mono text-slate-700">edge-2</code>.
               </p>
 
-              <div className="flex gap-2">
-                <Button type="submit" size="sm" disabled={saving}>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" disabled={saving} className="min-h-[44px] sm:min-h-[36px]">
                   {saving ? "Creating…" : "Create and show key"}
                 </Button>
                 <Button
@@ -290,6 +311,7 @@ export default function AnalyticsDevicesPage() {
                   variant="ghost"
                   onClick={() => setShowForm(false)}
                   disabled={saving}
+                  className="min-h-[44px] sm:min-h-[36px]"
                 >
                   Cancel
                 </Button>
@@ -304,8 +326,8 @@ export default function AnalyticsDevicesPage() {
       ) : devices.length === 0 ? (
         <Card>
           <CardContent className="p-8 text-center">
-            <Activity className="mx-auto h-8 w-8 text-slate-300" />
-            <p className="mt-3 text-sm font-medium text-slate-700">No counting devices yet</p>
+            <Activity className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
+            <p className="mt-3 text-sm font-semibold text-slate-700">No counting devices yet</p>
             <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
               Until one is registered, the ingest endpoints reject every request — nothing can
               write footfall without a key.
@@ -315,12 +337,21 @@ export default function AnalyticsDevicesPage() {
       ) : (
         <div className="space-y-2">
           {devices.map((d) => (
-            <Card key={d.id} className={d.isActive ? "" : "opacity-60"}>
+            <Card
+              key={d.id}
+              className={`border-l-4 ${
+                !d.isActive
+                  ? "border-l-red-500 opacity-70"
+                  : d.online
+                    ? "border-l-green-600"
+                    : "border-l-amber-500"
+              }`}
+            >
               <CardContent className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-slate-900">{d.label}</span>
+                      <span className="font-semibold text-slate-900">{d.label}</span>
                       {d.isActive ? (
                         <Badge variant={d.online ? "success" : "warning"}>
                           {d.online ? "Online" : "No heartbeat"}
@@ -329,8 +360,8 @@ export default function AnalyticsDevicesPage() {
                         <Badge variant="danger">Revoked</Badge>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {storeName(d.storeId)} · {d.agentId} ·{" "}
+                    <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                      {storeName(d.storeId)} · <span className="font-mono text-slate-700">{d.agentId}</span> ·{" "}
                       {d.lastSeenAt
                         ? `last seen ${formatDistanceToNow(new Date(d.lastSeenAt), { addSuffix: true })}`
                         : "never seen"}
@@ -340,29 +371,33 @@ export default function AnalyticsDevicesPage() {
                   {editable && (
                     <div className="flex shrink-0 gap-2">
                       <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         onClick={() => rotate(d)}
                         disabled={busyId === d.id}
                         title="Issue a new key. The old one stops working immediately."
+                        className="min-h-[44px] sm:min-h-[36px]"
                       >
-                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                         Rotate
                       </Button>
                       <Button
+                        type="button"
                         size="sm"
                         variant={d.isActive ? "destructive" : "outline"}
                         onClick={() => setActive(d, !d.isActive)}
                         disabled={busyId === d.id}
+                        className="min-h-[44px] sm:min-h-[36px]"
                       >
                         {d.isActive ? (
                           <>
-                            <ShieldOff className="mr-1.5 h-3.5 w-3.5" />
+                            <ShieldOff className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                             Revoke
                           </>
                         ) : (
                           <>
-                            <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                            <ShieldCheck className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                             Restore
                           </>
                         )}

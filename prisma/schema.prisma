@@ -90,14 +90,15 @@ model Permission {
 }
 
 model Role {
-  id          String   @id @default(cuid())
-  key         String   @unique // "ADMIN" — stable identifier
-  name        String // "Administrator" — editable display name
-  description String?
-  isSystem    Boolean  @default(false) // system roles cannot be deleted or renamed
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(cuid())
+  key            String   @unique // "ADMIN" — stable identifier
+  name           String // "Administrator" — editable display name
+  description    String?
+  isSystem       Boolean  @default(false) // system roles cannot be deleted or renamed
+  isActive       Boolean  @default(true)
+  hierarchyLevel Int      @default(3) // 1 = Admin, 2 = Manager, 3 = Executor
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   users       User[]
   permissions RolePermission[]
@@ -255,8 +256,9 @@ model Store {
   // stores with different GSTINs need a TAX INVOICE, movement inside one store needs only a
   // DELIVERY CHALLAN. Nullable because every existing row predates them; P14 refuses an
   // inter-store transfer while either is missing rather than guessing.
-  gstin         String? // 15 characters, e.g. 29ABCDE1234F1Z5
-  stateCode     String? // first two digits of the GSTIN, e.g. "29" — Karnataka
+  gstin              String? // 15 characters, e.g. 29ABCDE1234F1Z5
+  stateCode          String? // first two digits of the GSTIN, e.g. "29" — Karnataka
+  zohoOrganizationId String? // Optional per-store Zoho org ID (BCH vs BCC)
   // The prefix this store's sales invoices carry: "BCH/", "BCC/". Unique because two stores
   // claiming one prefix would make `storeIdForInvoice()` ambiguous.
   //
@@ -498,8 +500,10 @@ model User {
   approvalRequestedDeliveries Delivery[]        @relation("DeliveryApprovalRequestedBy")
   approvedDeliveries          Delivery[]        @relation("DeliveryApprovedBy")
   rejectedInboundShipments    InboundShipment[] @relation("InboundRejectedBy")
-  approvalEventsActed         ApprovalEvent[]   @relation("ApprovalEventActor")
-  approvalEventsJudged        ApprovalEvent[]   @relation("ApprovalEventApprover")
+  approvalEventsActed         ApprovalEvent[]         @relation("ApprovalEventActor")
+  approvalEventsJudged        ApprovalEvent[]         @relation("ApprovalEventApprover")
+  helpRequestsRequested       SupervisorHelpRequest[] @relation("HelpRequester")
+  helpRequestsResolved        SupervisorHelpRequest[] @relation("HelpResolver")
 
   @@index([roleId])
 }
@@ -4236,4 +4240,31 @@ model PoExtractionItem {
 
   @@index([extractionId])
   @@index([productId])
+}
+
+// ─── Q6 / M5: Supervisor Help Request & Screen/Voice Capture ─────────────────
+
+model SupervisorHelpRequest {
+  id             String    @id @default(cuid())
+  moduleKey      String // "transfers" | "stock_counts" | "inbound" | "purchase_orders" | "deliveries"
+  recordId       String
+  recordRef      String?
+  storeId        String?
+  warehouseId    String?
+  requesterId    String
+  requester      User      @relation("HelpRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  reason         String
+  screenshotUrl  String?
+  audioUrl       String?
+  status         String    @default("OPEN") // "OPEN" | "OVERRIDDEN" | "RESOLVED" | "DISMISSED"
+  resolvedById   String?
+  resolvedBy     User?     @relation("HelpResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolutionNote String?
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([moduleKey, recordId])
+  @@index([status, createdAt])
+  @@map("supervisor_help_requests")
 }

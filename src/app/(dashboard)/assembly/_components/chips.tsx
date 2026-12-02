@@ -5,11 +5,11 @@ import { deliveryDayLabel, HOLD_ISSUE_LABEL, type HoldIssue, type ReservedFor } 
 /** "85% · Semi-built" chip, or a muted "Level not set" for a product nobody has decided yet. */
 export function LevelChip({ level }: { level: string | null | undefined }) {
   return level ? (
-    <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-indigo-100">
+    <span className="inline-flex items-center whitespace-nowrap rounded bg-[#e9f1ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#1852ba] ring-1 ring-[#d6e4ff]">
       {assemblyLevelLabel(level)}
     </span>
   ) : (
-    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+    <span className="inline-flex items-center whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
       Level not set
     </span>
   );
@@ -20,7 +20,7 @@ export function StarChip({ reservedFor }: { reservedFor: ReservedFor | null | un
   if (!reservedFor) return null;
   return (
     <span
-      className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200"
       title={`Priority for ${reservedFor.invoiceNo}`}
     >
       <Star className="h-3 w-3 fill-amber-500 text-amber-500" aria-hidden />
@@ -35,7 +35,7 @@ export function HoldIssueChip({ issue, legacyReason }: { issue: HoldIssue | null
   if (!text) return null;
   return (
     <span
-      className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
+      className={`inline-flex items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${
         issue === "CYCLE"
           ? "bg-red-50 text-red-700 ring-red-100"
           : issue === "WORKFLOOR"

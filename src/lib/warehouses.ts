@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
+import { listStores } from "@/lib/stores";
 
 const log = createLogger("warehouses");
 
@@ -48,6 +49,7 @@ let cache: WarehouseRef[] | null = null;
 /** All active warehouses, ordered as the pickers show them. */
 export async function listWarehouses(): Promise<WarehouseRef[]> {
   if (cache) return cache;
+  await listStores();
   cache = await prisma.warehouse.findMany({
     where: { isActive: true },
     // The store's GSTIN and state code ride along so P14's document derivation — TAX INVOICE
@@ -72,7 +74,13 @@ export async function listWarehouses(): Promise<WarehouseRef[]> {
 /** One warehouse by its stable code ("BCH_WAREHOUSE"), or null. */
 export async function warehouseByCode(code: string): Promise<WarehouseRef | null> {
   const all = await listWarehouses();
-  return all.find((w) => w.code === code) ?? null;
+  const upper = code.toUpperCase();
+  return (
+    all.find((w) => w.code === upper) ??
+    (upper === "BCH_FLOOR" ? all.find((w) => w.code === "BCH_STORE") : null) ??
+    (upper === "BCC_FLOOR" ? all.find((w) => w.code === "BCC_STORE") : null) ??
+    null
+  );
 }
 
 /** One warehouse by id, or null. */

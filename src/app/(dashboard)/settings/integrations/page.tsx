@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft, CheckCircle2, XCircle,
+  CheckCircle2, XCircle,
   Loader2, Clock,
   ChevronDown, ChevronUp,
   BookOpen, Store, Boxes, Contact,
@@ -13,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 
@@ -130,47 +130,43 @@ export default function ZohoSettingsPage() {
   // the admin find them again. The secret is never sent — the field stays blank and means
   // "keep the stored one" unless something is typed.
   async function fetchPosStatus() {
-    try {
-      const d = await (await fetch("/api/integrations/ZAKYA_POS/status")).json();
-      if (d.success) {
-        setPosStatus(d.data);
-        setPosForm((f) => ({
-          ...f,
-          clientId: d.data.clientId || "",
-          orgId: d.data.organizationId || "",
-          orgName: d.data.organizationName || "",
-        }));
-      }
-    } catch { /* the card renders as not-connected; nothing else to do */ }
+    const { data } = await apiTry<ZohoStatus>("/api/integrations/ZAKYA_POS/status");
+    if (data) {
+      setPosStatus(data);
+      setPosForm((f) => ({
+        ...f,
+        clientId: data.clientId || "",
+        orgId: data.organizationId || "",
+        orgName: data.organizationName || "",
+      }));
+    }
   }
 
   async function fetchInvStatus() {
-    try {
-      const d = await (await fetch("/api/integrations/ZOHO_INVENTORY/status")).json();
-      if (d.success) {
-        setInvStatus(d.data);
-        setInvForm((f) => ({
-          ...f,
-          clientId: d.data.clientId || "",
-          orgId: d.data.organizationId || "",
-          orgName: d.data.organizationName || "",
-        }));
-      }
-    } catch { /* as above */ }
+    const { data } = await apiTry<ZohoStatus>("/api/integrations/ZOHO_INVENTORY/status");
+    if (data) {
+      setInvStatus(data);
+      setInvForm((f) => ({
+        ...f,
+        clientId: data.clientId || "",
+        orgId: data.organizationId || "",
+        orgName: data.organizationName || "",
+      }));
+    }
   }
 
   async function fetchStatus() {
     try {
-      const res = await fetch("/api/integrations/ZOHO_BOOKS/status");
-      const data = await res.json();
-      if (data.success) {
-        setStatus(data.data);
-        setClientId(data.data.clientId || "");
-        setOrgId(data.data.organizationId || "");
-        setOrgName(data.data.organizationName || "");
+      const { data } = await apiTry<ZohoStatus>("/api/integrations/ZOHO_BOOKS/status");
+      if (data) {
+        setStatus(data);
+        setClientId(data.clientId || "");
+        setOrgId(data.organizationId || "");
+        setOrgName(data.organizationName || "");
       }
-    } catch { /* ignore */ }
-    finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   /**
@@ -184,31 +180,23 @@ export default function ZohoSettingsPage() {
     provider: "ZOHO_BOOKS" | "ZAKYA_POS" | "ZOHO_INVENTORY",
     details: { clientId: string; clientSecret: string; orgId: string; orgName: string },
   ): Promise<string | null> {
-    try {
-      const res = await fetch(`/api/integrations/${provider}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clientId: details.clientId,
-          // Omit rather than send "" — the API reads a blank as "keep the stored secret".
-          ...(details.clientSecret ? { clientSecret: details.clientSecret } : {}),
-          organizationId: details.orgId,
-          organizationName: details.orgName,
-        }),
-      });
-      const data = await res.json();
-      return data.success ? null : (data.error || "Could not save");
-    } catch {
-      return "Network error while saving";
-    }
+    const { error: saveErr } = await apiTry(`/api/integrations/${provider}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientId: details.clientId,
+        // Omit rather than send "" — the API reads a blank as "keep the stored secret".
+        ...(details.clientSecret ? { clientSecret: details.clientSecret } : {}),
+        organizationId: details.orgId,
+        organizationName: details.orgName,
+      }),
+    });
+    return saveErr || null;
   }
 
   async function fetchLogs() {
-    try {
-      const res = await fetch("/api/zoho/sync/logs?limit=10");
-      const data = await res.json();
-      if (data.success) setLogs(data.data);
-    } catch { /* ignore */ }
+    const { data } = await apiTry<SyncLogEntry[]>("/api/zoho/sync/logs?limit=10");
+    if (data) setLogs(data);
   }
 
   async function handleConnect(e: React.FormEvent) {
@@ -216,31 +204,31 @@ export default function ZohoSettingsPage() {
     setConnecting(true);
     setError("");
     try {
-      const res = await fetch("/api/integrations/ZOHO_BOOKS/connect", {
+      const { error: connErr } = await apiTry("/api/integrations/ZOHO_BOOKS/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clientId, clientSecret, grantToken, organizationId: orgId, organizationName: orgName }),
       });
-      const data = await res.json();
-      if (data.success) {
+      if (!connErr) {
         await fetchStatus();
         setClientId(""); setClientSecret(""); setGrantToken("");
       } else {
-        setError(data.error || "Connection failed");
+        setError(connErr || "Connection failed");
       }
-    } catch { setError("Network error"); }
-    finally { setConnecting(false); }
+    } finally {
+      setConnecting(false);
+    }
   }
 
   async function handleDisconnect() {
-    try {
-      await fetch("/api/integrations/ZOHO_BOOKS/disconnect", { method: "POST" });
+    const { error: discErr } = await apiTry("/api/integrations/ZOHO_BOOKS/disconnect", { method: "POST" });
+    if (!discErr) {
       // Re-read rather than setStatus({ connected: false }): disconnect clears only the
       // tokens, so the client id and organisation details are still there and must stay
       // on screen. Blanking the status locally is what made it look like they were lost.
       await fetchStatus();
       setGrantToken("");
-    } catch { /* ignore */ }
+    }
   }
 
   async function handleConnectPos(e: React.FormEvent) {
@@ -248,7 +236,7 @@ export default function ZohoSettingsPage() {
     setConnectingPos(true);
     setPosError("");
     try {
-      const res = await fetch("/api/integrations/ZAKYA_POS/connect", {
+      const { error: connErr } = await apiTry("/api/integrations/ZAKYA_POS/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -256,27 +244,26 @@ export default function ZohoSettingsPage() {
           grantToken: posForm.grantToken, organizationId: posForm.orgId, organizationName: posForm.orgName,
         }),
       });
-      const data = await res.json();
-      if (data.success) {
-        const statusRes = await fetch("/api/integrations/ZAKYA_POS/status");
-        const statusData = await statusRes.json();
-        if (statusData.success) setPosStatus(statusData.data);
+      if (!connErr) {
+        const { data: statusData } = await apiTry<ZohoStatus>("/api/integrations/ZAKYA_POS/status");
+        if (statusData) setPosStatus(statusData);
         setPosForm({ clientId: "", clientSecret: "", grantToken: "", orgId: "", orgName: "" });
         setPosExpanded(false);
       } else {
-        setPosError(data.error || "Connection failed");
+        setPosError(connErr || "Connection failed");
       }
-    } catch { setPosError("Network error"); }
-    finally { setConnectingPos(false); }
+    } finally {
+      setConnectingPos(false);
+    }
   }
 
   async function handleDisconnectPos() {
-    try {
-      await fetch("/api/integrations/ZAKYA_POS/disconnect", { method: "POST" });
+    const { error: discErr } = await apiTry("/api/integrations/ZAKYA_POS/disconnect", { method: "POST" });
+    if (!discErr) {
       // Re-read: the saved credentials survive a disconnect and must stay on screen.
       await fetchPosStatus();
       setPosForm((f) => ({ ...f, grantToken: "" }));
-    } catch { /* ignore */ }
+    }
   }
 
   async function handleConnectInv(e: React.FormEvent) {
@@ -284,7 +271,7 @@ export default function ZohoSettingsPage() {
     setConnectingInv(true);
     setInvError("");
     try {
-      const res = await fetch("/api/integrations/ZOHO_INVENTORY/connect", {
+      const { error: connErr } = await apiTry("/api/integrations/ZOHO_INVENTORY/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -292,27 +279,26 @@ export default function ZohoSettingsPage() {
           grantToken: invForm.grantToken, organizationId: invForm.orgId, organizationName: invForm.orgName,
         }),
       });
-      const data = await res.json();
-      if (data.success) {
-        const statusRes = await fetch("/api/integrations/ZOHO_INVENTORY/status");
-        const statusData = await statusRes.json();
-        if (statusData.success) setInvStatus(statusData.data);
+      if (!connErr) {
+        const { data: statusData } = await apiTry<ZohoStatus>("/api/integrations/ZOHO_INVENTORY/status");
+        if (statusData) setInvStatus(statusData);
         setInvForm({ clientId: "", clientSecret: "", grantToken: "", orgId: "", orgName: "" });
         setInvExpanded(false);
       } else {
-        setInvError(data.error || "Connection failed");
+        setInvError(connErr || "Connection failed");
       }
-    } catch { setInvError("Network error"); }
-    finally { setConnectingInv(false); }
+    } finally {
+      setConnectingInv(false);
+    }
   }
 
   async function handleDisconnectInv() {
-    try {
-      await fetch("/api/integrations/ZOHO_INVENTORY/disconnect", { method: "POST" });
+    const { error: discErr } = await apiTry("/api/integrations/ZOHO_INVENTORY/disconnect", { method: "POST" });
+    if (!discErr) {
       // Re-read: the saved credentials survive a disconnect and must stay on screen.
       await fetchInvStatus();
       setInvForm((f) => ({ ...f, grantToken: "" }));
-    } catch { /* ignore */ }
+    }
   }
 
   // Helper to render a connect form
@@ -330,48 +316,87 @@ export default function ZohoSettingsPage() {
     isSaving = false,
   ) {
     return (
-      <form onSubmit={onSubmit} className="mt-2 space-y-2">
+      <form onSubmit={onSubmit} className="mt-3 pt-3 border-t border-slate-100 space-y-2.5">
         {formError && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-2">
+          <div className="bg-red-50 border border-red-200 rounded-lg p-2.5">
             <p className="text-xs text-red-700">{formError}</p>
           </div>
         )}
         <div>
-          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Client ID *</label>
-          <Input placeholder="1000.XXXX..." value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} className="h-8 text-xs" />
+          <label className="block text-[11px] font-medium text-slate-600 mb-1">Client ID *</label>
+          <Input
+            placeholder="1000.XXXX..."
+            value={form.clientId}
+            onChange={(e) => setForm({ ...form, clientId: e.target.value })}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="min-h-[44px] sm:min-h-[38px] text-xs font-mono"
+          />
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
+          <label className="block text-[11px] font-medium text-slate-600 mb-1">
             Client Secret {hasSavedSecret ? "" : "*"}
           </label>
-          <Input type="password" placeholder={hasSavedSecret ? "Saved — leave blank to keep" : "XXXX..."} value={form.clientSecret} onChange={(e) => setForm({ ...form, clientSecret: e.target.value })} className="h-8 text-xs" />
+          <Input
+            type="password"
+            placeholder={hasSavedSecret ? "Saved — leave blank to keep" : "XXXX..."}
+            value={form.clientSecret}
+            onChange={(e) => setForm({ ...form, clientSecret: e.target.value })}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="min-h-[44px] sm:min-h-[38px] text-xs font-mono"
+          />
           {hasSavedSecret && (
             <p className="text-[11px] text-slate-400 mt-0.5">A secret is stored. Type a new one only to replace it.</p>
           )}
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Grant Token *</label>
-          <Input type="password" placeholder="1000.XXXX..." value={form.grantToken} onChange={(e) => setForm({ ...form, grantToken: e.target.value })} className="h-8 text-xs" />
+          <label className="block text-[11px] font-medium text-slate-600 mb-1">Grant Token *</label>
+          <Input
+            type="password"
+            placeholder="1000.XXXX..."
+            value={form.grantToken}
+            onChange={(e) => setForm({ ...form, grantToken: e.target.value })}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="min-h-[44px] sm:min-h-[38px] text-xs font-mono"
+          />
           <p className="text-[11px] text-slate-400 mt-0.5">Expires in 2 min — paste quickly</p>
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Organization ID</label>
-          <Input placeholder="123456789" value={form.orgId} onChange={(e) => setForm({ ...form, orgId: e.target.value })} className="h-8 text-xs tabular-nums" />
+          <label className="block text-[11px] font-medium text-slate-600 mb-1">Organization ID</label>
+          <Input
+            placeholder="123456789"
+            value={form.orgId}
+            onChange={(e) => setForm({ ...form, orgId: e.target.value })}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="min-h-[44px] sm:min-h-[38px] text-xs font-mono tabular-nums"
+          />
         </div>
         <div>
-          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Organization Name</label>
-          <Input placeholder="My Bike Store" value={form.orgName} onChange={(e) => setForm({ ...form, orgName: e.target.value })} className="h-8 text-xs" />
+          <label className="block text-[11px] font-medium text-slate-600 mb-1">Organization Name</label>
+          <Input
+            placeholder="My Bike Store"
+            value={form.orgName}
+            onChange={(e) => setForm({ ...form, orgName: e.target.value })}
+            className="min-h-[44px] sm:min-h-[38px] text-xs"
+          />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2 pt-1">
           {onSave && (
-            <Button type="button" variant="outline" onClick={onSave} disabled={!form.clientId || (!form.clientSecret && !hasSavedSecret) || isSaving} className="flex-1 min-h-[48px] text-sm focus-ring">
+            <Button type="button" variant="outline" onClick={onSave} disabled={!form.clientId || (!form.clientSecret && !hasSavedSecret) || isSaving} className="flex-1 min-h-[44px] text-xs font-semibold focus-ring">
               {isSaving ? "Saving..." : "Save details"}
             </Button>
           )}
           {/* The secret is only required when none is stored. Once saved, reconnecting needs
               a fresh grant token and nothing else — Zoho will not reissue a refresh token for
               a spent grant, so that step can never be removed. */}
-          <Button type="submit" disabled={!form.clientId || (!form.clientSecret && !hasSavedSecret) || !form.grantToken || isConnecting} className="flex-1 min-h-[48px] bg-green-600 hover:bg-green-700 text-sm focus-ring">
+          <Button type="submit" disabled={!form.clientId || (!form.clientSecret && !hasSavedSecret) || !form.grantToken || isConnecting} className="flex-1 min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold focus-ring">
             {isConnecting ? "Connecting..." : `Connect to ${label}`}
           </Button>
         </div>
@@ -380,211 +405,226 @@ export default function ZohoSettingsPage() {
   }
 
   return (
-    <div>
-      <div className="flex items-center gap-2 mb-4">
-        <Link href="/more" aria-label="Back" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div>
-          <h1 className="text-lg font-bold text-slate-900">Zoho Settings</h1>
-          <p className="text-xs text-slate-500">Manage Zoho connections</p>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <WorkbenchHeader
+        backHref="/settings"
+        backLabel="Settings"
+        eyebrow="External Systems"
+        title="Integrations"
+        subtitle="Zoho Books, Zakya POS, Zoho Inventory, and Google Contacts connections"
+      />
 
       {loading ? (
         <SkeletonList count={3} />
       ) : (
         <>
           {/* 3-Source Connection Cards */}
-          <h2 className="text-sm font-semibold text-slate-900 mb-2">Connections</h2>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 mb-4">
-            {/* Zoho Books Card */}
-            <Card className={`border ${status?.connected ? "border-green-200 bg-green-50" : "border-slate-200"}`}>
-              <CardContent className="p-3">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="h-5 w-5 text-slate-500 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">Zoho Books</p>
-                    <p className="text-[11px] text-slate-500">Bills & Vendors</p>
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-[0.04em] text-slate-600 mb-2.5">Connections</h2>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              {/* Zoho Books Card */}
+              <Card className={`border-l-4 ${status?.connected ? "border-l-green-600" : "border-l-slate-300"}`}>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2.5">
+                    <BookOpen className="h-5 w-5 text-slate-600 shrink-0" aria-hidden="true" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-slate-900">Zoho Books</p>
+                      <p className="text-[11px] text-slate-500">Bills &amp; Vendors</p>
+                    </div>
+                    <Badge variant={status?.connected ? "success" : "danger"} className="text-[11px] shrink-0">
+                      {status?.connected ? "Connected" : "Not connected"}
+                    </Badge>
                   </div>
-                  <Badge variant={status?.connected ? "success" : "danger"} className="text-[11px] shrink-0">
-                    {status?.connected ? "Connected" : "Not connected"}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-2 mt-1.5">
-                  {status?.connected ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" />
-                  ) : (
-                    <XCircle className="h-3.5 w-3.5 text-red-500 shrink-0" />
-                  )}
-                  <span className="text-[11px] text-slate-500 tabular-nums">1000 calls/day</span>
-                  {status?.connected && status.lastSyncAt && (
-                    <>
-                      <span className="text-[11px] text-slate-300">|</span>
-                      <span className="text-[11px] text-slate-500 tabular-nums">
-                        Last sync: {new Date(status.lastSyncAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                      </span>
-                    </>
-                  )}
-                </div>
-                <TokenRefusedNotice status={status} />
-                {status?.connected ? (
-                  <button onClick={handleDisconnect} className="mt-2 w-full min-h-[48px] flex items-center justify-center rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 font-medium focus-ring">
-                    Disconnect
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => setBooksExpanded(!booksExpanded)}
-                      className="mt-2 flex items-center gap-1 text-sm text-green-700 hover:text-green-800 font-medium focus-ring rounded-lg"
-                    >
-                      Connect {booksExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </button>
-                    {booksExpanded && (
-                      <form onSubmit={handleConnect} className="mt-2 space-y-2">
-                        {error && (
-                          <div className="bg-red-50 border border-red-200 rounded-lg p-2">
-                            <p className="text-xs text-red-700">{error}</p>
-                          </div>
-                        )}
-                        <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Client ID *</label>
-                          <Input placeholder="1000.XXXX..." value={clientId} onChange={(e) => setClientId(e.target.value)} className="h-8 text-xs" />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Client Secret *</label>
-                          <Input type="password" placeholder="XXXX..." value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} className="h-8 text-xs" />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Grant Token *</label>
-                          <Input type="password" placeholder="1000.XXXX..." value={grantToken} onChange={(e) => setGrantToken(e.target.value)} className="h-8 text-xs" />
-                          <p className="text-[11px] text-slate-400 mt-0.5">Expires in 2 min — paste quickly</p>
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Organization ID</label>
-                          <Input placeholder="123456789" value={orgId} onChange={(e) => setOrgId(e.target.value)} className="h-8 text-xs tabular-nums" />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-0.5">Organization Name</label>
-                          <Input placeholder="My Bike Store" value={orgName} onChange={(e) => setOrgName(e.target.value)} className="h-8 text-xs" />
-                        </div>
-                        <Button type="submit" disabled={!clientId || !clientSecret || !grantToken || connecting} className="w-full min-h-[48px] bg-green-600 hover:bg-green-700 text-sm focus-ring">
-                          {connecting ? "Connecting..." : "Connect to Zoho Books"}
-                        </Button>
-                      </form>
+                  <div className="flex items-center gap-2 mt-2 flex-wrap">
+                    {status?.connected ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <XCircle className="h-3.5 w-3.5 text-red-500 shrink-0" aria-hidden="true" />
                     )}
-                  </>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Zakya POS Card */}
-            <Card className={`border ${posStatus?.connected ? "border-green-200 bg-green-50" : "border-slate-200"}`}>
-              <CardContent className="p-3">
-                <div className="flex items-center gap-2">
-                  <Store className="h-5 w-5 text-slate-500 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">Zakya POS</p>
-                    <p className="text-[11px] text-slate-500">Sales & Invoices</p>
+                    <span className="text-[11px] text-slate-500 tabular-nums">1000 calls/day</span>
+                    {status?.connected && status.lastSyncAt && (
+                      <>
+                        <span className="text-[11px] text-slate-300">|</span>
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          Last sync: {new Date(status.lastSyncAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                        </span>
+                      </>
+                    )}
                   </div>
-                  <Badge variant={posStatus?.connected ? "success" : "danger"} className="text-[11px] shrink-0">
-                    {posStatus?.connected ? "Connected" : "Not connected"}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-2 mt-1.5">
+                  <TokenRefusedNotice status={status} />
+                  {status?.connected ? (
+                    <button
+                      type="button"
+                      onClick={handleDisconnect}
+                      className="mt-3 w-full min-h-[44px] flex items-center justify-center rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors focus-ring"
+                    >
+                      Disconnect
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setBooksExpanded(!booksExpanded)}
+                        className="mt-2.5 min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs text-slate-900 hover:underline font-semibold focus-ring rounded-lg"
+                      >
+                        Connect {booksExpanded ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
+                      </button>
+                      {booksExpanded && (
+                        <form onSubmit={handleConnect} className="mt-3 pt-3 border-t border-slate-100 space-y-2.5">
+                          {error && (
+                            <div className="bg-red-50 border border-red-200 rounded-lg p-2.5">
+                              <p className="text-xs text-red-700">{error}</p>
+                            </div>
+                          )}
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-600 mb-1">Client ID *</label>
+                            <Input placeholder="1000.XXXX..." value={clientId} onChange={(e) => setClientId(e.target.value)} autoCorrect="off" autoCapitalize="none" spellCheck={false} className="min-h-[44px] sm:min-h-[38px] text-xs font-mono" />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-600 mb-1">Client Secret *</label>
+                            <Input type="password" placeholder="XXXX..." value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} autoCorrect="off" autoCapitalize="none" spellCheck={false} className="min-h-[44px] sm:min-h-[38px] text-xs font-mono" />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-600 mb-1">Grant Token *</label>
+                            <Input type="password" placeholder="1000.XXXX..." value={grantToken} onChange={(e) => setGrantToken(e.target.value)} autoCorrect="off" autoCapitalize="none" spellCheck={false} className="min-h-[44px] sm:min-h-[38px] text-xs font-mono" />
+                            <p className="text-[11px] text-slate-400 mt-0.5">Expires in 2 min — paste quickly</p>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-600 mb-1">Organization ID</label>
+                            <Input placeholder="123456789" value={orgId} onChange={(e) => setOrgId(e.target.value)} autoCorrect="off" autoCapitalize="none" spellCheck={false} className="min-h-[44px] sm:min-h-[38px] text-xs font-mono tabular-nums" />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-slate-600 mb-1">Organization Name</label>
+                            <Input placeholder="My Bike Store" value={orgName} onChange={(e) => setOrgName(e.target.value)} className="min-h-[44px] sm:min-h-[38px] text-xs" />
+                          </div>
+                          <Button type="submit" disabled={!clientId || !clientSecret || !grantToken || connecting} className="w-full min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white text-xs font-semibold focus-ring">
+                            {connecting ? "Connecting..." : "Connect to Zoho Books"}
+                          </Button>
+                        </form>
+                      )}
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Zakya POS Card */}
+              <Card className={`border-l-4 ${posStatus?.connected ? "border-l-green-600" : "border-l-slate-300"}`}>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2.5">
+                    <Store className="h-5 w-5 text-slate-600 shrink-0" aria-hidden="true" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-slate-900">Zakya POS</p>
+                      <p className="text-[11px] text-slate-500">Sales &amp; Invoices</p>
+                    </div>
+                    <Badge variant={posStatus?.connected ? "success" : "danger"} className="text-[11px] shrink-0">
+                      {posStatus?.connected ? "Connected" : "Not connected"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2 mt-2 flex-wrap">
+                    {posStatus?.connected ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <XCircle className="h-3.5 w-3.5 text-red-500 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="text-[11px] text-slate-500 tabular-nums">2500 calls/day</span>
+                    {posStatus?.connected && posStatus.lastSyncAt && (
+                      <>
+                        <span className="text-[11px] text-slate-300">|</span>
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          Last sync: {new Date(posStatus.lastSyncAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <TokenRefusedNotice status={posStatus} />
                   {posStatus?.connected ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" />
+                    <button
+                      type="button"
+                      onClick={handleDisconnectPos}
+                      className="mt-3 w-full min-h-[44px] flex items-center justify-center rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors focus-ring"
+                    >
+                      Disconnect
+                    </button>
                   ) : (
-                    <XCircle className="h-3.5 w-3.5 text-red-500 shrink-0" />
-                  )}
-                  <span className="text-[11px] text-slate-500 tabular-nums">2500 calls/day</span>
-                  {posStatus?.connected && posStatus.lastSyncAt && (
                     <>
-                      <span className="text-[11px] text-slate-300">|</span>
-                      <span className="text-[11px] text-slate-500 tabular-nums">
-                        Last sync: {new Date(posStatus.lastSyncAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPosExpanded(!posExpanded)}
+                        className="mt-2.5 min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs text-slate-900 hover:underline font-semibold focus-ring rounded-lg"
+                      >
+                        Connect {posExpanded ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
+                      </button>
+                      {posExpanded && renderConnectForm(posForm, setPosForm, handleConnectPos, connectingPos, posError, "Zakya POS", Boolean(posStatus?.hasClientSecret), async () => {
+                        setSavingPos(true);
+                        const err = await saveDetails("ZAKYA_POS", posForm);
+                        setPosError(err || "");
+                        if (!err) { await fetchPosStatus(); setPosForm((f) => ({ ...f, clientSecret: "" })); }
+                        setSavingPos(false);
+                      }, savingPos)}
                     </>
                   )}
-                </div>
-                <TokenRefusedNotice status={posStatus} />
-                {posStatus?.connected ? (
-                  <button onClick={handleDisconnectPos} className="mt-2 w-full min-h-[48px] flex items-center justify-center rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 font-medium focus-ring">
-                    Disconnect
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => setPosExpanded(!posExpanded)}
-                      className="mt-2 flex items-center gap-1 text-sm text-green-700 hover:text-green-800 font-medium focus-ring rounded-lg"
-                    >
-                      Connect {posExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </button>
-                    {posExpanded && renderConnectForm(posForm, setPosForm, handleConnectPos, connectingPos, posError, "Zakya POS", Boolean(posStatus?.hasClientSecret), async () => {
-                      setSavingPos(true);
-                      const err = await saveDetails("ZAKYA_POS", posForm);
-                      setPosError(err || "");
-                      if (!err) { await fetchPosStatus(); setPosForm((f) => ({ ...f, clientSecret: "" })); }
-                      setSavingPos(false);
-                    }, savingPos)}
-                  </>
-                )}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
 
-            {/* Zoho Inventory Card */}
-            <Card className={`border ${invStatus?.connected ? "border-green-200 bg-green-50" : "border-slate-200"}`}>
-              <CardContent className="p-3">
-                <div className="flex items-center gap-2">
-                  <Boxes className="h-5 w-5 text-slate-500 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">Zoho Inventory</p>
-                    <p className="text-[11px] text-slate-500">Items & Stock</p>
+              {/* Zoho Inventory Card */}
+              <Card className={`border-l-4 ${invStatus?.connected ? "border-l-green-600" : "border-l-slate-300"}`}>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2.5">
+                    <Boxes className="h-5 w-5 text-slate-600 shrink-0" aria-hidden="true" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-slate-900">Zoho Inventory</p>
+                      <p className="text-[11px] text-slate-500">Items &amp; Stock</p>
+                    </div>
+                    <Badge variant={invStatus?.connected ? "success" : "danger"} className="text-[11px] shrink-0">
+                      {invStatus?.connected ? "Connected" : "Not connected"}
+                    </Badge>
                   </div>
-                  <Badge variant={invStatus?.connected ? "success" : "danger"} className="text-[11px] shrink-0">
-                    {invStatus?.connected ? "Connected" : "Not connected"}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-2 mt-1.5">
+                  <div className="flex items-center gap-2 mt-2 flex-wrap">
+                    {invStatus?.connected ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <XCircle className="h-3.5 w-3.5 text-red-500 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="text-[11px] text-slate-500 tabular-nums">1000 calls/day</span>
+                    {invStatus?.connected && invStatus.lastSyncAt && (
+                      <>
+                        <span className="text-[11px] text-slate-300">|</span>
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          Last sync: {new Date(invStatus.lastSyncAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <TokenRefusedNotice status={invStatus} />
                   {invStatus?.connected ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" />
+                    <button
+                      type="button"
+                      onClick={handleDisconnectInv}
+                      className="mt-3 w-full min-h-[44px] flex items-center justify-center rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors focus-ring"
+                    >
+                      Disconnect
+                    </button>
                   ) : (
-                    <XCircle className="h-3.5 w-3.5 text-red-500 shrink-0" />
-                  )}
-                  <span className="text-[11px] text-slate-500 tabular-nums">1000 calls/day</span>
-                  {invStatus?.connected && invStatus.lastSyncAt && (
                     <>
-                      <span className="text-[11px] text-slate-300">|</span>
-                      <span className="text-[11px] text-slate-500 tabular-nums">
-                        Last sync: {new Date(invStatus.lastSyncAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setInvExpanded(!invExpanded)}
+                        className="mt-2.5 min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 text-xs text-slate-900 hover:underline font-semibold focus-ring rounded-lg"
+                      >
+                        Connect {invExpanded ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
+                      </button>
+                      {invExpanded && renderConnectForm(invForm, setInvForm, handleConnectInv, connectingInv, invError, "Zoho Inventory", Boolean(invStatus?.hasClientSecret), async () => {
+                        setSavingInv(true);
+                        const err = await saveDetails("ZOHO_INVENTORY", invForm);
+                        setInvError(err || "");
+                        if (!err) { await fetchInvStatus(); setInvForm((f) => ({ ...f, clientSecret: "" })); }
+                        setSavingInv(false);
+                      }, savingInv)}
                     </>
                   )}
-                </div>
-                <TokenRefusedNotice status={invStatus} />
-                {invStatus?.connected ? (
-                  <button onClick={handleDisconnectInv} className="mt-2 w-full min-h-[48px] flex items-center justify-center rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 font-medium focus-ring">
-                    Disconnect
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => setInvExpanded(!invExpanded)}
-                      className="mt-2 flex items-center gap-1 text-sm text-green-700 hover:text-green-800 font-medium focus-ring rounded-lg"
-                    >
-                      Connect {invExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </button>
-                    {invExpanded && renderConnectForm(invForm, setInvForm, handleConnectInv, connectingInv, invError, "Zoho Inventory", Boolean(invStatus?.hasClientSecret), async () => {
-                      setSavingInv(true);
-                      const err = await saveDetails("ZOHO_INVENTORY", invForm);
-                      setInvError(err || "");
-                      if (!err) { await fetchInvStatus(); setInvForm((f) => ({ ...f, clientSecret: "" })); }
-                      setSavingInv(false);
-                    }, savingInv)}
-                  </>
-                )}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </div>
           </div>
 
           {/* Books-specific sections — only when Books is connected. The manual pull card
@@ -723,60 +763,62 @@ function GoogleContactsCard() {
   const connected = !!status?.connected;
 
   return (
-    <Card className={`mt-4 border ${connected ? "border-green-200 bg-green-50" : "border-slate-200"}`}>
-      <CardContent className="p-3 space-y-2">
-        <div className="flex items-center gap-2">
-          <Contact className="h-5 w-5 text-slate-500 shrink-0" />
+    <Card className={`border-l-4 ${connected ? "border-l-green-600" : "border-l-slate-300"}`}>
+      <CardContent className="p-4 space-y-2.5">
+        <div className="flex items-center gap-2.5">
+          <Contact className="h-5 w-5 text-slate-600 shrink-0" aria-hidden="true" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-slate-900">Google Contacts</p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-sm font-bold text-slate-900">Google Contacts</p>
+            <p className="text-xs text-slate-500">
               Customers synced from /customers land in the shop&apos;s Google account, so every
               signed-in phone has them.
             </p>
           </div>
           {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+            <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-hidden="true" />
           ) : connected ? (
-            <Badge variant="success" className="text-[11px]">
-              <CheckCircle2 className="h-3 w-3 mr-1" /> Connected
+            <Badge variant="success" className="text-[11px] shrink-0">
+              <CheckCircle2 className="h-3 w-3 mr-1" aria-hidden="true" /> Connected
             </Badge>
           ) : (
-            <Badge variant="default" className="text-[11px]">
-              <XCircle className="h-3 w-3 mr-1" /> Not connected
+            <Badge variant="default" className="text-[11px] shrink-0">
+              <XCircle className="h-3 w-3 mr-1" aria-hidden="true" /> Not connected
             </Badge>
           )}
         </div>
 
         {connected && (
-          <p className="text-[11px] text-slate-600">
+          <p className="text-xs text-slate-600 tabular-nums">
             Account: {status?.accountEmail || "—"}
             {status?.lastSyncAt && ` · last sync ${new Date(status.lastSyncAt).toLocaleString("en-IN")}`}
           </p>
         )}
 
         {status?.lastAuthErrorAt && (
-          <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">
+          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 tabular-nums">
             Google refused the token on {new Date(status.lastAuthErrorAt).toLocaleDateString("en-IN")} —
             reconnect. Syncs will do nothing until you do.
           </p>
         )}
 
-        {flash && <p className="text-[11px] text-green-700">{flash}</p>}
-        {error && <p className="text-[11px] text-red-700 font-medium">{error}</p>}
+        {flash && <p className="text-xs text-green-700 font-medium">{flash}</p>}
+        {error && <p className="text-xs text-red-700 font-medium">{error}</p>}
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="text-[11px] font-medium text-slate-600 flex items-center gap-1 focus-ring rounded"
+            className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold text-slate-700 hover:text-slate-900 flex items-center gap-1 focus-ring rounded-lg"
           >
-            {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            {expanded ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
             {connected ? "Change credentials" : "Set up"}
           </button>
           {connected && (
             <button
+              type="button"
               onClick={disconnect}
               disabled={busy}
-              className="text-[11px] font-medium text-red-600 disabled:opacity-50 focus-ring rounded"
+              className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold text-red-700 hover:underline disabled:opacity-50 focus-ring rounded-lg"
             >
               Disconnect
             </button>
@@ -784,29 +826,48 @@ function GoogleContactsCard() {
         </div>
 
         {expanded && (
-          <div className="space-y-2 pt-1">
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
             <Input
               value={form.clientId}
               onChange={(e) => setForm({ ...form, clientId: e.target.value })}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="OAuth client ID"
+              className="min-h-[44px] sm:min-h-[38px] font-mono text-xs"
             />
             <Input
               type="password"
               value={form.clientSecret}
               onChange={(e) => setForm({ ...form, clientSecret: e.target.value })}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder={status?.hasClientSecret ? "Client secret (leave blank to keep)" : "OAuth client secret"}
+              className="min-h-[44px] sm:min-h-[38px] font-mono text-xs"
             />
             <Input
               value={form.accountEmail}
               onChange={(e) => setForm({ ...form, accountEmail: e.target.value })}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="Shop Google account (label only, optional)"
+              className="min-h-[44px] sm:min-h-[38px] text-xs"
             />
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[11px] text-slate-500 break-all">
               Redirect URI in the Cloud Console must be exactly{" "}
-              <code>{typeof window === "undefined" ? "" : window.location.origin}/api/integrations/google-contacts/callback</code>
+              <code className="bg-slate-100 px-1 py-0.5 rounded font-mono text-[10px]">
+                {typeof window === "undefined" ? "" : window.location.origin}/api/integrations/google-contacts/callback
+              </code>
             </p>
-            <Button onClick={connect} disabled={busy || !form.clientId.trim()} className="w-full">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            <Button
+              type="button"
+              onClick={connect}
+              disabled={busy || !form.clientId.trim()}
+              className="w-full min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" aria-hidden="true" /> : null}
               {connected ? "Reconnect Google" : "Connect Google"}
             </Button>
           </div>
@@ -824,10 +885,11 @@ function CleanupSection() {
   async function loadPreview() {
     setLoading(true);
     try {
-      const res = await fetch("/api/inventory/cleanup").then((r) => r.json());
-      if (res.success) setPreview(res.data.wouldDelete);
-    } catch { /* ignore */ }
-    setLoading(false);
+      const { data } = await apiTry<{ wouldDelete: { transactions: number; verifiedTransactions: number; vendorBills: number; previews: number } }>("/api/inventory/cleanup");
+      if (data) setPreview(data.wouldDelete);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function runCleanup(reverse: boolean) {
@@ -838,21 +900,24 @@ function CleanupSection() {
     setLoading(true);
     setResult("");
     try {
-      const res = await fetch(`/api/inventory/cleanup?reverse=${reverse}`, { method: "DELETE" }).then((r) => r.json());
-      if (res.success) {
-        const d = res.data.deleted;
+      const { data, error: cleanupErr } = await apiTry<{
+        deleted: { transactions: number; vendorBills: number; previews: number; pullLogs: number };
+        reversed: boolean;
+        stockReversals: number;
+      }>(`/api/inventory/cleanup?reverse=${reverse}`, { method: "DELETE" });
+      if (data) {
+        const d = data.deleted;
         setResult(
           `Deleted ${d.transactions} transactions, ${d.vendorBills} bills, ${d.previews} previews, ${d.pullLogs} pull logs` +
-          (res.data.reversed ? ` | Reversed stock on ${res.data.stockReversals} items` : " | Stock kept as-is")
+          (data.reversed ? ` | Reversed stock on ${data.stockReversals} items` : " | Stock kept as-is")
         );
         setPreview(null);
       } else {
-        setResult(res.error || "Failed");
+        setResult(cleanupErr || "Failed");
       }
-    } catch (e) {
-      setResult(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   return (

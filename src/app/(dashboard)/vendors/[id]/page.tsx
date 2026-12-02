@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useCallback, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, Phone, MessageSquare, AlertCircle, Check, Loader2, Power, BookOpen } from "lucide-react";
+import { Phone, MessageSquare, AlertCircle, Check, Loader2, Power, BookOpen } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { WorkbenchHeader } from "@/components/ui/workbench";
 import { SkeletonList } from "@/components/ui/skeleton";
 import type { Vendor, PurchaseOrder, VendorBill, VendorCredit } from "@/types";
 import { usePermissions } from "@/lib/use-permissions";
@@ -123,165 +124,177 @@ export default function VendorDetailPage({ params }: { params: Promise<{ id: str
   ] as const;
 
   return (
-    <div>
+    <div className="space-y-4">
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 mb-3 text-xs text-red-700">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-xs text-red-700">
           {actionError}
-          <button onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
+          <button type="button" onClick={() => setActionError("")} className="ml-2 underline">dismiss</button>
         </div>
       )}
 
-      <div className="flex items-center gap-3 mb-4">
-        <Link href="/vendors" className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-bold text-slate-900 truncate">{vendor.name}</h1>
-          <p className="text-xs text-slate-500 tabular-nums truncate">{vendor.code}</p>
-        </div>
-        {canEditBalance ? (
-          <button
-            onClick={async () => {
-              const newStatus = !vendor.isActive;
-              if (!confirm(`Mark this vendor as ${newStatus ? "Active" : "Inactive"}?`)) return;
-              try {
-                await apiFetch(`/api/vendors/${id}`, { method: "PUT", json: { isActive: newStatus } });
-                setVendor({ ...vendor, isActive: newStatus });
-              } catch (e) {
-                log.warn("vendor status change failed", { vendorId: id, error: e instanceof Error ? e.message : String(e) });
-                setActionError(e instanceof Error ? e.message : "Could not change vendor status");
-              }
-            }}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
-              vendor.isActive
-                ? "bg-green-100 text-green-700 hover:bg-green-200"
-                : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-            }`}
-          >
-            <Power className="h-3 w-3" />
-            {vendor.isActive ? "Active" : "Inactive"}
-          </button>
-        ) : (
-          <Badge variant={vendor.isActive ? "success" : "default"}>
-            {vendor.isActive ? "Active" : "Inactive"}
-          </Badge>
-        )}
-      </div>
+      <WorkbenchHeader
+        backHref="/vendors"
+        backLabel="Vendors"
+        eyebrow={vendor.code}
+        title={vendor.name}
+        badge={
+          canEditBalance ? (
+            <button
+              type="button"
+              onClick={async () => {
+                const newStatus = !vendor.isActive;
+                if (!confirm(`Mark this vendor as ${newStatus ? "Active" : "Inactive"}?`)) return;
+                try {
+                  await apiFetch(`/api/vendors/${id}`, { method: "PUT", json: { isActive: newStatus } });
+                  setVendor({ ...vendor, isActive: newStatus });
+                } catch (e) {
+                  log.warn("vendor status change failed", { vendorId: id, error: e instanceof Error ? e.message : String(e) });
+                  setActionError(e instanceof Error ? e.message : "Could not change vendor status");
+                }
+              }}
+              className={`inline-flex min-h-[32px] items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border transition-colors ${
+                vendor.isActive
+                  ? "bg-green-50 border-green-200 text-green-700 hover:bg-green-100"
+                  : "bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              <Power className="h-3 w-3" />
+              {vendor.isActive ? "Active" : "Inactive"}
+            </button>
+          ) : (
+            <Badge variant={vendor.isActive ? "success" : "default"}>
+              {vendor.isActive ? "Active" : "Inactive"}
+            </Badge>
+          )
+        }
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            {vendor.phone && (
+              <a href={`tel:${vendor.phone}`}>
+                <Button variant="outline" size="sm" className="min-h-[40px]">
+                  <Phone className="h-3.5 w-3.5 mr-1.5" /> Call
+                </Button>
+              </a>
+            )}
+            {whatsappLink && (
+              <a href={whatsappLink} target="_blank" rel="noopener noreferrer">
+                <Button variant="outline" size="sm" className="min-h-[40px] text-green-700 border-green-300 hover:bg-green-50">
+                  <MessageSquare className="h-3.5 w-3.5 mr-1.5" /> WhatsApp
+                </Button>
+              </a>
+            )}
+            {canOpenLedger && (
+              <Link href={`/ledger/${id}`}>
+                <Button variant="primary" size="sm" className="min-h-[40px]">
+                  <BookOpen className="h-3.5 w-3.5 mr-1.5" /> Brand Ledger
+                </Button>
+              </Link>
+            )}
+          </div>
+        }
+      />
 
-      {/* Contact Actions */}
-      <div className="flex gap-2 mb-4">
-        {vendor.phone && (
-          <a href={`tel:${vendor.phone}`} className="flex-1">
-            <Button variant="outline" size="sm" className="w-full">
-              <Phone className="h-4 w-4 mr-1" /> Call
-            </Button>
-          </a>
+      {/* Outstanding & Opening Balance Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {totalOutstanding > 0 && (
+          <Card className="bg-red-50/40 border-red-200">
+            <CardContent className="p-3.5 flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-red-700">Total Outstanding</span>
+              <span className="text-xl font-bold text-red-700 tabular-nums">{formatCurrency(totalOutstanding)}</span>
+            </CardContent>
+          </Card>
         )}
-        {whatsappLink && (
-          <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="flex-1">
-            <Button variant="outline" size="sm" className="w-full text-green-600 border-green-300">
-              <MessageSquare className="h-4 w-4 mr-1" /> WhatsApp
-            </Button>
-          </a>
-        )}
-        {canOpenLedger && (
-          <Link href={`/ledger/${id}`} className="flex-1">
-            <Button variant="outline" size="sm" className="w-full">
-              <BookOpen className="h-4 w-4 mr-1" /> Ledger
-            </Button>
-          </Link>
-        )}
-      </div>
 
-      {/* Outstanding Card */}
-      {totalOutstanding > 0 && (
-        <Card className="bg-red-50 border-red-200 mb-4">
-          <CardContent className="p-3 flex items-center justify-between">
-            <span className="text-sm font-medium text-red-700">Outstanding</span>
-            <span className="text-lg font-bold text-red-700 tabular-nums">{formatCurrency(totalOutstanding)}</span>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Opening Balance (Apr 1, 2026) */}
-      {canEditBalance && vendor && (
-        <Card className="bg-slate-50 border-slate-200 mb-4">
-          <CardContent className="p-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-slate-500">Opening Balance (Apr 1)</p>
+        {canEditBalance && vendor && (
+          <Card className="bg-white border-slate-200">
+            <CardContent className="p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Opening Balance (Apr 1)</p>
+                  {!editingBalance ? (
+                    <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+                      {formatCurrency(vendor.openingBalance || 0)}
+                    </p>
+                  ) : (
+                    <input
+                      type="number"
+                      value={balanceValue}
+                      onChange={(e) => setBalanceValue(e.target.value)}
+                      className="mt-1 w-36 px-2.5 py-1.5 text-sm font-bold border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:border-slate-900"
+                      autoFocus
+                      min="0"
+                      step="0.01"
+                    />
+                  )}
+                </div>
                 {!editingBalance ? (
-                  <p className="text-sm font-bold text-slate-900 tabular-nums">
-                    {formatCurrency(vendor.openingBalance || 0)}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => { setBalanceValue(String(vendor.openingBalance || 0)); setEditingBalance(true); }}
+                    className="min-h-[36px] px-2.5 text-xs text-slate-900 font-semibold underline"
+                  >
+                    Edit
+                  </button>
                 ) : (
-                  <input
-                    type="number"
-                    value={balanceValue}
-                    onChange={(e) => setBalanceValue(e.target.value)}
-                    className="mt-1 w-32 px-2 py-1 text-sm font-bold border border-slate-300 rounded-md focus:outline-none focus:ring-1 focus:ring-slate-400"
-                    autoFocus
-                    min="0"
-                    step="0.01"
-                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingBalance(false)}
+                      className="min-h-[36px] px-2 text-xs text-slate-500"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setSavingBalance(true);
+                        try {
+                          await apiFetch(`/api/vendors/${id}`, {
+                            method: "PUT",
+                            json: { openingBalance: parseFloat(balanceValue) || 0 },
+                          });
+                          setVendor({ ...vendor, openingBalance: parseFloat(balanceValue) || 0 });
+                          setEditingBalance(false);
+                        } catch (e) {
+                          log.warn("save opening balance failed", { vendorId: id, error: e instanceof Error ? e.message : String(e) });
+                          setActionError(e instanceof Error ? e.message : "Save balance failed");
+                        } finally { setSavingBalance(false); }
+                      }}
+                      disabled={savingBalance}
+                      className="min-h-[36px] flex items-center gap-1 bg-[#11633e] hover:bg-[#0d4f31] text-white px-3 rounded-lg text-xs font-semibold disabled:opacity-50"
+                    >
+                      {savingBalance ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                      Save
+                    </button>
+                  </div>
                 )}
               </div>
-              {!editingBalance ? (
-                <button
-                  onClick={() => { setBalanceValue(String(vendor.openingBalance || 0)); setEditingBalance(true); }}
-                  className="text-xs text-blue-600 font-medium"
-                >
-                  Edit
-                </button>
-              ) : (
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setEditingBalance(false)}
-                    className="text-xs text-slate-500"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={async () => {
-                      setSavingBalance(true);
-                      try {
-                        await apiFetch(`/api/vendors/${id}`, {
-                          method: "PUT",
-                          json: { openingBalance: parseFloat(balanceValue) || 0 },
-                        });
-                        setVendor({ ...vendor, openingBalance: parseFloat(balanceValue) || 0 });
-                        setEditingBalance(false);
-                      } catch (e) {
-                        log.warn("save opening balance failed", { vendorId: id, error: e instanceof Error ? e.message : String(e) });
-                        setActionError(e instanceof Error ? e.message : "Save balance failed");
-                      } finally { setSavingBalance(false); }
-                    }}
-                    disabled={savingBalance}
-                    className="flex items-center gap-1 bg-slate-900 text-white px-2.5 py-1 rounded-md text-xs font-medium disabled:opacity-50"
-                  >
-                    {savingBalance ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
-                    Save
-                  </button>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 mb-4 bg-slate-100 rounded-lg p-1">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`flex-1 text-xs font-medium py-2 rounded-md transition-colors ${
-              tab === t.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div role="tablist" aria-label="Vendor sections" className="flex gap-1 overflow-x-auto scrollbar-hide bg-white border border-slate-200 rounded-lg p-1">
+        {tabs.map((t) => {
+          const selected = tab === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setTab(t.key)}
+              className={`relative flex-none sm:flex-1 min-h-[40px] px-3 text-xs font-semibold rounded-md whitespace-nowrap transition-colors focus-ring ${
+                selected
+                  ? "bg-[#185ad8] text-white"
+                  : "text-[#526178] hover:text-[#18283e] hover:bg-[#f0f4fa]"
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Overview Tab */}

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Bike, CheckCircle, Layers, PackageCheck, QrCode, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { usePermissions } from "@/lib/use-permissions";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -13,7 +14,7 @@ import { LabelsTab } from "./_components/labels-tab";
 import { MyQueueTab } from "./_components/my-queue-tab";
 import { NoAssemblyTab } from "./_components/no-assembly-tab";
 import { TasksTab } from "./_components/tasks-tab";
-import { isTab, type AssemblyData, type AssemblyTask, type Mechanic, type Tab } from "./_components/types";
+import { isTab, type AssemblyData, type AssemblyTask, type Mechanic, type ServiceAssemblyLogRef, type Tab } from "./_components/types";
 
 const log = createLogger("assembly:page");
 
@@ -59,6 +60,7 @@ function AssemblyScreen() {
   const [myTasks, setMyTasks] = useState<AssemblyTask[]>([]);
   const [allTasks, setAllTasks] = useState<AssemblyTask[]>([]);
   const [mechanics, setMechanics] = useState<Mechanic[]>([]);
+  const [serviceAssemblyLogs, setServiceAssemblyLogs] = useState<ServiceAssemblyLogRef[]>([]);
   const [pendingTotal, setPendingTotal] = useState(0);
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -88,6 +90,7 @@ function AssemblyScreen() {
       } else if (all.data) {
         setAllTasks(all.data.tasks || []);
         setMechanics(all.data.mechanics || []);
+        setServiceAssemblyLogs(all.data.serviceAssemblyLogs || []);
         setPendingTotal(all.data.pendingTotal ?? 0);
       }
     }
@@ -163,20 +166,56 @@ function AssemblyScreen() {
 
   return (
     <div className="space-y-4 pb-12">
-      <div className="flex items-center gap-2">
-        <div className="rounded-lg bg-indigo-600 p-2 text-white shadow-xs">
-          <Wrench className="h-5 w-5" />
+      <WorkbenchHeader
+        eyebrow="Workshop & Build Line"
+        title="Assembly & Build Line"
+        subtitle="Workshop queue, bicycle assembly execution, and condition tracking"
+      />
+
+      {/* S011_W_Assembly Operational KPI Strip */}
+      {loadedOnce && (isSupervisor || mayMine) && (
+        <div className={`grid gap-2.5 ${isSupervisor && mayMine ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
+          {isSupervisor && (
+            <KpiTile
+              label="Awaiting Assignment"
+              value={pendingTotal.toLocaleString("en-IN")}
+              hint="Unassembled units"
+              tone={pendingTotal > 0 ? "warning" : "neutral"}
+              icon={<Bike className="h-4 w-4" />}
+              active={tab === "awaiting"}
+              onClick={() => selectTab("awaiting")}
+            />
+          )}
+          {isSupervisor && (
+            <KpiTile
+              label="Active Workshop Queue"
+              value={openWorkshopTasks.toLocaleString("en-IN")}
+              hint="Pending, active & held"
+              tone="info"
+              icon={<Layers className="h-4 w-4" />}
+              active={tab === "tasks"}
+              onClick={() => selectTab("tasks")}
+            />
+          )}
+          {mayMine && (
+            <KpiTile
+              label="My Build Queue"
+              value={(counts.mine ?? 0).toLocaleString("en-IN")}
+              hint={activeTask ? "1 build in progress" : "Assigned to you"}
+              tone={activeTask ? "success" : "neutral"}
+              icon={<Wrench className="h-4 w-4" />}
+              active={tab === "mine"}
+              onClick={() => selectTab("mine")}
+              className={isSupervisor ? "col-span-2 sm:col-span-1" : undefined}
+            />
+          )}
         </div>
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">Assembly & Build Line</h1>
-          <p className="text-xs text-slate-500">Workshop queue, bicycle assembly execution, and condition tracking</p>
-        </div>
-      </div>
+      )}
 
       {/* Tab bar — for anyone with two or more tabs. Scrolls sideways on a phone rather than wrapping. */}
       {visibleTabs.length > 1 && (
-        <div className="-mx-1 overflow-x-auto px-1">
-          <div role="tablist" aria-label="Assembly views" className="flex min-w-max gap-1 rounded-xl bg-slate-100 p-1">
+        <div className="-mx-1 overflow-x-auto scrollbar-hide px-1">
+          <div role="tablist" aria-label="Assembly views" className="inline-flex min-w-max gap-1 rounded-lg border border-slate-200/80 bg-slate-100 p-1">
             {visibleTabs.map((key) => {
               const { label, icon: Icon } = TAB_META[key];
               const selected = tab === key;
@@ -188,16 +227,18 @@ function AssemblyScreen() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => selectTab(key)}
-                  className={`flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-all focus-ring ${
-                    selected ? "bg-white text-indigo-700 shadow-xs" : "text-slate-600 hover:text-slate-900"
+                  className={`relative flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors focus-ring cursor-pointer ${
+                    selected
+                      ? "bg-[#185ad8] text-white shadow-2xs"
+                      : "text-[#526178] hover:text-[#18283e]"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{label}</span>
                   {count !== null && count > 0 && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                        selected ? "bg-indigo-100 text-indigo-700" : "bg-slate-200 text-slate-600"
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        selected ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
                       }`}
                     >
                       {count}
@@ -246,7 +287,13 @@ function AssemblyScreen() {
           }}
         />
       ) : tab === "tasks" ? (
-        <TasksTab tasks={allTasks} mechanics={mechanics} loading={loading} onChanged={() => void loadData()} />
+        <TasksTab
+          tasks={allTasks}
+          mechanics={mechanics}
+          serviceAssemblyLogs={serviceAssemblyLogs}
+          loading={loading}
+          onChanged={() => void loadData()}
+        />
       ) : tab === "mine" ? (
         <MyQueueTab tasks={myTasks} loading={loading} onChanged={() => void loadData()} onSuccess={showSuccess} />
       ) : tab === "no-assembly" ? (

@@ -7,6 +7,12 @@ import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { userCan } from "@/lib/rbac";
 import { z } from "zod";
 import { getInventory } from "@/lib/integrations";
+import {
+  evaluatePublicationEligibility,
+  getGaragePublicationRegistry,
+  resolvePhysicalAvailability,
+  upsertGaragePublicationEntry,
+} from "@/lib/second-hand/garage-storefront";
 
 const createSchema = z.object({
   name: z.string().min(1, "Cycle name is required"),
@@ -15,6 +21,7 @@ const createSchema = z.object({
   costPrice: z.number().min(0, "Cost price must be positive"),
   photoUrl: z.string().min(1, "Photo is required"),
   photoUrls: z.array(z.string()).optional(),
+  videoUrls: z.array(z.string()).optional(),
   customerName: z.string().min(1, "Customer name is required"),
   customerPhone: z.string().optional(),
   zohoInvoiceNo: z.string().optional(),
@@ -50,7 +57,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [cycles, total] = await Promise.all([
+    const [cycles, total, registry] = await Promise.all([
       prisma.secondHandCycle.findMany({
         where,
         include: {
@@ -63,10 +70,35 @@ export async function GET(req: NextRequest) {
         take: limit,
       }),
       prisma.secondHandCycle.count({ where }),
+      getGaragePublicationRegistry(),
     ]);
 
+    const enrichedCycles = cycles.map((cycle) => {
+      const pubEntry = registry[cycle.id] ?? null;
+      const eligibility = evaluatePublicationEligibility(cycle, pubEntry);
+      const availability = resolvePhysicalAvailability(cycle.status);
+      return {
+        ...cycle,
+        garagePublication: {
+          publicationStatus: eligibility.publicationStatus,
+          isPubliclyVisible: eligibility.isPubliclyVisible,
+          eligibilityReasons: eligibility.reasons,
+          availabilityStatus: availability.availabilityStatus,
+          category: pubEntry?.category ?? null,
+          brand: pubEntry?.brand ?? null,
+          model: pubEntry?.model ?? null,
+          approvedDiscountPrice: pubEntry?.approvedDiscountPrice ?? null,
+          isFlashSale: pubEntry?.isFlashSale ?? false,
+          ownerApprovedAt: pubEntry?.ownerApprovedAt ?? null,
+          publishedAt: pubEntry?.publishedAt ?? null,
+        },
+      };
+    });
+
     // Hide cost/price from non-admin
-    const data = isAdmin ? cycles : cycles.map(({ costPrice: _costPrice, sellingPrice: _sellingPrice, ...rest }) => rest);
+    const data = isAdmin
+      ? enrichedCycles
+      : enrichedCycles.map(({ costPrice: _costPrice, sellingPrice: _sellingPrice, ...rest }) => rest);
 
     return paginatedResponse(data, total, page, limit);
   } catch (error) {
@@ -114,6 +146,26 @@ export async function POST(req: NextRequest) {
         createdById: user.id,
       },
     });
+
+    // Save initial cycle video URL in the Digital Garage publication registry if attached
+    if (data.videoUrls && data.videoUrls.length > 0 && data.videoUrls[0]) {
+      try {
+        await upsertGaragePublicationEntry({
+          cycleId: cycle.id,
+          sku: cycle.sku,
+          publicationStatus: "DRAFT",
+          isOwnerApproved: false,
+          isPublished: false,
+          isFlashSale: false,
+          visibleDefects: [],
+          refurbishmentItems: [],
+          videoUrl: data.videoUrls[0],
+          updatedAt: new Date().toISOString(),
+        });
+      } catch {
+        // Best-effort draft video entry
+      }
+    }
 
     // Push to Zoho Inventory (best effort — don't fail if Zoho is down)
     let zohoItemId: string | null = null;

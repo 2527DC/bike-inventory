@@ -431,10 +431,10 @@ export function ProductDetail({ product, isAdmin = false, videos = [] }: Props) 
       {activeTab === 'psychology' && bp && (
         <div className="space-y-3">
           {bp.dreamOutcome && (
-            <div className="bg-gradient-to-br from-purple-600 to-indigo-700 rounded-2xl p-5 shadow-sm">
+            <div className="bg-gradient-to-br from-[#14243b] to-[#185ad8] rounded-2xl p-5 shadow-sm">
               <div className="flex items-center gap-2 mb-2">
-                <Sparkles size={16} className="text-purple-200" />
-                <p className="text-xs font-bold text-purple-200 uppercase tracking-wider">What They Really Want</p>
+                <Sparkles size={16} className="text-blue-200" />
+                <p className="text-xs font-bold text-blue-200 uppercase tracking-wider">What They Really Want</p>
               </div>
               <p className="text-white font-medium text-sm leading-relaxed">&ldquo;{bp.dreamOutcome}&rdquo;</p>
             </div>
@@ -491,7 +491,7 @@ export function ProductDetail({ product, isAdmin = false, videos = [] }: Props) 
             <>
               <div className="bg-white rounded-2xl p-4 shadow-sm">
                 <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-3 text-sm">
-                  <Swords size={16} className="text-indigo-500" /> How We Compare
+                  <Swords size={16} className="text-[#185ad8]" /> How We Compare
                 </h2>
                 <div className="overflow-x-auto -mx-2">
                   <table className="w-full text-xs">

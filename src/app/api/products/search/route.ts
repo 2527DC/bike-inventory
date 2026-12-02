@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
-import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { requireAnyFeature, AuthError } from "@/lib/auth-helpers";
 import { userCan } from "@/lib/rbac";
 
 /**
@@ -23,7 +23,11 @@ import { userCan } from "@/lib/rbac";
  */
 export async function GET(req: NextRequest) {
   try {
-    const user = await requireFeature("stock", "view");
+    const user = await requireAnyFeature([
+      { module: "stock", action: "view" },
+      { module: "purchase_orders", action: "view" },
+      { module: "inbound", action: "view" },
+    ]);
     // The route used to discard requireFeature's return, so there was no user to check with.
     const canSeeCost = await userCan(user.id, "cost_price", "view");
     const params = new URL(req.url).searchParams;

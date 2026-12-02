@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 import { assemblyLevelLabel } from "@/lib/assembly-level";
+import { toISTDateString } from "@/lib/deliveries/slots";
 import { HoldIssueChip, LevelChip, StarChip } from "./chips";
 import { CompleteModal } from "./complete-modal";
 import { HoldSheet } from "./hold-sheet";
@@ -26,8 +27,14 @@ interface MyQueueTabProps {
 /** My Build Queue — the mechanic's screen: the active build with Start / Hold / Finish. */
 export function MyQueueTab({ tasks, loading, onChanged, onSuccess }: MyQueueTabProps) {
   const activeTask = tasks.find((t) => t.status === "IN_PROGRESS" || t.status === "ON_HOLD") ?? null;
+  const todayIst = toISTDateString(new Date());
   const pendingTasks = tasks.filter((t) => t.status === "PENDING");
-  const completedTasks = tasks.filter((t) => t.status === "COMPLETED");
+  const completedTasks = tasks.filter(
+    (t) =>
+      t.status === "COMPLETED" &&
+      Boolean(t.completedAt) &&
+      toISTDateString(new Date(t.completedAt!)) === todayIst
+  );
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showHold, setShowHold] = useState(false);
@@ -82,13 +89,13 @@ export function MyQueueTab({ tasks, loading, onChanged, onSuccess }: MyQueueTabP
   return (
     <div role="tabpanel" className="mx-auto max-w-2xl space-y-4">
       {activeTask ? (
-        <Card className="overflow-hidden border-2 border-indigo-600 bg-gradient-to-b from-white to-slate-50 shadow-md">
-          <div className="flex items-center justify-between gap-2 bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white">
+        <Card className="overflow-hidden border-2 border-[#185ad8] bg-gradient-to-b from-white to-slate-50 shadow-md">
+          <div className="flex items-center justify-between gap-2 bg-[#14243b] px-4 py-2.5 text-xs font-bold text-white">
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 animate-ping rounded-full bg-emerald-400" />
               <span>CURRENT ACTIVE BUILD</span>
             </div>
-            <span className="rounded bg-indigo-700/60 px-2 py-0.5 font-mono text-[11px]">
+            <span className="rounded bg-[#185ad8] px-2 py-0.5 font-mono text-[11px]">
               Condition: {assemblyLevelLabel(activeTask.level)}
             </span>
           </div>
@@ -97,7 +104,7 @@ export function MyQueueTab({ tasks, loading, onChanged, onSuccess }: MyQueueTabP
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xl font-black text-indigo-600 sm:text-2xl">{activeTask.unit.unitCode}</span>
+                  <span className="font-mono text-xl font-black text-[#185ad8] sm:text-2xl">{activeTask.unit.unitCode}</span>
                   <StarChip reservedFor={activeTask.unit.reservedFor} />
                 </div>
                 <h2 className="mt-0.5 text-base font-bold text-slate-900">{activeTask.unit.product.name}</h2>
@@ -123,7 +130,7 @@ export function MyQueueTab({ tasks, loading, onChanged, onSuccess }: MyQueueTabP
               <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-100 p-2 sm:flex-col sm:items-end sm:justify-start sm:bg-transparent sm:p-0">
                 <div
                   className={`flex items-center gap-1.5 rounded-xl px-3 py-1 font-mono text-xl font-black ${
-                    activeTask.status === "ON_HOLD" ? "bg-amber-100 text-amber-900" : "bg-indigo-100 text-indigo-950"
+                    activeTask.status === "ON_HOLD" ? "bg-amber-100 text-amber-900" : "bg-[#e9f1ff] text-[#14243b]"
                   }`}
                 >
                   <Clock className="h-4 w-4" />
@@ -173,7 +180,7 @@ export function MyQueueTab({ tasks, loading, onChanged, onSuccess }: MyQueueTabP
 
               <Button
                 onClick={() => setShowComplete(true)}
-                className="h-12 gap-2 bg-indigo-600 text-sm font-bold text-white shadow-sm hover:bg-indigo-700"
+                className="h-12 gap-2 bg-[#11633e] text-sm font-bold text-white shadow-sm hover:bg-[#0d4f31]"
               >
                 <CheckCircle className="h-4 w-4" />
                 Finish & Photo
@@ -213,13 +220,13 @@ export function MyQueueTab({ tasks, loading, onChanged, onSuccess }: MyQueueTabP
             {pendingTasks.map((t) => (
               <div
                 key={t.id}
-                className={`flex items-center justify-between gap-3 rounded-xl border bg-white p-3.5 shadow-xs transition-all hover:border-indigo-300 ${
+                className={`flex items-center justify-between gap-3 rounded-xl border bg-white p-3.5 shadow-xs transition-all hover:border-[#185ad8] ${
                   t.unit.reservedFor ? "border-amber-300" : "border-slate-200"
                 }`}
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-indigo-600">{t.unit.unitCode}</span>
+                    <span className="font-mono text-xs font-bold text-[#185ad8]">{t.unit.unitCode}</span>
                     <StarChip reservedFor={t.unit.reservedFor} />
                     <LevelChip level={t.level} />
                   </div>
@@ -233,7 +240,7 @@ export function MyQueueTab({ tasks, loading, onChanged, onSuccess }: MyQueueTabP
                   onClick={() => handleStart(t.id)}
                   disabled={activeTask !== null || busy}
                   size="sm"
-                  className="min-h-[44px] shrink-0 gap-1 bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700"
+                  className="min-h-[44px] shrink-0 gap-1 bg-[#185ad8] text-xs font-semibold text-white hover:bg-[#1047b3]"
                 >
                   <Play className="h-3 w-3 fill-current" />
                   Start

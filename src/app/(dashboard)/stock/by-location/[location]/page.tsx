@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect, use, useMemo, useCallback, Suspense } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Search, Package, Loader2, ChevronDown, ChevronLeft, ChevronRight,
-  Warehouse, Store, SlidersHorizontal, X, MapPin
+  Warehouse, Store, SlidersHorizontal, X, Boxes, IndianRupee
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { KpiTile } from "@/components/ui/workbench";
 import { CategoryTreeSelect } from "@/components/category-tree-select";
 import { ExportButtons } from "@/components/export-buttons";
 import { exportToExcel, exportToPDF, type ExportColumn } from "@/lib/export";
@@ -89,7 +91,14 @@ function fmt(n: number) {
 }
 
 export default function StockByLocationDetailPage({ params }: { params: Promise<{ location: string }> }) {
-  const { location } = use(params);
+  const { location: rawLocation } = use(params);
+  const upper = decodeURIComponent(rawLocation).toUpperCase();
+  const location =
+    upper === "BCH_FLOOR"
+      ? "BCH_STORE"
+      : upper === "BCC_FLOOR"
+        ? "BCC_STORE"
+        : rawLocation;
 
   return (
     <Suspense fallback={<SkeletonList count={6} type="card" />}>
@@ -440,25 +449,34 @@ function StockByLocationScreen({ location }: { location: string }) {
   const label = locMeta.label || location;
 
   return (
-    <div className="pb-10">
-      {/* Top Header */}
-      <div className="flex items-center justify-between mb-3 gap-2">
-        <div className="flex items-center gap-3 min-w-0">
-          <button onClick={goBack} className="p-1 shrink-0" aria-label="Back">
-            <ArrowLeft className="h-5 w-5 text-slate-600" />
-          </button>
-          <div
-            className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
-              kind === "warehouse" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"
-            }`}
+    <div className="space-y-3 pb-10">
+      {/* Top Workbench Header */}
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={goBack}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 mb-1.5 min-h-[32px] focus-ring rounded cursor-pointer"
           >
-            {kind === "warehouse" ? <Warehouse className="h-5 w-5" /> : <Store className="h-5 w-5" />}
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold text-slate-900 truncate">{label}</h1>
-            <p className="text-xs text-slate-500 tabular-nums">
-              {fmt(locMeta.totalUnits)} units · {formatINR(locMeta.totalValue)}
-            </p>
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{kind === "store" ? "Back to stores" : "Back to locations"}</span>
+          </button>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 mb-0.5">
+            {kind === "warehouse" ? "Stock & Inventory · Warehouse" : "Stock & Inventory · Store"}
+          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`h-7 w-7 rounded-md inline-flex items-center justify-center shrink-0 ${
+                kind === "warehouse" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-700"
+              }`}
+              aria-hidden="true"
+            >
+              {kind === "warehouse" ? <Warehouse className="h-4 w-4" /> : <Store className="h-4 w-4" />}
+            </span>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 text-balance">{label}</h1>
+            <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+              {locMeta.code}
+            </span>
           </div>
         </div>
 
@@ -472,11 +490,76 @@ function StockByLocationScreen({ location }: { location: string }) {
         </div>
       </div>
 
+      {/* Unified Segmented Inventory Views */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav
+          aria-label="Inventory views"
+          className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 text-xs max-w-full overflow-x-auto"
+        >
+          <Link
+            href="/stock"
+            className="min-h-[40px] lg:min-h-0 inline-flex items-center px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-medium whitespace-nowrap transition-colors focus-ring"
+          >
+            Products
+          </Link>
+          <Link
+            href="/stock/by-bin"
+            className={`min-h-[40px] lg:min-h-0 inline-flex items-center px-2.5 py-1.5 rounded-md whitespace-nowrap transition-colors focus-ring ${
+              kind === "warehouse"
+                ? "bg-white text-slate-900 font-semibold shadow-2xs ring-1 ring-slate-200/80"
+                : "text-slate-600 hover:text-slate-900 font-medium"
+            }`}
+          >
+            By location
+          </Link>
+          <Link
+            href="/stock/by-store"
+            className={`min-h-[40px] lg:min-h-0 inline-flex items-center px-2.5 py-1.5 rounded-md whitespace-nowrap transition-colors focus-ring ${
+              kind === "store"
+                ? "bg-white text-slate-900 font-semibold shadow-2xs ring-1 ring-slate-200/80"
+                : "text-slate-600 hover:text-slate-900 font-medium"
+            }`}
+          >
+            By store
+          </Link>
+          <Link
+            href="/stock/condition"
+            className="min-h-[40px] lg:min-h-0 inline-flex items-center px-2.5 py-1.5 rounded-md text-slate-600 hover:text-slate-900 font-medium whitespace-nowrap transition-colors focus-ring"
+          >
+            Condition
+          </Link>
+        </nav>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <KpiTile
+          label="Total Units"
+          value={fmt(locMeta.totalUnits)}
+          hint={kind === "store" && locMeta.warehouses ? `${locMeta.warehouses.length} warehouses` : "On-hand stock"}
+          icon={<Boxes className="h-4 w-4" />}
+        />
+        <KpiTile
+          label="Stock Value"
+          value={formatINR(locMeta.totalValue)}
+          hint="Book valuation"
+          tone="info"
+          icon={<IndianRupee className="h-4 w-4" />}
+        />
+        <KpiTile
+          label="SKUs Stocked"
+          value={fmt(locMeta.productCount)}
+          hint={`${availableBins.length} bins configured`}
+          icon={<Package className="h-4 w-4" />}
+          className="col-span-2 sm:col-span-1"
+        />
+      </div>
+
       {/* Notice / Toast */}
       {notice && (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 mb-2.5 ${
+          className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
             notice.tone === "success"
               ? "bg-green-50 border-green-200 text-green-800"
               : notice.tone === "error"
@@ -485,7 +568,7 @@ function StockByLocationScreen({ location }: { location: string }) {
           }`}
         >
           <span className="text-xs font-medium break-words min-w-0 flex items-center gap-1.5">
-            {exporting && notice.tone === "info" && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden />}
+            {exporting && notice.tone === "info" && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />}
             {notice.text}
           </span>
           {!(exporting && notice.tone === "info") && (
@@ -495,152 +578,177 @@ function StockByLocationScreen({ location }: { location: string }) {
               aria-label="Dismiss"
               className="shrink-0 p-1 opacity-70 hover:opacity-100 focus-ring rounded"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
       )}
 
-      {/* Search Bar */}
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <Input
-          placeholder="Search product name, SKU, brand, or category..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
-      </div>
-
-      {/* Filter Toggle + Quick Chips Row */}
-      <div className="flex items-center gap-2 mb-3">
-        <button
-          onClick={() => setShowFilters(!showFilters)}
-          className={`shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors border ${
-            showFilters || activeFilterCount > 0
-              ? "bg-slate-900 text-white border-slate-900"
-              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-          }`}
-        >
-          <SlidersHorizontal className="h-3 w-3" />
-          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-          <ChevronDown className={`h-3 w-3 transition-transform ${showFilters ? "rotate-180" : ""}`} />
-        </button>
-
-        <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
-          {QUICK_CHIPS.map((chip) => (
+      {/* Search & Filter Controls */}
+      <search aria-label={`Search and filter ${label}`} className="space-y-2.5">
+        <div className="relative">
+          <label htmlFor="loc-search-input" className="sr-only">
+            Search product name, SKU, brand, or category
+          </label>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
+          <Input
+            id="loc-search-input"
+            name="search"
+            type="search"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Search product name, SKU, brand, or category…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 pr-9 min-h-[44px] lg:min-h-[40px] bg-white border-slate-200 rounded-lg"
+          />
+          {search && (
             <button
-              key={chip.key}
-              onClick={() => setQuickFilter(chip.key)}
-              className={`shrink-0 px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                quickFilter === chip.key
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearch("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
             >
-              {chip.label}
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-          ))}
+          )}
         </div>
-      </div>
 
-      {/* Collapsible Filter Panel */}
-      {showFilters && (
-        <Card className="mb-3 border-slate-200 shadow-sm">
-          <CardContent className="p-3 space-y-2.5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {/* Brand Filter */}
-              <div>
-                <label htmlFor="loc-filter-brand" className="text-[10px] font-medium text-slate-500 uppercase tracking-wide">
-                  Brand
-                </label>
-                <SearchableSelect
-                  id="loc-filter-brand"
-                  className="mt-0.5"
-                  options={(locMeta.brands || []).map((b) => ({
-                    id: b.id,
-                    label: b.name,
-                  }))}
-                  value={selectedBrand || null}
-                  onChange={(id) => setSelectedBrand(id ?? "")}
-                  placeholder={`All Brands (${(locMeta.brands || []).length})`}
-                  emptyText="No matching brand"
-                />
-              </div>
+        {/* Filter Toggle + Quick Chips Row */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowFilters(!showFilters)}
+            aria-expanded={showFilters}
+            className={`shrink-0 flex items-center gap-1.5 px-3 min-h-[40px] rounded-lg text-xs font-semibold transition-colors border cursor-pointer ${
+              showFilters || activeFilterCount > 0
+                ? "bg-[#185ad8] text-white border-[#185ad8]"
+                : "bg-white text-[#18283e] border-[#dce3ed] hover:bg-[#f0f4fa]"
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span>
+            <ChevronDown className={`h-3 w-3 transition-transform ${showFilters ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
 
-              {/* Category Filter */}
-              <div>
-                <label htmlFor="loc-filter-category" className="text-[10px] font-medium text-slate-500 uppercase tracking-wide">
-                  Category
-                </label>
-                <CategoryTreeSelect
-                  id="loc-filter-category"
-                  className="mt-0.5"
-                  categories={categories}
-                  value={selectedCategory || null}
-                  onChange={(id) => setSelectedCategory(id ?? "")}
-                  placeholder={`All Categories (${categories.length})`}
-                  emptyText="No matching category"
-                />
-              </div>
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5" role="group" aria-label="Stock status quick filters">
+            {QUICK_CHIPS.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                aria-pressed={quickFilter === chip.key}
+                onClick={() => setQuickFilter(chip.key)}
+                className={`shrink-0 px-3 min-h-[40px] rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  quickFilter === chip.key
+                    ? "bg-[#185ad8] text-white"
+                    : "bg-white border border-[#dce3ed] text-[#526178] hover:bg-[#f0f4fa]"
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-              {/* Bin Filter */}
-              <div>
-                <label htmlFor="loc-filter-bin" className="text-[10px] font-medium text-slate-500 uppercase tracking-wide">
-                  Bin
-                </label>
-                <SearchableSelect
-                  id="loc-filter-bin"
-                  className="mt-0.5"
-                  options={availableBins.map((b) => ({
-                    id: b.id,
-                    label: b.code,
-                    hint: b.name ? b.name : (b.warehouse?.name || undefined),
-                  }))}
-                  value={selectedBin || null}
-                  onChange={(id) => setSelectedBin(id ?? "")}
-                  placeholder={availableBins.length > 0 ? `All Bins (${availableBins.length})` : "No bins in this location"}
-                  emptyText="No matching bin"
-                  disabled={availableBins.length === 0}
-                />
-              </div>
-
-              {/* Warehouse selector (if Store level with multiple warehouses) */}
-              {kind === "store" && locMeta.warehouseList && locMeta.warehouseList.length > 1 && (
+        {/* Collapsible Filter Panel */}
+        {showFilters && (
+          <Card className="border-slate-200 rounded-lg shadow-none bg-white">
+            <CardContent className="p-3.5 space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {/* Brand Filter */}
                 <div>
-                  <label htmlFor="loc-filter-warehouse" className="text-[10px] font-medium text-slate-500 uppercase tracking-wide">
-                    Warehouse
+                  <label htmlFor="loc-filter-brand" className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.04em]">
+                    Brand
                   </label>
                   <SearchableSelect
-                    id="loc-filter-warehouse"
-                    className="mt-0.5"
-                    options={locMeta.warehouseList.map((w) => ({
-                      id: w.id,
-                      label: w.name,
-                      hint: w.code,
+                    id="loc-filter-brand"
+                    className="mt-1"
+                    options={(locMeta.brands || []).map((b) => ({
+                      id: b.id,
+                      label: b.name,
                     }))}
-                    value={selectedWarehouse || null}
-                    onChange={(id) => {
-                      setSelectedWarehouse(id ?? "");
-                      setSelectedBin("");
-                    }}
-                    placeholder={`All Warehouses (${locMeta.warehouseList.length})`}
-                    emptyText="No matching warehouse"
+                    value={selectedBrand || null}
+                    onChange={(id) => setSelectedBrand(id ?? "")}
+                    placeholder={`All Brands (${(locMeta.brands || []).length})`}
+                    emptyText="No matching brand"
                   />
                 </div>
-              )}
-            </div>
 
-            {activeFilterCount > 0 && (
-              <div className="flex justify-end pt-1 border-t border-slate-100">
-                <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs text-slate-500 h-7 px-2">
-                  Clear filters
-                </Button>
+                {/* Category Filter */}
+                <div>
+                  <label htmlFor="loc-filter-category" className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.04em]">
+                    Category
+                  </label>
+                  <CategoryTreeSelect
+                    id="loc-filter-category"
+                    className="mt-1"
+                    categories={categories}
+                    value={selectedCategory || null}
+                    onChange={(id) => setSelectedCategory(id ?? "")}
+                    placeholder={`All Categories (${categories.length})`}
+                    emptyText="No matching category"
+                  />
+                </div>
+
+                {/* Bin Filter */}
+                <div>
+                  <label htmlFor="loc-filter-bin" className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.04em]">
+                    Bin
+                  </label>
+                  <SearchableSelect
+                    id="loc-filter-bin"
+                    className="mt-1"
+                    options={availableBins.map((b) => ({
+                      id: b.id,
+                      label: b.code,
+                      hint: b.name ? b.name : (b.warehouse?.name || undefined),
+                    }))}
+                    value={selectedBin || null}
+                    onChange={(id) => setSelectedBin(id ?? "")}
+                    placeholder={availableBins.length > 0 ? `All Bins (${availableBins.length})` : "No bins in this location"}
+                    emptyText="No matching bin"
+                    disabled={availableBins.length === 0}
+                  />
+                </div>
+
+                {/* Warehouse selector (if Store level with multiple warehouses) */}
+                {kind === "store" && locMeta.warehouseList && locMeta.warehouseList.length > 1 && (
+                  <div>
+                    <label htmlFor="loc-filter-warehouse" className="text-[11px] font-semibold text-slate-500 uppercase tracking-[0.04em]">
+                      Warehouse
+                    </label>
+                    <SearchableSelect
+                      id="loc-filter-warehouse"
+                      className="mt-1"
+                      options={locMeta.warehouseList.map((w) => ({
+                        id: w.id,
+                        label: w.name,
+                        hint: w.code,
+                      }))}
+                      value={selectedWarehouse || null}
+                      onChange={(id) => {
+                        setSelectedWarehouse(id ?? "");
+                        setSelectedBin("");
+                      }}
+                      placeholder={`All Warehouses (${locMeta.warehouseList.length})`}
+                      emptyText="No matching warehouse"
+                    />
+                  </div>
+                )}
               </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
+
+              {activeFilterCount > 0 && (
+                <div className="flex justify-end pt-2 border-t border-slate-100">
+                  <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs text-red-600 hover:text-red-700 min-h-[36px] px-2">
+                    Clear filters
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </search>
 
       {/* Products Counter / Status line */}
       <div className="flex items-center justify-between mb-2 text-xs">

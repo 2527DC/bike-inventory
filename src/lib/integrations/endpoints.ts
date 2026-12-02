@@ -121,6 +121,14 @@ export const ENDPOINTS = {
     owner: "BooksClient.updateItem",
     purpose: "Push a corrected price back to Zoho (the price-check screen)",
   },
+  "items.search": {
+    key: "items.search",
+    method: "GET",
+    path: "/items?sku|search_text&per_page",
+    providers: BOOKS_ONLY,
+    owner: "BooksClient.searchItems",
+    purpose: "Lookup Zoho Books items by exact SKU or text during invoice/PO matching",
+  },
   "contacts.create": {
     key: "contacts.create",
     method: "POST",
@@ -215,6 +223,15 @@ export const ENDPOINTS = {
     owner: "InventoryClient.listItems / listAllItems / listAllActiveItems",
     purpose:
       "item_id -> category_id for every item, so the category import files each product under its Zoho category (plan 1709, R47). Read only",
+  },
+  "items.search.inventory": {
+    key: "items.search.inventory",
+    method: "GET",
+    path: "/items?search_text|sku&filter_by=Status.All&per_page",
+    providers: INVENTORY_ONLY,
+    owner: "InventoryClient.searchItems",
+    purpose:
+      "Direct SKU or name lookup across all Zoho items (including inactive items) when a searched SKU is absent from the active catalog",
   },
 } as const satisfies Record<string, EndpointSpec>;
 

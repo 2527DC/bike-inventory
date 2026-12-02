@@ -179,13 +179,13 @@ export abstract class IntegrationClient {
    * Returns false when the integration is not connected — callers treat that as "skip",
    * not as an error, because an unconfigured integration is a normal state.
    */
-  async init(): Promise<boolean> {
+  async init(organizationIdOverride?: string | null): Promise<boolean> {
     const config = await prisma.integrationConfig.findUnique({
       where: { provider: this.provider },
     });
     if (!config || !config.isConnected || !config.refreshToken) return false;
 
-    this.organizationId = config.organizationId;
+    this.organizationId = organizationIdOverride?.trim() || config.organizationId;
 
     // Reuse the stored access token while it has more than five minutes left. The buffer
     // stops a token expiring mid-request on a slow call.

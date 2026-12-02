@@ -6,10 +6,12 @@ import { successResponse, errorResponse } from "@/lib/api-utils";
 import { productUpdateSchema } from "@/lib/validations";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { createLogger } from "@/lib/logger";
+import { logActivity } from "@/lib/activity-log";
 
 const log = createLogger("api:products:id");
 import { userCan } from "@/lib/rbac";
 import { validateReorderVendor } from "@/lib/vendors/validate";
+import { LIVE_UNIT_STATUSES } from "@/lib/units";
 
 export async function GET(
   _req: NextRequest,
@@ -25,10 +27,29 @@ export async function GET(
       include: {
         category: true,
         brand: true,
-        bin: true,
-        // The details page's Reorder card names the vendor (plan 1509-reorder-inside-purchase-
-        // orders, Q13). Id and name only — the vendor's contacts are not this screen's business.
+        bin: {
+          include: {
+            warehouse: { select: { id: true, name: true, kind: true } },
+          },
+        },
         reorderVendor: { select: { id: true, name: true } },
+        stockLevels: {
+          where: { quantity: { gt: 0 }, warehouse: { isActive: true } },
+          select: {
+            warehouseId: true,
+            quantity: true,
+            reservedQuantity: true,
+            warehouse: {
+              select: {
+                id: true,
+                name: true,
+                kind: true,
+                store: { select: { id: true, name: true } },
+              },
+            },
+          },
+          orderBy: { quantity: "desc" },
+        },
         serialItems: { orderBy: { createdAt: "desc" }, take: 20 },
         transactions: {
           orderBy: { createdAt: "desc" },
@@ -42,7 +63,56 @@ export async function GET(
       return errorResponse("Product not found", 404);
     }
 
-    const shaped = product;
+    // Live unit condition & bin breakdown per warehouse for the Stitch Quick-Inspect Panel
+    const liveUnits = await prisma.inventoryUnit.findMany({
+      where: { productId: id, status: { in: LIVE_UNIT_STATUSES } },
+      select: {
+        warehouseId: true,
+        assembledAt: true,
+        nonAssemblable: true,
+        bin: { select: { code: true } },
+      },
+    });
+
+    const unitStatsByWh = new Map<
+      string,
+      { assembled: number; unassembled: number; noAssembly: number; bins: Set<string> }
+    >();
+    for (const u of liveUnits) {
+      const entry = unitStatsByWh.get(u.warehouseId) ?? {
+        assembled: 0,
+        unassembled: 0,
+        noAssembly: 0,
+        bins: new Set<string>(),
+      };
+      if (u.nonAssemblable) entry.noAssembly += 1;
+      else if (u.assembledAt !== null) entry.assembled += 1;
+      else entry.unassembled += 1;
+      if (u.bin?.code) entry.bins.add(u.bin.code);
+      unitStatsByWh.set(u.warehouseId, entry);
+    }
+
+    const locationBreakdown = product.stockLevels.map((sl) => {
+      const stats = unitStatsByWh.get(sl.warehouseId);
+      const binCodes = stats ? [...stats.bins] : [];
+      return {
+        warehouseId: sl.warehouseId,
+        warehouseName: sl.warehouse.name,
+        warehouseKind: sl.warehouse.kind,
+        storeName: sl.warehouse.store.name,
+        quantity: sl.quantity,
+        reservedQuantity: sl.reservedQuantity,
+        assembled: stats?.assembled ?? 0,
+        unassembled: stats?.unassembled ?? 0,
+        noAssembly: stats?.noAssembly ?? 0,
+        binCodes,
+      };
+    });
+
+    const shaped = {
+      ...product,
+      locationBreakdown,
+    };
 
     // Strip cost price for non-admin users
     if (!isAdmin) {
@@ -135,11 +205,37 @@ export async function PUT(
       }
     }
 
+    const beforeTax =
+      data.hsnCode !== undefined || data.gstRate !== undefined
+        ? await prisma.product.findUnique({
+            where: { id },
+            select: { sku: true, hsnCode: true, gstRate: true },
+          })
+        : null;
+
     const product = await prisma.product.update({
       where: { id },
       data,
       include: { category: true, brand: true, bin: true },
     });
+
+    if (
+      beforeTax &&
+      (beforeTax.hsnCode !== product.hsnCode || beforeTax.gstRate !== product.gstRate)
+    ) {
+      await logActivity(prisma, {
+        module: "stock",
+        action: "updated",
+        entityType: "Product",
+        entityId: product.id,
+        entityRef: product.sku,
+        fromValue: `HSN:${beforeTax.hsnCode || "unset"} | GST:${beforeTax.gstRate}%`,
+        toValue: `HSN:${product.hsnCode || "unset"} | GST:${product.gstRate}%`,
+        details: `Updated catalog HSN/GST classification for ${product.name}`,
+        userId: user.id,
+        userName: user.name,
+      });
+    }
 
     return successResponse(product);
   } catch (error) {

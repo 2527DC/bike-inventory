@@ -41,26 +41,49 @@ export async function moveOutOfWarehouse(
   warehouseId: string,
   qty: number,
   productLabel: string,
-  warehouseLabel: string
+  warehouseLabel: string,
+  opts?: { deliveryId?: string | null }
 ): Promise<number> {
   if (qty <= 0) throw new Error(`Cannot move ${qty} of ${productLabel}: quantity must be positive.`);
 
-  const level = await tx.stockLevel.findUnique({
-    where: { productId_warehouseId: { productId, warehouseId } },
-    select: { quantity: true },
-  });
-  const available = level?.quantity ?? 0;
+  const rows = await tx.$queryRaw<Array<{ quantity: number; reservedQuantity: number }>>`
+    SELECT "quantity", "reservedQuantity"
+    FROM "StockLevel"
+    WHERE "productId" = ${productId} AND "warehouseId" = ${warehouseId}
+    FOR UPDATE
+  `;
+  const onHand = rows[0]?.quantity ?? 0;
+  const reservedTotal = rows[0]?.reservedQuantity ?? 0;
+
+  // If this transfer is serving a linked outward whose floor hold happens to live on this same
+  // warehouse, allow its own held units; otherwise protect all customer holds from being moved away.
+  let ownHeld = 0;
+  if (opts?.deliveryId && reservedTotal > 0) {
+    const linked = await tx.delivery.findUnique({
+      where: { id: opts.deliveryId },
+      select: { warehouseId: true, stockReservedAt: true },
+    });
+    if (linked?.warehouseId === warehouseId && linked.stockReservedAt) {
+      ownHeld = Math.min(reservedTotal, qty);
+    }
+  }
+  const reservedByOthers = Math.max(0, reservedTotal - ownHeld);
+  const available = Math.max(0, onHand - reservedByOthers);
 
   if (available < qty) {
-    log.warn("dispatch refused: not enough at source", {
+    log.warn("dispatch refused: not enough free stock at source", {
       productId,
       warehouseId,
+      onHand,
+      reservedByOthers,
       available,
       requested: qty,
     });
-    throw new Error(
-      `Not enough ${productLabel} at ${warehouseLabel}. Available: ${available}, needed: ${qty}.`
-    );
+    const detail =
+      reservedByOthers > 0
+        ? `Available: ${available} (${onHand} on hand, ${reservedByOthers} reserved for customer orders), needed: ${qty}.`
+        : `Available: ${available}, needed: ${qty}.`;
+    throw new Error(`Not enough ${productLabel} at ${warehouseLabel}. ${detail}`);
   }
 
   return adjustWarehouseQty(tx, productId, warehouseId, -qty);

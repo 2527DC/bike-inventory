@@ -110,7 +110,7 @@ export function FilterSheet({ dateValue, onDateChange, groups = [], className = 
           </span>
         )}
         {activeGroups.map((g) => (
-          <span key={g.label} className="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-900 text-white">
+          <span key={g.label} className="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#185ad8] text-white">
             {g.options.find((o) => o.key === g.value)?.label}
           </span>
         ))}
@@ -165,7 +165,7 @@ export function FilterSheet({ dateValue, onDateChange, groups = [], className = 
                       key={o.key}
                       onClick={() => g.onChange(o.key)}
                       className={`min-h-[40px] px-3.5 rounded-full text-sm font-medium cursor-pointer transition-colors ${
-                        g.value === o.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        g.value === o.key ? "bg-[#185ad8] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                       }`}
                     >
                       {o.label}
@@ -186,7 +186,7 @@ export function FilterSheet({ dateValue, onDateChange, groups = [], className = 
                   a commit step that does not exist. */}
               <button
                 onClick={() => setOpen(false)}
-                className="flex-1 min-h-[44px] rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 cursor-pointer"
+                className="flex-1 min-h-[44px] rounded-lg bg-[#14243b] text-white text-sm font-medium hover:bg-[#1e3352] cursor-pointer"
               >
                 Close
               </button>

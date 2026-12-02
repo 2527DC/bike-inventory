@@ -8,7 +8,7 @@ export default async function WeeklyTestPage({ searchParams }: { searchParams: P
   if (!user) redirect('/login');
 
   const { id } = await searchParams;
-  if (!id) redirect('/learn');
+  if (!id) redirect('/staff-lms/learn');
 
   const test = await prisma.lmsWeeklyTest.findUnique({
     where: { id },
@@ -22,7 +22,7 @@ export default async function WeeklyTestPage({ searchParams }: { searchParams: P
     },
   });
 
-  if (!test) redirect('/learn');
+  if (!test) redirect('/staff-lms/learn');
 
   const best = test.attempts[0];
 
@@ -37,7 +37,6 @@ export default async function WeeklyTestPage({ searchParams }: { searchParams: P
       id: q.id,
       question: q.question,
       options: q.options as string[],
-      correct_index: q.correctIndex,
       explanation: q.explanation,
     })),
     best: best ? { score: best.score, total: best.total, passed: best.passed } : null,
