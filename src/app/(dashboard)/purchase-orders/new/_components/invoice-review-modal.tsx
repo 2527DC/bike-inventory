@@ -13,6 +13,9 @@ import {
   X,
   ExternalLink,
   Building,
+  Search,
+  Check,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,6 +69,61 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
     zohoBillNumber: string | null;
     zohoBillId: string | null;
   } | null>(null);
+
+  // Product search state per line item
+  const [activeSearchLineId, setActiveSearchLineId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [searchResults, setSearchResults] = useState<Array<{ id: string; name: string; sku: string }>>([]);
+  const [searchingProduct, setSearchingProduct] = useState(false);
+
+  const handleOpenProductSearch = (lineId: string, currentName: string) => {
+    setActiveSearchLineId(lineId);
+    setSearchQuery(currentName.slice(0, 25));
+    setSearchResults([]);
+    void triggerProductSearch(currentName.slice(0, 25));
+  };
+
+  const triggerProductSearch = async (query: string) => {
+    if (!query || query.trim().length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    setSearchingProduct(true);
+    try {
+      const res = await fetch(`/api/products/search?q=${encodeURIComponent(query.trim())}`);
+      const json = await res.json();
+      if (json.data && Array.isArray(json.data)) {
+        setSearchResults(
+          json.data.map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            sku: p.sku,
+          }))
+        );
+      }
+    } catch {
+      setSearchResults([]);
+    } finally {
+      setSearchingProduct(false);
+    }
+  };
+
+  const selectMatchedProduct = (lineId: string, product: { id: string; name: string; sku: string } | null) => {
+    if (!product) {
+      updateLineItem(lineId, {
+        matchedProductId: null,
+        matchedProductName: null,
+        matchedProductSku: null,
+      });
+    } else {
+      updateLineItem(lineId, {
+        matchedProductId: product.id,
+        matchedProductName: product.name,
+        matchedProductSku: product.sku,
+      });
+    }
+    setActiveSearchLineId(null);
+  };
 
   // Calculations
   const subTotal = lineItems.reduce((acc, li) => acc + (li.rate || 0) * (li.quantity || 0), 0);
@@ -151,6 +209,9 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
       gstPercent: 5,
       taxAmount: 0,
       total: 0,
+      matchedProductId: null,
+      matchedProductName: null,
+      matchedProductSku: null,
     };
     setLineItems((prev) => [...prev, newItem]);
   };
@@ -537,7 +598,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                       <table className="w-full text-xs text-left border-collapse">
                         <thead className="bg-slate-50 text-[11px] text-slate-600 uppercase tracking-[0.04em] font-semibold border-b border-slate-300">
                           <tr>
-                            <th className="py-2.5 px-3 min-w-[200px]">Item Description</th>
+                            <th className="py-2.5 px-3 min-w-[260px]">Item Description & DB Product Match</th>
                             <th className="py-2.5 px-2 w-24">HSN</th>
                             <th className="py-2.5 px-2 w-20 text-right">Qty</th>
                             <th className="py-2.5 px-2 w-28 text-right">Unit Rate (₹)</th>
@@ -550,16 +611,106 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                         <tbody className="divide-y divide-slate-200 font-medium">
                           {lineItems.map((li) => (
                             <tr key={li.id} className="hover:bg-slate-50/80 transition-colors">
-                              <td className="p-2">
+                              <td className="p-2 align-top">
                                 <Input
                                   aria-label="Item description"
                                   value={li.name}
                                   onChange={(e) => updateLineItem(li.id!, { name: e.target.value })}
                                   className="h-8 text-xs font-medium"
                                 />
-                                {li.matchedProductName && (
-                                  <div className="text-[10px] text-green-700 mt-0.5 truncate max-w-xs">
-                                    Catalog: {li.matchedProductName}
+
+                                {/* Matched Product Badge & Re-match Button */}
+                                <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                  {li.matchedProductId ? (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      <Check className="h-3 w-3" />
+                                      <span className="font-mono font-semibold">{li.matchedProductSku || "SKU"}</span>:{" "}
+                                      <span className="truncate max-w-[140px]">{li.matchedProductName}</span>
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                      <Tag className="h-3 w-3" />
+                                      New Product (Auto-creates)
+                                    </span>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      activeSearchLineId === li.id
+                                        ? setActiveSearchLineId(null)
+                                        : handleOpenProductSearch(li.id!, li.name)
+                                    }
+                                    className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5 ml-1"
+                                  >
+                                    <Search className="h-2.5 w-2.5" />
+                                    {li.matchedProductId ? "Change match" : "Match to existing"}
+                                  </button>
+                                </div>
+
+                                {/* Inline Search Dropdown */}
+                                {activeSearchLineId === li.id && (
+                                  <div className="mt-2 p-2 bg-white border border-blue-200 rounded shadow-md text-xs space-y-2 relative z-10">
+                                    <div className="flex items-center gap-1">
+                                      <Input
+                                        value={searchQuery}
+                                        onChange={(e) => {
+                                          setSearchQuery(e.target.value);
+                                          void triggerProductSearch(e.target.value);
+                                        }}
+                                        placeholder="Type SKU or product name..."
+                                        className="h-7 text-xs"
+                                        autoFocus
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setActiveSearchLineId(null)}
+                                        className="h-7 w-7 p-0"
+                                      >
+                                        <X className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </div>
+
+                                    {searchingProduct ? (
+                                      <div className="py-2 text-center text-slate-400 flex items-center justify-center gap-1">
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                        <span>Searching catalog...</span>
+                                      </div>
+                                    ) : searchResults.length > 0 ? (
+                                      <div className="max-h-36 overflow-y-auto divide-y divide-slate-100">
+                                        {searchResults.map((p) => (
+                                          <button
+                                            key={p.id}
+                                            type="button"
+                                            onClick={() => selectMatchedProduct(li.id!, p)}
+                                            className="w-full text-left p-1.5 hover:bg-blue-50 rounded flex items-center justify-between gap-2"
+                                          >
+                                            <span className="truncate">{p.name}</span>
+                                            <span className="font-mono text-[10px] text-slate-500">{p.sku}</span>
+                                          </button>
+                                        ))}
+                                      </div>
+                                    ) : searchQuery.length >= 2 ? (
+                                      <div className="py-1 text-center text-slate-400">
+                                        No matching products found
+                                      </div>
+                                    ) : (
+                                      <div className="py-1 text-center text-slate-400">
+                                        Type at least 2 characters to search
+                                      </div>
+                                    )}
+
+                                    <div className="pt-1 border-t border-slate-100 flex justify-between items-center">
+                                      <button
+                                        type="button"
+                                        onClick={() => selectMatchedProduct(li.id!, null)}
+                                        className="text-[10px] text-amber-600 hover:underline"
+                                      >
+                                        Unlink (Treat as new product)
+                                      </button>
+                                    </div>
                                   </div>
                                 )}
                               </td>
