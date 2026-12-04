@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, Fragment } from "react";
-import { Tag, Plus, Check, X, Package, Search, FolderTree } from "lucide-react";
+import { Tag, Plus, Check, X, Package, Search, FolderTree, Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { PLACEHOLDER_CATEGORY } from "@/lib/import-placeholders";
 import { buildCategoryTree, type CategoryTreeNode } from "@/lib/categories/tree";
 import { CategoryTreeSelect } from "@/components/category-tree-select";
 import { CategoryRow, type CategoryItem } from "./_components/category-row";
+import { AiAuditModal } from "./_components/ai-audit-modal";
 
 const log = createLogger("categories");
 
@@ -54,10 +55,11 @@ interface ToggleOutcome {
   message: string;
 }
 
-type StatusFilter = "ACTIVE" | "INACTIVE" | "ALL";
+type StatusFilter = "ACTIVE" | "EMPTY" | "INACTIVE" | "ALL";
 
 const STATUS_CHIPS: { key: StatusFilter; label: string }[] = [
   { key: "ACTIVE", label: "Active" },
+  { key: "EMPTY", label: "0 Active Items" },
   { key: "INACTIVE", label: "Inactive" },
   { key: "ALL", label: "All" },
 ];
@@ -88,6 +90,8 @@ export default function CategoriesPage() {
 
   const [mergeSource, setMergeSource] = useState<string | null>(null);
   const [mergeTarget, setMergeTarget] = useState("");
+  const [openProductsCatId, setOpenProductsCatId] = useState<string | null>(null);
+  const [auditTarget, setAuditTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -285,15 +289,25 @@ export default function CategoriesPage() {
 
   const mayEdit = canEdit("categories");
   const mayMerge = canCreate("categories"); // merge is guarded on categories.create by the API
-  const totalProducts = categories.reduce((sum, c) => sum + c._count.products, 0);
+  const totalActiveProducts = categories.reduce(
+    (sum, c) => sum + (c.activeProductsCount ?? c._count.products),
+    0
+  );
 
   const activeCount = categories.filter((c) => c.isActive).length;
+  const emptyActiveCount = categories.filter(
+    (c) => c.isActive && (c.activeProductsCount ?? c._count.products) === 0
+  ).length;
   const inactiveCount = categories.length - activeCount;
   const query = search.trim().toLowerCase();
   const statusFiltered =
-    statusFilter === "ALL" ? categories
-    : statusFilter === "ACTIVE" ? categories.filter((c) => c.isActive)
-    : categories.filter((c) => !c.isActive);
+    statusFilter === "ALL"
+      ? categories
+      : statusFilter === "ACTIVE"
+        ? categories.filter((c) => c.isActive)
+        : statusFilter === "EMPTY"
+          ? categories.filter((c) => c.isActive && (c.activeProductsCount ?? c._count.products) === 0)
+          : categories.filter((c) => !c.isActive);
 
   // When searching, find direct matches and include their ancestors so hierarchy context is preserved
   const categoryById = new Map(categories.map((c) => [c.id, c]));
@@ -374,6 +388,10 @@ export default function CategoriesPage() {
               setMergeTarget("");
             }}
             onToggleActive={() => void toggleActive(c)}
+            productsOpen={openProductsCatId === c.id}
+            onToggleProducts={() => setOpenProductsCatId((prev) => (prev === c.id ? null : c.id))}
+            onStartAiAudit={() => setAuditTarget({ id: c.id, name: c.name })}
+            onProductsChanged={() => void load()}
           />
           {expanded && c.children.length > 0 && renderNodes(c.children)}
         </Fragment>
@@ -382,7 +400,7 @@ export default function CategoriesPage() {
   }
 
   return (
-    <div className="space-y-3.5 pb-8">
+    <div className="space-y-3 sm:space-y-3.5 pb-24 sm:pb-8">
       <WorkbenchHeader
         eyebrow="Catalog Taxonomy"
         title="Categories"
@@ -414,24 +432,41 @@ export default function CategoriesPage() {
       />
 
       {!loading && categories.length > 0 && (
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           <KpiTile
-            label="Active"
+            label="Active Categories"
             value={activeCount.toLocaleString("en-IN")}
             tone="success"
             icon={<FolderTree className="h-4 w-4" />}
           />
           <KpiTile
-            label="Inactive"
+            label="0 Active Products"
+            value={emptyActiveCount.toLocaleString("en-IN")}
+            tone={emptyActiveCount > 0 ? "warning" : "neutral"}
+            icon={<Sparkles className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Active Products"
+            value={totalActiveProducts.toLocaleString("en-IN")}
+            tone="info"
+            icon={<Package className="h-4 w-4" />}
+          />
+          <KpiTile
+            label="Inactive Categories"
             value={inactiveCount.toLocaleString("en-IN")}
             tone={inactiveCount > 0 ? "warning" : "neutral"}
             icon={<Tag className="h-4 w-4" />}
           />
-          <KpiTile
-            label="Products Filed"
-            value={totalProducts.toLocaleString("en-IN")}
-            icon={<Package className="h-4 w-4" />}
-          />
+        </div>
+      )}
+
+      {!loading && mayEdit && (
+        <div className="rounded-xl border border-[#d5e4ff] bg-[#edf4ff]/70 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-slate-700">
+          <Sparkles className="h-4 w-4 text-[#185ad8] shrink-0 mt-0.5" />
+          <p>
+            Tap the <strong>package icon</strong> on any category to inspect or bulk-move products, or tap{" "}
+            <strong>AI audit (sparkles)</strong> to check for misplaced bikes, E-cycles, or non-sellable items.
+          </p>
         </div>
       )}
 
@@ -522,14 +557,14 @@ export default function CategoriesPage() {
         </div>
 
         {/* Active / Inactive / All */}
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Show categories">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5 sm:flex-wrap" role="group" aria-label="Show categories">
           {STATUS_CHIPS.map((s) => (
             <button
               key={s.key}
               type="button"
               onClick={() => setStatusFilter(s.key)}
               aria-pressed={statusFilter === s.key}
-              className={`shrink-0 px-3 min-h-[40px] rounded-full text-xs font-semibold transition-colors focus-ring cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-3 min-h-[38px] sm:min-h-[40px] rounded-full text-xs font-semibold transition-colors focus-ring cursor-pointer ${
                 statusFilter === s.key
                   ? "bg-[#185ad8] text-white"
                   : "bg-white border border-[#dce3ed] text-[#526178] hover:bg-[#f0f4fa]"
@@ -542,7 +577,7 @@ export default function CategoriesPage() {
             <button
               type="button"
               onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(parentIds))}
-              className="ml-auto shrink-0 px-3 min-h-[40px] rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-ring cursor-pointer"
+              className="ml-auto shrink-0 whitespace-nowrap px-3 min-h-[38px] sm:min-h-[40px] rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 focus-ring cursor-pointer"
             >
               {allCollapsed ? "Expand all" : "Collapse all"}
             </button>
@@ -612,6 +647,16 @@ export default function CategoriesPage() {
           title={outcome.title}
           referenceId={outcome.name}
           details={outcome.message}
+        />
+      )}
+
+      {auditTarget && (
+        <AiAuditModal
+          categoryId={auditTarget.id}
+          categoryName={auditTarget.name}
+          activeCategories={activeRows}
+          onClose={() => setAuditTarget(null)}
+          onApplied={() => void load()}
         />
       )}
     </div>

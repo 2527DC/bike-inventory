@@ -591,6 +591,7 @@ export const purchaseOrderUpdateSchema = z.object({
     "PENDING_APPROVAL",
     "APPROVED",
     "SENT_TO_VENDOR",
+    "INVOICED",
     "PARTIALLY_RECEIVED",
     "RECEIVED",
     "CANCELLED",
@@ -607,6 +608,7 @@ export const purchaseOrderListQuerySchema = z.object({
     "PENDING_APPROVAL",
     "APPROVED",
     "SENT_TO_VENDOR",
+    "INVOICED",
     "PARTIALLY_RECEIVED",
     "RECEIVED",
     "CANCELLED",
@@ -852,11 +854,18 @@ export const inboundCategorySchema = z.object({
 });
 
 export const inboundShipmentSchema = z.object({
-  brandId: z.string().min(1, "Brand is required"),
+  brandId: z.string().optional(),
+  vendorId: z.string().optional(),
+  categoryId: z.string().optional(),
   billNo: z.string().min(1, "Bill number is required"),
   billImageUrl: z.string().optional(),
   billPdfUrl: z.string().optional(),
   billDate: z.string().min(1, "Bill date is required"),
+  dueDate: z.string().optional(),
+  taxType: z.enum(["IGST", "CGST_SGST"]).optional(),
+  pushToZoho: z.boolean().optional(),
+  fileBase64: z.string().optional(),
+  fileName: z.string().optional(),
   notes: z.string().optional(),
   lineItems: z.array(z.object({
     productName: z.string().min(1, "Product name is required"),

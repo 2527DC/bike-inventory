@@ -353,6 +353,13 @@ export async function POST(
       );
     }
 
+    if (unit.status === "EXPECTED") {
+      return errorResponse(
+        `Cycle ${unit.unitCode} has not arrived into stock yet — scan and receive it on 1 Inward first.`,
+        409
+      );
+    }
+
     if (!(LIVE_UNIT_STATUSES as readonly string[]).includes(unit.status)) {
       return errorResponse(
         `Cycle ${unit.unitCode} is already ${unit.status.toLowerCase()} and cannot be handed over.`,

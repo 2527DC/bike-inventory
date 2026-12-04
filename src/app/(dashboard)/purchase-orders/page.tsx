@@ -4,11 +4,21 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, ShoppingCart, Search, RefreshCw } from "lucide-react";
+import {
+  Plus,
+  ShoppingCart,
+  Search,
+  RefreshCw,
+  Clock,
+  CheckCircle2,
+  Send,
+  FileCheck2,
+  ShieldCheck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { WorkbenchHeader } from "@/components/ui/workbench";
+import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
 import { ExportButtons } from "@/components/export-buttons";
 import { DesktopTable } from "@/components/desktop-table";
 import { exportToExcel, exportToPDF, type ExportColumn } from "@/lib/export";
@@ -20,8 +30,6 @@ import { apiTry } from "@/lib/api-client";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { usePermissions } from "@/lib/use-permissions";
 import { ReorderTab } from "./_components/reorder-tab";
-import { InvoiceReviewModal } from "./new/_components/invoice-review-modal";
-import type { VendorOption } from "./new/_components/vendor-section";
 
 const PO_COLUMNS: ExportColumn[] = [
   { header: "PO Number", key: "poNumber" },
@@ -49,12 +57,23 @@ interface POItem {
 // CANCELLED was the one POStatus with no chip, so a cancelled PO was reachable only through
 // ALL. P9 makes cancelling a first-class action from every non-terminal state, which would
 // have made that gap much more visible.
-const STATUS_FILTERS = ["ALL", "DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT_TO_VENDOR", "PARTIALLY_RECEIVED", "RECEIVED", "CANCELLED"];
+const STATUS_FILTERS = [
+  "ALL",
+  "DRAFT",
+  "PENDING_APPROVAL",
+  "APPROVED",
+  "SENT_TO_VENDOR",
+  "INVOICED",
+  "PARTIALLY_RECEIVED",
+  "RECEIVED",
+  "CANCELLED",
+];
 
 function statusVariant(status: string) {
   switch (status) {
     case "DRAFT": return "default";
     case "APPROVED": case "RECEIVED": return "success";
+    case "INVOICED": return "info";
     case "CANCELLED": return "danger";
     // PENDING_APPROVAL, SENT_TO_VENDOR and PARTIALLY_RECEIVED all landed here before P9 and
     // rendered identically, which mattered little while nothing could reach PENDING_APPROVAL.
@@ -91,20 +110,14 @@ export default function PurchaseOrdersPage() {
 function PurchaseOrdersScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { canView, loading: permsLoading } = usePermissions();
+  const { canView, canCreate, canApprove, loading: permsLoading } = usePermissions();
 
   // Each tab keeps the grant it had as a screen (Q10): Orders on purchase_orders.view, Reorder
   // on reorder.view. Cosmetic, like every frontend check — the two APIs re-check.
   const mayOrders = canView("purchase_orders");
   const mayReorder = canView("reorder");
-
-  const [vendors, setVendors] = useState<VendorOption[]>([]);
-
-  useEffect(() => {
-    apiTry<VendorOption[]>("/api/vendors?limit=500").then(({ data }) => {
-      if (data) setVendors(data);
-    });
-  }, []);
+  const mayCreatePO = canCreate("purchase_orders");
+  const mayApprovePO = canApprove("purchase_orders");
 
   const requested: TabKey = searchParams.get("tab") === "reorder" ? "reorder" : "orders";
   const tab: TabKey =
@@ -121,55 +134,46 @@ function PurchaseOrdersScreen() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5 sm:space-y-4 pb-24 sm:pb-6">
       <WorkbenchHeader
-        eyebrow="Procurement"
+        eyebrow="Step 1 · Procurement"
         title="Purchase Orders"
-        subtitle="Raise supplier purchase orders, extract vendor tax invoices with AI, and manage reorder queues."
+        subtitle="Raise supplier purchase orders (items & qty only), approve, send, and mark invoiced."
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <InvoiceReviewModal
-              vendors={vendors}
-              onSuccess={() => {
-                window.location.reload();
-              }}
-            />
-            <Link href="/purchase-orders/new">
-              <Button variant="primary" size="md" className="min-h-[44px]">
+          mayCreatePO ? (
+            <Link href="/purchase-orders/new" className="w-full sm:w-auto">
+              <Button variant="primary" size="md" className="min-h-[44px] w-full sm:w-auto justify-center">
                 <Plus className="h-4 w-4 mr-1" /> New PO
               </Button>
             </Link>
-          </div>
+          ) : undefined
         }
       />
 
-      {/* Top tab bar — the assembly/page.tsx pattern. Only when both tabs are granted; with one,
-          the bar would be a single button that does nothing. Scrolls sideways on a phone. */}
+      {/* Top tab bar — full-width 2-up on mobile phones, compact inline pill group on desktop */}
       {tabs.length > 1 && (
-        <div className="overflow-x-auto scrollbar-hide">
-          <div role="tablist" aria-label="Purchase order views" className="inline-flex min-w-max gap-1 rounded-lg border border-slate-200 bg-white p-1">
-            {tabs.map((t) => {
-              const Icon = t.icon;
-              const selected = tab === t.key;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => selectTab(t.key)}
-                  className={`relative flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-md px-4 text-xs font-semibold transition-colors focus-ring ${
-                    selected
-                      ? "bg-[#185ad8] text-white after:content-[''] after:absolute after:inset-x-3 after:bottom-1 after:border-b-2 after:border-white/80"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
+        <div role="tablist" aria-label="Purchase order views" className="grid grid-cols-2 sm:inline-flex gap-1 rounded-xl border border-slate-200 bg-white p-1">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const selected = tab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => selectTab(t.key)}
+                className={`relative flex min-h-[42px] sm:min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-semibold transition-colors focus-ring cursor-pointer ${
+                  selected
+                    ? "bg-[#185ad8] text-white"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -180,14 +184,20 @@ function PurchaseOrdersScreen() {
       ) : tab === "reorder" ? (
         <ReorderTab />
       ) : (
-        <OrdersTab />
+        <OrdersTab mayApprovePO={mayApprovePO} />
       )}
     </div>
   );
 }
 
-function OrdersTab() {
+function OrdersTab({ mayApprovePO }: { mayApprovePO: boolean }) {
   const [orders, setOrders] = useState<POItem[]>([]);
+  const [allCounts, setAllCounts] = useState<{
+    pendingApproval: number;
+    approved: number;
+    sent: number;
+    invoiced: number;
+  } | null>(null);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [loadError, setLoadError] = useState<string | null>(null);
   // A counter, not a re-set of an existing filter: setting a state value to what it already is
@@ -228,8 +238,97 @@ function OrdersTab() {
     };
   }, [query, requestKey]);
 
+  useEffect(() => {
+    let cancelled = false;
+    apiTry<POItem[]>("/api/purchase-orders?limit=200").then(({ data }) => {
+      if (cancelled || !data) return;
+      setAllCounts({
+        pendingApproval: data.filter((p) => p.status === "PENDING_APPROVAL").length,
+        approved: data.filter((p) => p.status === "APPROVED").length,
+        sent: data.filter((p) => p.status === "SENT_TO_VENDOR").length,
+        invoiced: data.filter((p) => p.status === "INVOICED").length,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
   return (
     <div className="space-y-3">
+      {allCounts && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "PENDING_APPROVAL" ? "ALL" : "PENDING_APPROVAL")}
+            className="text-left focus-ring rounded-lg cursor-pointer"
+          >
+            <KpiTile
+              label="Pending Approval"
+              value={allCounts.pendingApproval.toLocaleString("en-IN")}
+              tone={allCounts.pendingApproval > 0 ? "warning" : "neutral"}
+              icon={<Clock className="h-4 w-4" />}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "APPROVED" ? "ALL" : "APPROVED")}
+            className="text-left focus-ring rounded-lg cursor-pointer"
+          >
+            <KpiTile
+              label="Approved"
+              value={allCounts.approved.toLocaleString("en-IN")}
+              tone="success"
+              icon={<CheckCircle2 className="h-4 w-4" />}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "SENT_TO_VENDOR" ? "ALL" : "SENT_TO_VENDOR")}
+            className="text-left focus-ring rounded-lg cursor-pointer"
+          >
+            <KpiTile
+              label="Sent to Vendor"
+              value={allCounts.sent.toLocaleString("en-IN")}
+              tone="info"
+              icon={<Send className="h-4 w-4" />}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "INVOICED" ? "ALL" : "INVOICED")}
+            className="text-left focus-ring rounded-lg cursor-pointer"
+          >
+            <KpiTile
+              label="Invoiced"
+              value={allCounts.invoiced.toLocaleString("en-IN")}
+              tone="info"
+              icon={<FileCheck2 className="h-4 w-4" />}
+            />
+          </button>
+        </div>
+      )}
+
+      {mayApprovePO && allCounts && allCounts.pendingApproval > 0 && statusFilter !== "PENDING_APPROVAL" && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-amber-900">
+            <ShieldCheck className="h-4 w-4 text-amber-700 shrink-0" />
+            <span>
+              <strong>{allCounts.pendingApproval}</strong> purchase order
+              {allCounts.pendingApproval === 1 ? " is" : "s are"} waiting for your approval.
+            </span>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            onClick={() => setStatusFilter("PENDING_APPROVAL")}
+          >
+            Review Pending
+          </Button>
+        </div>
+      )}
+
       <search aria-label="Search and filter purchase orders" className="space-y-2.5">
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
@@ -261,6 +360,23 @@ function OrdersTab() {
             onChange: (key) => setStatusFilter(key),
           }]}
         />
+
+        <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5" role="group" aria-label="Quick status filter">
+          {STATUS_FILTERS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStatusFilter(s)}
+              className={`shrink-0 px-3 min-h-[34px] rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                statusFilter === s
+                  ? "bg-[#185ad8] text-white"
+                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {s === "ALL" ? "All" : statusLabel(s)}
+            </button>
+          ))}
+        </div>
       </search>
 
       {!loading && loadError && (
@@ -305,6 +421,8 @@ function OrdersTab() {
             const isLate = aging && (aging.level === "danger" || aging.level === "critical");
             const accent = isLate || po.status === "CANCELLED"
               ? "border-l-red-500"
+              : po.status === "INVOICED"
+              ? "border-l-[#185ad8]"
               : po.status === "RECEIVED" || po.status === "APPROVED"
               ? "border-l-green-500"
               : po.status === "DRAFT"

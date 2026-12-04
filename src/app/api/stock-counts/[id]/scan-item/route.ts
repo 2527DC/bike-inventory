@@ -141,6 +141,13 @@ export async function POST(
       },
     });
 
+    if (unit && unit.status === "EXPECTED") {
+      return errorResponse(
+        `Barcode ${unit.unitCode} (${unit.product.name}) is pre-generated for an unreceived Inward shipment — receive it on 1 Inward first.`,
+        409
+      );
+    }
+
     if (unit && (FINAL_UNIT_STATUSES as readonly string[]).includes(unit.status)) {
       log.warn("scanned retired/sold unit during audit", {
         stockCountId: id,

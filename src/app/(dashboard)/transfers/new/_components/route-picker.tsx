@@ -3,6 +3,7 @@
 import { ArrowRight, Loader2, AlertTriangle, FileText, ChevronDown } from "lucide-react";
 import type { TransferDocType } from "@prisma/client";
 import { Card, CardContent } from "@/components/ui/card";
+import { LocationIconBox } from "@/components/ui/location-badge";
 import type { StoreOption } from "@/hooks/use-sites";
 import { DIRECTION_LABEL, DIRECTION_MODES, docTypeForLane, kindsForMode, type DirectionMode } from "@/lib/transfers/mode";
 
@@ -208,6 +209,7 @@ function Side({
               : "border-emerald-200 bg-emerald-50 text-emerald-900"
           }`}
         >
+          <LocationIconBox kind={kind} size="xs" />
           <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">{word}</span>
           <span className="truncate font-medium">
             {side === "from" ? "Departs" : "Arrives"}: {warehouse.name} · {warehouse.storeName}

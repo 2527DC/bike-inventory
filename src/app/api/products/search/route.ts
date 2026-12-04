@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireAnyFeature, AuthError } from "@/lib/auth-helpers";
 import { userCan } from "@/lib/rbac";
+import { categorySubtreeIds } from "@/lib/categories/tree";
 
 /**
  * Product typeahead, used by /purchase-orders/new and /stock-audit/brand-count.
@@ -31,34 +32,37 @@ export async function GET(req: NextRequest) {
     // The route used to discard requireFeature's return, so there was no user to check with.
     const canSeeCost = await userCan(user.id, "cost_price", "view");
     const params = new URL(req.url).searchParams;
-    const q = params.get("q") || "";
-    // "" means no filter, NOT "products with no vendor" — the search box on
-    // /purchase-orders/new is usable before a vendor has been chosen.
+    const q = (params.get("q") || "").trim();
     const vendorId = params.get("vendorId") || undefined;
-    if (q.length < 2) {
+    const categoryId = params.get("categoryId") || undefined;
+    const activeCategoryOnly = params.get("activeCategoryOnly") === "1";
+
+    // Allow browsing active products by Category (or Vendor) without typing 2 characters.
+    if (!categoryId && q.length < 2) {
       return successResponse([]);
     }
+
+    const catIds = categoryId ? await categorySubtreeIds(prisma, categoryId) : null;
 
     const products = await prisma.product.findMany({
       where: {
         status: "ACTIVE",
-        // AND of two ORs, NOT two OR keys. A second `OR` in the same object literal silently
-        // REPLACES the first in JavaScript — it still compiles and still returns rows, just
-        // the wrong ones, with the text search quietly gone. This is the shape that keeps both.
+        ...(activeCategoryOnly ? { category: { isActive: true } } : {}),
+        ...(catIds ? { categoryId: { in: catIds } } : {}),
         AND: [
-          {
-            OR: [
-              { name: { contains: q, mode: "insensitive" as const } },
-              { sku: { contains: q, mode: "insensitive" as const } },
-              { brand: { name: { contains: q, mode: "insensitive" as const } } },
-              { category: { name: { contains: q, mode: "insensitive" as const } } },
-              { bin: { code: { contains: q, mode: "insensitive" as const } } },
-            ],
-          },
-          // Scope to what this vendor supplies: the product's own reorder vendor, or any
-          // product of a brand the vendor is linked to. The brand half reads `brand_vendors`,
-          // which is empty until somebody fills it in on a vendor's page — so before that,
-          // this narrows to reorderVendorId alone. That is the honest behaviour, not a bug.
+          ...(q.length >= 2
+            ? [
+                {
+                  OR: [
+                    { name: { contains: q, mode: "insensitive" as const } },
+                    { sku: { contains: q, mode: "insensitive" as const } },
+                    { brand: { name: { contains: q, mode: "insensitive" as const } } },
+                    { category: { name: { contains: q, mode: "insensitive" as const } } },
+                    { bin: { code: { contains: q, mode: "insensitive" as const } } },
+                  ],
+                },
+              ]
+            : []),
           ...(vendorId
             ? [
                 {
@@ -77,19 +81,17 @@ export async function GET(req: NextRequest) {
         name: true,
         currentStock: true,
         reorderLevel: true,
-        // Added in P8. costPrice and gstRate are the ₹NaN; brandId, reorderQty and
-        // reorderVendorId are what P9/P10 need to group a PO by vendor without a second round
-        // trip per product.
         costPrice: canSeeCost,
         gstRate: true,
         brandId: true,
+        categoryId: true,
         reorderQty: true,
         reorderVendorId: true,
         bin: { select: { code: true, location: true } },
-        category: { select: { name: true } },
+        category: { select: { id: true, name: true } },
         brand: { select: { name: true } },
       },
-      take: 20,
+      take: categoryId ? 50 : 20,
       orderBy: { name: "asc" },
     });
 

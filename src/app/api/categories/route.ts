@@ -35,7 +35,22 @@ export async function GET(req: NextRequest) {
       },
       orderBy: { name: "asc" },
     });
-    return successResponse(categories);
+    const activeGrouped = await prisma.product.groupBy({
+      by: ["categoryId"],
+      where: { status: "ACTIVE" },
+      _count: { id: true },
+    });
+    const activeCountByCategory = new Map<string, number>();
+    for (const row of activeGrouped) {
+      if (row.categoryId) {
+        activeCountByCategory.set(row.categoryId, row._count.id);
+      }
+    }
+    const enriched = categories.map((cat) => ({
+      ...cat,
+      activeProductsCount: activeCountByCategory.get(cat.id) ?? 0,
+    }));
+    return successResponse(enriched);
   } catch (error) {
     if (error instanceof AuthError) return errorResponse(error.message, error.status);
     log.error("category list failed", { message: error instanceof Error ? error.message : String(error) });

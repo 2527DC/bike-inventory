@@ -8,6 +8,7 @@ import { requireAnyFeature, AuthError } from "@/lib/auth-helpers";
 import { createLogger } from "@/lib/logger";
 import { getBooks } from "@/lib/integrations";
 import { createPurchaseOrder } from "@/lib/purchase-orders/create";
+import { createInwardShipmentWithSerials } from "@/lib/inward/create-inward-shipment";
 
 const log = createLogger("purchase-orders:create-from-invoice");
 
@@ -36,6 +37,8 @@ interface RequestBody {
     grandTotal: number;
   };
   pushToZoho?: boolean;
+  createInward?: boolean;
+  categoryId?: string | null;
   fileBase64?: string | null;
   fileName?: string | null;
 }
@@ -58,6 +61,8 @@ export async function POST(req: NextRequest) {
       taxType,
       totals,
       pushToZoho = true,
+      createInward = false,
+      categoryId = null,
       fileBase64,
       fileName,
     } = body;
@@ -252,6 +257,49 @@ export async function POST(req: NextRequest) {
         };
       })
     );
+
+    // ─── Inward Direct Mode (1 Inward -> pre-generate serials + push Bill) ─────
+    if (createInward) {
+      const { shipment, serialsGenerated, pushResult } = await createInwardShipmentWithSerials({
+        vendorId: vendor.id,
+        categoryId,
+        billNo: invoiceNumber.trim(),
+        billDate: invoiceDate,
+        dueDate: dueDate || null,
+        notes: referenceNumber ? `Ref: ${referenceNumber}` : null,
+        taxType,
+        pushToZoho,
+        fileBase64,
+        fileName,
+        lineItems: processedLineItems.map((li) => ({
+          productName: li.name.trim(),
+          productId: li.matchedProductId || null,
+          quantity: li.quantity,
+          rate: li.rate,
+          gstPercent: li.gstPercent || 0,
+          gstAmount: li.taxAmount || 0,
+          amount: li.total ?? li.rate * li.quantity,
+          hsn: li.hsn || null,
+        })),
+        actor: { id: user.id, name: user.name },
+      });
+
+      return successResponse(
+        {
+          shipmentId: shipment.id,
+          shipmentNo: shipment.shipmentNo,
+          vendorBillId: shipment.vendorBillId,
+          serialsGenerated,
+          pushResult,
+          zohoBillId: pushResult?.zohoBillId ?? null,
+          zohoBillNumber: pushResult?.zohoBillNumber ?? null,
+          notice: pushResult?.ok
+            ? `Pushed ${pushResult.serialsPushed} serial(s) cleanly to Zoho.`
+            : pushResult?.error || null,
+        },
+        201
+      );
+    }
 
     // ─── 1. Push to Zoho Books if enabled ──────────────────────────────────────────
     if (pushToZoho) {

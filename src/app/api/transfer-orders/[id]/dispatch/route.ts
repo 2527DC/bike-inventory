@@ -142,6 +142,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           if (u.warehouseId !== sourceId) {
             throw new Error(`Cycle ${u.unitCode} (${u.product.name}) is not in ${sourceWh.name}.`);
           }
+          if (u.status === "EXPECTED") {
+            throw new Error(`Cycle ${u.unitCode} is awaiting Inward arrival — receive it on 1 Inward first.`);
+          }
           if (!(LIVE_UNIT_STATUSES as readonly string[]).includes(u.status)) {
             throw new Error(`Cycle ${u.unitCode} is ${u.status.toLowerCase()} and cannot be transferred.`);
           }

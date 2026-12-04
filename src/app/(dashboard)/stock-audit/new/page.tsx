@@ -7,6 +7,7 @@ import { Loader2, Lock, QrCode, UserCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { WorkbenchHeader } from "@/components/ui/workbench";
+import { LocationIconBox } from "@/components/ui/location-badge";
 import { useStores } from "@/hooks/use-sites";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -248,24 +249,27 @@ export default function NewStockAuditPage() {
                     key={w.id}
                     type="button"
                     onClick={() => selectWarehouse(w.id)}
-                    className={`min-h-[52px] rounded-lg px-2.5 py-2 text-sm font-semibold border transition-colors focus-ring flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                    className={`min-h-[60px] rounded-lg px-2.5 py-2 text-sm font-semibold border transition-colors focus-ring flex items-center justify-center gap-2 cursor-pointer ${
                       isSelected
                         ? "bg-[#185ad8] text-white border-[#185ad8]"
                         : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                     }`}
                   >
-                    <span className="leading-tight text-center">{w.name}</span>
-                    <span
-                      className={`text-[10px] font-semibold uppercase px-1.5 rounded-full ${
-                        isSelected
-                          ? "bg-white/20 text-white"
-                          : w.kind === "FLOOR"
-                            ? "bg-blue-50 text-blue-700"
-                            : "bg-amber-50 text-amber-800"
-                      }`}
-                    >
-                      {w.kind === "FLOOR" ? "Floor" : "Godown"}
-                    </span>
+                    <LocationIconBox kind={w.kind} size="sm" />
+                    <div className="min-w-0 text-left">
+                      <span className="block leading-tight truncate">{w.name}</span>
+                      <span
+                        className={`text-[10px] font-semibold uppercase ${
+                          isSelected
+                            ? "text-blue-100"
+                            : w.kind === "FLOOR"
+                              ? "text-[#185ad8]"
+                              : "text-amber-700"
+                        }`}
+                      >
+                        {w.kind === "FLOOR" ? "Showroom" : "Warehouse"}
+                      </span>
+                    </div>
                   </button>
                 );
               })}

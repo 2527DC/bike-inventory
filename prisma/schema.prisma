@@ -145,6 +145,7 @@ enum POStatus {
   PENDING_APPROVAL
   APPROVED
   SENT_TO_VENDOR
+  INVOICED
   PARTIALLY_RECEIVED
   RECEIVED
   CANCELLED
@@ -817,6 +818,8 @@ model InventoryUnit {
   status            UnitStatus       @default(RECEIVED)
   inboundShipmentId String?          @map("inbound_shipment_id")
   inboundShipment   InboundShipment? @relation(fields: [inboundShipmentId], references: [id])
+  inboundLineItemId String?          @map("inbound_line_item_id")
+  inboundLineItem   InboundLineItem? @relation("LineItemUnits", fields: [inboundLineItemId], references: [id], onDelete: SetNull)
 
   // Assembly attribution
   assembledById String?        @map("assembled_by_id")
@@ -868,6 +871,7 @@ model InventoryUnit {
   // (Part H). The FK is nullable/SetNull too, so Postgres checks this table on every
   // InboundShipment delete -- unindexed that is a sequential scan of every unit ever received.
   @@index([inboundShipmentId])
+  @@index([inboundLineItemId])
   // The Awaiting and no-assembly lists filter `nonAssemblable` + `status` ALWAYS and scope to a
   // warehouse only SOMETIMES (api/assembly/tasks/route.ts awaitingBase + listWhere, R8, R42), so
   // the boolean leads and warehouseId trails: the (nonAssemblable, status) prefix serves the
@@ -879,6 +883,7 @@ model InventoryUnit {
 }
 
 enum UnitStatus {
+  EXPECTED // Pre-generated on Inward invoice entry before physical arrival (0 stock until scanned)
   RECEIVED
   PUT_AWAY
   ASSIGNED
@@ -1250,6 +1255,7 @@ model Vendor {
   ledgerProfile VendorLedgerProfile?
   ledgerUploads LedgerUpload[]
   ledgerAiRuns  LedgerAiRun[]
+  inboundShipments InboundShipment[]
 
   @@index([name])
 }
@@ -2609,9 +2615,17 @@ model InboundShipment {
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
 
-  vendorBillId String?     @unique
-  vendorBill   VendorBill? @relation(fields: [vendorBillId], references: [id])
-  zohoBillId   String? // Zoho Books bill_id
+  vendorBillId     String?     @unique
+  vendorBill       VendorBill? @relation(fields: [vendorBillId], references: [id])
+  vendorId         String?
+  vendor           Vendor?     @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  zohoBillId       String? // Zoho/Zakya bill_id
+  zohoBillNumber   String?
+  zohoPushStatus   String? // PUSHED | FAILED | PENDING | NOT_CONNECTED
+  zohoPushProvider String? // ZAKYA_POS | ZOHO_INVENTORY | ZOHO_BOOKS
+  zohoPushError    String?     @db.Text
+  zohoPushedAt     DateTime?
+  vehiclePhotoUrl  String?     @db.Text
 
   lineItems      InboundLineItem[]
   preBookings    PreBooking[]
@@ -2619,6 +2633,7 @@ model InboundShipment {
 
   @@index([status])
   @@index([brandId])
+  @@index([vendorId])
   @@index([billNo])
   @@index([expectedDeliveryDate])
   @@index([createdAt])
@@ -2650,6 +2665,8 @@ model InboundLineItem {
   gstAmount              Float           @default(0)
   amount                 Float
   hsn                    String?
+  isSerialized           Boolean         @default(false)
+  serialNumbers          String[]        @default([])
   isDelivered            Boolean         @default(false)
   deliveredQty           Int?
   preBookedCustomerName  String?
@@ -2661,7 +2678,8 @@ model InboundLineItem {
   binId String?
   bin   Bin?    @relation(fields: [binId], references: [id])
 
-  preBooking PreBooking? @relation("PreBookingLineItem")
+  preBooking PreBooking?     @relation("PreBookingLineItem")
+  units      InventoryUnit[] @relation("LineItemUnits")
 
   @@index([shipmentId])
   @@index([productId])

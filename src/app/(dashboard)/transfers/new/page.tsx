@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Search, Plus, Minus, X, Loader2 } from "lucide-react";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { LocationIconBox, LocationPicker, isShowroomLocation, locationKindLabel } from "@/components/ui/location-badge";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 
@@ -228,29 +229,23 @@ export default function RequestStockPage() {
           >
             Requesting For Location
           </label>
-          <select
+          <LocationPicker
             id="request-for-select"
+            label="Requesting For Location"
             value={effectiveToId}
-            onChange={(e) => {
-              const nextTo = e.target.value;
+            options={init.warehouses}
+            onChange={(nextTo) => {
               setToWarehouseId(nextTo);
               if (fromWarehouseId === nextTo) {
                 const alt = init.warehouses.find((w) => w.id !== nextTo);
                 setFromWarehouseId(alt?.id ?? "");
               }
             }}
-            className="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
-          >
-            {init.warehouses.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name} ({w.kind === "GODOWN" ? "Godown" : "Hub Showroom"})
-              </option>
-            ))}
-          </select>
+          />
         </div>
       )}
 
-      {/* Section 1: BRING FROM (Large 64px Selectable Radio Tiles — Screen 2) */}
+      {/* Section 1: BRING FROM (Large 64px Selectable Radio Tiles with Showroom vs Warehouse Icons) */}
       <section className="space-y-2">
         <span
           id="bring-from-heading"
@@ -269,17 +264,20 @@ export default function RequestStockPage() {
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setFromWarehouseId(wh.id)}
-                className={`w-full min-h-[64px] rounded-xl bg-white px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                className={`w-full min-h-[68px] rounded-xl bg-white px-3.5 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
                   selected
                     ? "border-2 border-slate-900"
                     : "border border-slate-200 hover:border-slate-300"
                 }`}
               >
-                <div className="min-w-0">
-                  <p className="text-[15px] font-semibold text-slate-900">{wh.name}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {wh.kind === "GODOWN" ? "Godown" : "Hub Showroom"}
-                  </p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <LocationIconBox kind={wh.kind} size="md" />
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-semibold text-slate-900 truncate">{wh.name}</p>
+                    <p className={`text-xs font-medium mt-0.5 ${isShowroomLocation(wh.kind) ? "text-[#185ad8]" : "text-amber-700"}`}>
+                      {locationKindLabel(wh.kind)}
+                    </p>
+                  </div>
                 </div>
                 <span
                   aria-hidden="true"

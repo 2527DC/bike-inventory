@@ -192,7 +192,12 @@ export async function POST(
             unitIds && unitIds.length > 0
               ? await tx.inventoryUnit.findMany({ where: { id: { in: unitIds } } })
               : await tx.inventoryUnit.findMany({
-                  where: { inboundShipmentId: id, productId: lineItem.productId, binId: null },
+                  where: {
+                    inboundShipmentId: id,
+                    productId: lineItem.productId,
+                    binId: null,
+                    status: { notIn: ["EXPECTED", "SOLD", "LOST", "RESET"] },
+                  },
                   take: moveQty,
                 });
 

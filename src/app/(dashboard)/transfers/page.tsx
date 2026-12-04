@@ -9,10 +9,10 @@ import {
   Plus,
   ChevronRight,
   CheckCircle2,
-  MapPin,
 } from "lucide-react";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { LocationIconBox, LocationPicker } from "@/components/ui/location-badge";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 
@@ -158,24 +158,16 @@ export default function TransfersPage() {
         </h1>
 
         {!data?.pinnedWarehouseId && data && data.warehouses.length > 0 && (
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 min-h-[38px] text-xs font-medium text-slate-700">
-            <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Active location</span>
-            <select
-              value={selectedWhId}
-              onChange={(e) => {
-                setLoading(true);
-                setSelectedWhId(e.target.value);
-              }}
-              className="bg-transparent text-xs font-semibold text-slate-900 focus:outline-none"
-            >
-              {data.warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LocationPicker
+            compact
+            label="Active location"
+            value={selectedWhId}
+            options={data.warehouses}
+            onChange={(nextId) => {
+              setLoading(true);
+              setSelectedWhId(nextId);
+            }}
+          />
         )}
       </div>
 
@@ -356,9 +348,12 @@ export default function TransfersPage() {
                       {/* Top Header: Destination Needs + Consistent Badge */}
                       <div className="space-y-1">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-[15px] font-semibold text-slate-900">
-                            {order.toWarehouse?.name ?? "Showroom"} needs
-                          </p>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <LocationIconBox kind={order.toWarehouse?.kind} size="xs" />
+                            <p className="text-[15px] font-semibold text-slate-900 truncate">
+                              {order.toWarehouse?.name ?? "Showroom"} needs
+                            </p>
+                          </div>
                           {isBalance ? (
                             <span className="rounded border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-[#1D4ED8] shrink-0 tabular-nums">
                               {totalUnits} Left
@@ -454,9 +449,12 @@ export default function TransfersPage() {
                     >
                       <div className="space-y-1">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-[15px] font-semibold text-slate-900">
-                            From {order.fromWarehouse?.name ?? "Source"}
-                          </p>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <LocationIconBox kind={order.fromWarehouse?.kind} size="xs" />
+                            <p className="text-[15px] font-semibold text-slate-900 truncate">
+                              From {order.fromWarehouse?.name ?? "Source"}
+                            </p>
+                          </div>
                           <span
                             className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tabular-nums shrink-0 ${
                               escalated
@@ -574,9 +572,12 @@ export default function TransfersPage() {
                         className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 cursor-pointer active:bg-slate-50"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-semibold text-slate-900">
-                            From {order.fromWarehouse?.name ?? "Source"}
-                          </p>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <LocationIconBox kind={order.fromWarehouse?.kind} size="xs" />
+                            <p className="text-sm font-semibold text-slate-900 truncate">
+                              From {order.fromWarehouse?.name ?? "Source"}
+                            </p>
+                          </div>
                           <span
                             className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] shrink-0 ${
                               onTheWay
@@ -621,9 +622,13 @@ export default function TransfersPage() {
                           className="p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#F8FAFC]"
                         >
                           <div className="min-w-0 space-y-0.5">
-                            <p className="text-xs font-semibold text-slate-900">
-                              {order.toWarehouse?.name ?? "—"} ← {order.fromWarehouse?.name ?? "—"}
-                            </p>
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 flex-wrap">
+                              <LocationIconBox kind={order.toWarehouse?.kind} size="xs" />
+                              <span>{order.toWarehouse?.name ?? "—"}</span>
+                              <span className="text-slate-400">←</span>
+                              <LocationIconBox kind={order.fromWarehouse?.kind} size="xs" />
+                              <span>{order.fromWarehouse?.name ?? "—"}</span>
+                            </div>
                             <p className="font-mono text-[11px] text-slate-500 tabular-nums">
                               {order.orderNo} · {formatCompactWhen(order.receivedAt ?? order.createdAt)}
                             </p>
@@ -674,10 +679,14 @@ export default function TransfersPage() {
                       className="rounded-xl border border-slate-200 bg-white p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:border-slate-300 active:bg-slate-50"
                     >
                       <div className="min-w-0 space-y-1.5">
-                        {/* Stacked full-width route line so location names NEVER get cut off */}
-                        <p className="text-[14px] font-semibold text-slate-900 break-words">
-                          {order.toWarehouse?.name ?? "—"} ← {order.fromWarehouse?.name ?? "—"}
-                        </p>
+                        {/* Stacked full-width route line with Showroom vs Warehouse icons */}
+                        <div className="flex items-center gap-1.5 text-[14px] font-semibold text-slate-900 flex-wrap">
+                          <LocationIconBox kind={order.toWarehouse?.kind} size="xs" />
+                          <span>{order.toWarehouse?.name ?? "—"}</span>
+                          <span className="text-slate-400">←</span>
+                          <LocationIconBox kind={order.fromWarehouse?.kind} size="xs" />
+                          <span>{order.fromWarehouse?.name ?? "—"}</span>
+                        </div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] ${

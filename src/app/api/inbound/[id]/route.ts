@@ -12,9 +12,10 @@ import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { resolveWarehouse, primaryFloorWarehouse } from "@/lib/warehouses";
 import { adjustWarehouseQty, deductAnywhere } from "@/lib/stock-location";
 import { inboundReceiveLineSchema, inboundCategorySchema } from "@/lib/validations";
-import { BinMoveRefused, createUnits, retireUnits, syncBinStock } from "@/lib/units";
+import { BinMoveRefused, createUnits, placeUnitsInBin, retireUnits, syncBinStock } from "@/lib/units";
 import { reconcileWarehouseReservations } from "@/lib/deliveries/floor-stock";
 import { assertRuleBin, RuleBinLocked } from "@/lib/inbound/rule-bin";
+import { isProductBicycleCycle } from "@/lib/inward/serials";
 import { recordApprovalEvent } from "@/lib/approvals/events";
 import { logActivity } from "@/lib/activity-log";
 import { finaliseDelivered, scheduleDeliveredSideEffects } from "@/lib/inbound/complete-shipment";
@@ -35,6 +36,7 @@ export async function GET(
       where: { id },
       include: {
         brand: { select: { name: true } },
+        vendor: { select: { id: true, name: true } },
         // The receiving gate: no line can be received until this is set (R3). `parent` so the
         // picker and the header can show "Spare Parts › Tyres" rather than a bare leaf name.
         category: { select: { id: true, name: true, parent: { select: { name: true } } } },
@@ -58,6 +60,22 @@ export async function GET(
             bin: { select: { id: true, code: true, name: true, location: true } },
             preBooking: { select: { id: true, customerName: true, status: true } },
           },
+          orderBy: { id: "asc" },
+        },
+        inventoryUnits: {
+          where: { status: { notIn: ["LOST", "RESET"] } },
+          select: {
+            id: true,
+            unitCode: true,
+            status: true,
+            binId: true,
+            bin: { select: { id: true, code: true, name: true } },
+            inboundLineItemId: true,
+            productId: true,
+            product: { select: { id: true, name: true, sku: true } },
+            nonAssemblable: true,
+          },
+          orderBy: { unitCode: "asc" },
         },
         vendorBill: { select: { vendorId: true } },
         preBookings: {
@@ -86,6 +104,270 @@ export async function PUT(
 
     const existing = await prisma.inboundShipment.findUnique({ where: { id } });
     if (!existing) return errorResponse("Not found", 404);
+
+    // ─── UPLOAD TRUCK / LOT ARRIVAL PHOTO ─────────────────────────────────────────────────
+    if (typeof body.vehiclePhotoUrl === "string") {
+      const updated = await prisma.$transaction(async (tx) => {
+        const row = await tx.inboundShipment.update({
+          where: { id },
+          data: { vehiclePhotoUrl: body.vehiclePhotoUrl.trim() || null },
+          select: { id: true, vehiclePhotoUrl: true },
+        });
+        await logActivity(tx, {
+          module: "inbound",
+          action: "updated",
+          entityType: "InboundShipment",
+          entityId: id,
+          entityRef: existing.shipmentNo,
+          details: body.vehiclePhotoUrl.trim() ? "truck/lot photo uploaded" : "truck/lot photo cleared",
+          userId: user.id,
+          userName: user.name,
+        });
+        return row;
+      });
+      return successResponse(updated);
+    }
+
+    // ─── SCAN ONE PRE-GENERATED BARCODE (`{CAT}-{SKU}-{N}`) ON PHYSICAL ARRIVAL ───────────
+    if (typeof body.scanSerialCode === "string" && body.scanSerialCode.trim()) {
+      const rawCode = body.scanSerialCode.trim();
+      const binId = typeof body.binId === "string" && body.binId.trim() ? body.binId.trim() : null;
+
+      if (existing.status === "DELIVERED") {
+        return errorResponse("This shipment is already fully received", 400);
+      }
+      if (!existing.approvedAt) {
+        return errorResponse("This shipment has not been approved yet — supervisor approval required first.", 403);
+      }
+
+      const unit = await prisma.inventoryUnit.findFirst({
+        where: {
+          inboundShipmentId: id,
+          unitCode: { equals: rawCode, mode: "insensitive" },
+        },
+        include: {
+          product: { select: { id: true, name: true, sku: true, currentStock: true } },
+          bin: { select: { id: true, code: true, name: true } },
+        },
+      });
+      if (!unit) {
+        return errorResponse(
+          `Barcode "${rawCode}" does not belong to shipment ${existing.shipmentNo}.`,
+          404
+        );
+      }
+      if (unit.status !== "EXPECTED") {
+        return successResponse({
+          alreadyScanned: true,
+          unitCode: unit.unitCode,
+          binCode: unit.bin?.code ?? null,
+          shipmentDelivered: false,
+        });
+      }
+
+      const lineItem =
+        (unit.inboundLineItemId
+          ? await prisma.inboundLineItem.findUnique({
+              where: { id: unit.inboundLineItemId },
+              include: {
+                shipment: { include: { brand: { select: { name: true } } } },
+                preBooking: true,
+              },
+            })
+          : await prisma.inboundLineItem.findFirst({
+              where: { shipmentId: id, productId: unit.productId },
+              include: {
+                shipment: { include: { brand: { select: { name: true } } } },
+                preBooking: true,
+              },
+            }));
+
+      if (!lineItem) {
+        return errorResponse("Line item for that barcode could not be resolved.", 404);
+      }
+      if (!binId) {
+        return errorResponse("Choose the destination bin before scanning.", 400);
+      }
+
+      const targetBin = await prisma.bin.findUnique({
+        where: { id: binId },
+        select: {
+          id: true,
+          code: true,
+          isActive: true,
+          nonAssemblable: true,
+          warehouse: { select: { id: true, name: true, isActive: true } },
+        },
+      });
+      if (!targetBin || !targetBin.isActive) {
+        return errorResponse("That bin does not exist or is not active — pick another", 400);
+      }
+      if (!targetBin.warehouse.isActive) {
+        return errorResponse(`${targetBin.warehouse.name} is not active — pick a bin in an active warehouse`, 400);
+      }
+
+      let ruleBinCode: string | null = null;
+      const scanOutcome = await prisma.$transaction(
+        async (tx) => {
+          // Idempotent claim: only EXPECTED -> active transitions increment stock once
+          const claim = await tx.inventoryUnit.updateMany({
+            where: { id: unit.id, status: "EXPECTED" },
+            data: { warehouseId: targetBin.warehouse.id },
+          });
+          if (claim.count === 0) {
+            return { scanned: false, alreadyScanned: true, lineCompleted: false, shipmentDelivered: false, snapshot: null };
+          }
+
+          const ruleMatch = await assertRuleBin(tx, {
+            productId: unit.productId,
+            warehouseId: targetBin.warehouse.id,
+            shipmentBrandId: lineItem.shipment.brandId,
+            shipmentCategoryId: lineItem.shipment.categoryId,
+            lineItemId: lineItem.id,
+            binId: targetBin.id,
+          });
+          if (ruleMatch) ruleBinCode = ruleMatch.bin.code;
+
+          const currentProduct = await tx.product.findUnique({
+            where: { id: unit.productId },
+            select: { currentStock: true, sku: true },
+          });
+          const previousStock = currentProduct?.currentStock ?? 0;
+          const newStock = await adjustWarehouseQty(tx, unit.productId, targetBin.warehouse.id, 1);
+          await tx.product.update({ where: { id: unit.productId }, data: { binId: targetBin.id } });
+
+          const inward = await tx.inventoryTransaction.create({
+            data: {
+              type: "INWARD",
+              productId: unit.productId,
+              quantity: 1,
+              previousStock,
+              newStock,
+              referenceNo: lineItem.shipment.shipmentNo,
+              notes: `[INWARD SCAN] ${unit.unitCode} | Bill: ${lineItem.shipment.billNo} | ${lineItem.productName} → Bin: ${targetBin.code}`,
+              userId: user.id,
+            },
+            select: { id: true },
+          });
+
+          await placeUnitsInBin(tx, [unit.id], targetBin.id);
+          await tx.inventoryUnit.update({
+            where: { id: unit.id },
+            data: { sourceTransactionId: inward.id },
+          });
+
+          await tx.binMovementLog.create({
+            data: {
+              warehouseId: targetBin.warehouse.id,
+              unitId: unit.id,
+              productId: unit.productId,
+              quantity: 1,
+              fromBinId: null,
+              toBinId: targetBin.id,
+              reason: ruleMatch
+                ? `Inward scan — home bin rule (${ruleMatch.label})`
+                : `Inward arrival scan (${unit.unitCode})`,
+              movedById: user.id,
+            },
+          });
+
+          const scannedCount = await tx.inventoryUnit.count({
+            where: {
+              inboundLineItemId: lineItem.id,
+              status: { notIn: ["EXPECTED", "LOST", "RESET"] },
+            },
+          });
+          const lineCompleted = scannedCount >= lineItem.quantity;
+
+          await tx.inboundLineItem.update({
+            where: { id: lineItem.id },
+            data: {
+              binId: targetBin.id,
+              deliveredQty: Math.min(scannedCount, lineItem.quantity),
+              isDelivered: lineCompleted,
+            },
+          });
+
+          if (lineCompleted && lineItem.preBookedCustomerName) {
+            const existingDelivery = await tx.delivery.findFirst({
+              where: { invoiceNo: lineItem.preBookedInvoiceNo || `PB-${lineItem.id}` },
+            });
+            if (!existingDelivery) {
+              const receiving = await tx.warehouse.findUnique({
+                where: { id: targetBin.warehouse.id },
+                select: { storeId: true },
+              });
+              const floor = receiving ? await primaryFloorWarehouse(tx, receiving.storeId) : null;
+              await tx.delivery.create({
+                data: {
+                  invoiceNo: lineItem.preBookedInvoiceNo || `PB-${lineItem.id}`,
+                  invoiceDate: new Date(),
+                  invoiceAmount: 0,
+                  customerName: lineItem.preBookedCustomerName,
+                  customerPhone: lineItem.preBookedCustomerPhone || null,
+                  warehouseId: floor?.id ?? null,
+                  storeId: floor?.storeId ?? null,
+                  status: "PENDING",
+                  prebookNotes: `Pre-booked item arrived: ${lineItem.productName} x${lineItem.quantity} | ${lineItem.shipment.brand.name} | ${lineItem.shipment.shipmentNo}`,
+                  lineItems: [{ name: lineItem.productName, sku: currentProduct?.sku || lineItem.sku || "", quantity: lineItem.quantity }],
+                  verifiedById: user.id,
+                },
+              });
+            }
+            if (lineItem.preBooking) {
+              await tx.preBooking.update({
+                where: { id: lineItem.preBooking.id },
+                data: { status: "FULFILLED", fulfilledAt: new Date() },
+              });
+            }
+          }
+
+          await logActivity(tx, {
+            module: "inbound",
+            action: "received",
+            entityType: "InboundShipment",
+            entityId: id,
+            entityRef: existing.shipmentNo,
+            details: `Scanned ${unit.unitCode} (${lineItem.productName}) → ${targetBin.code}`,
+            userId: user.id,
+            userName: user.name,
+          });
+
+          const remaining = await tx.inboundLineItem.count({
+            where: { shipmentId: id, isDelivered: false },
+          });
+
+          if (remaining === 0) {
+            const snapshot = await finaliseDelivered(tx, id, user.id, user.name, existing.status);
+            return { scanned: true, alreadyScanned: false, lineCompleted, shipmentDelivered: Boolean(snapshot), snapshot };
+          }
+
+          if (existing.status === "IN_TRANSIT") {
+            await tx.inboundShipment.update({
+              where: { id },
+              data: { status: "PARTIALLY_DELIVERED" },
+            });
+          }
+
+          return { scanned: true, alreadyScanned: false, lineCompleted, shipmentDelivered: false, snapshot: null };
+        },
+        { timeout: 30_000 }
+      );
+
+      if (scanOutcome.snapshot) {
+        scheduleDeliveredSideEffects(scanOutcome.snapshot, { id: user.id, name: user.name });
+      }
+
+      return successResponse({
+        scanned: scanOutcome.scanned,
+        alreadyScanned: scanOutcome.alreadyScanned,
+        unitCode: unit.unitCode,
+        binCode: targetBin.code,
+        ruleBinCode,
+        lineCompleted: scanOutcome.lineCompleted,
+        shipmentDelivered: scanOutcome.shipmentDelivered,
+      });
+    }
 
     // ─── SET THE SHIPMENT CATEGORY (R3) ───────────────────────────────────────────────────
     //
@@ -286,60 +568,86 @@ export async function PUT(
           });
           if (ruleMatch) ruleBinCode = ruleMatch.bin.code;
 
-          // ── THE QUANTITY, IN BOTH MODES (plan 1709, P1) ──
-          //
-          // Bin mode used to write `Product.currentStock` and `BinStock` only, never a
-          // `StockLevel` row — so the warehouse the bin stands in read 0 while units sat there,
-          // and the next recompute of the total dropped the receipt. Both modes now add to the
-          // warehouse (the bin's, resolved above) and let the total recompute from the rows.
-          // Exactly one `adjustWarehouseQty` per line in either mode, so nothing is counted twice.
-          const previousStock = matchedProduct.currentStock;
-          const newStock = await adjustWarehouseQty(tx, matchedProduct.id, warehouse.id, qty);
-          // One line, one bin (D2): the bin also becomes the product's home bin.
-          await tx.product.update({ where: { id: matchedProduct.id }, data: { binId } });
-          const inward = await tx.inventoryTransaction.create({
-            data: {
-              type: "INWARD",
-              productId: matchedProduct.id,
-              quantity: qty,
-              previousStock,
-              newStock,
-              referenceNo: lineItem.shipment.shipmentNo,
-              notes: `[INBOUND] Brand: ${lineItem.shipment.brand.name} | Bill: ${lineItem.shipment.billNo} | ${lineItem.productName} x${qty} → Bin: ${binId.slice(-6)}`,
-              userId: user.id,
+          // ── Promote remaining pre-generated EXPECTED units (Bicycles) OR keep Spares qty-only ──
+          // For lines already partially scanned, only adjust stock & units by `remainingQty`.
+          const remainingExpected = await tx.inventoryUnit.findMany({
+            where: {
+              inboundShipmentId: id,
+              OR: [{ inboundLineItemId: lineItemId }, { productId: matchedProduct.id, inboundLineItemId: null }],
+              status: "EXPECTED",
             },
             select: { id: true },
           });
-
-          // ── One unit per item, each its own code — for EVERY received product (R2, R6, R19) ──
-          //
-          // Everything this business inbounds is a bicycle (plan 1509-assembly-queue…, D1).
-          // Unassembled, as every inward (P4). They are PUT_AWAY in the line's bin — stamped
-          // non-assemblable when the bin is (P6b) — and the bin's stock is recounted from its
-          // units (P11). There is no "Unmatched Inbound" any more: every line has a bin (R34).
-          // `sourceTransactionId` ties them to this INWARD row so a cleanup can find them (P4).
-          await createUnits(tx, {
-            productId: matchedProduct.id,
-            warehouseId: warehouse.id,
-            qty,
-            binId,
-            inboundShipmentId: id,
-            sourceTransactionId: inward.id,
-          });
-
-          await tx.binMovementLog.create({
-            data: {
-              warehouseId: warehouse.id,
-              productId: matchedProduct.id,
-              quantity: qty,
-              fromBinId: null,
-              toBinId: binId,
-              reason: ruleMatch
-                ? `Inbound receiving — home bin rule (${ruleMatch.label})`
-                : "Inbound receiving put-away",
-              movedById: user.id,
+          const alreadyScannedCount = await tx.inventoryUnit.count({
+            where: {
+              inboundShipmentId: id,
+              inboundLineItemId: lineItemId,
+              status: { notIn: ["EXPECTED", "LOST", "RESET"] },
             },
           });
+          const effectiveQty = Math.max(0, qty - alreadyScannedCount);
+
+          if (effectiveQty > 0) {
+            const previousStock = matchedProduct.currentStock;
+            const newStock = await adjustWarehouseQty(tx, matchedProduct.id, warehouse.id, effectiveQty);
+            await tx.product.update({ where: { id: matchedProduct.id }, data: { binId } });
+            const inward = await tx.inventoryTransaction.create({
+              data: {
+                type: "INWARD",
+                productId: matchedProduct.id,
+                quantity: effectiveQty,
+                previousStock,
+                newStock,
+                referenceNo: lineItem.shipment.shipmentNo,
+                notes: `[INWARD] Brand: ${lineItem.shipment.brand.name} | Bill: ${lineItem.shipment.billNo} | ${lineItem.productName} x${effectiveQty} → Bin: ${binId.slice(-6)}`,
+                userId: user.id,
+              },
+              select: { id: true },
+            });
+
+            if (remainingExpected.length > 0) {
+              const targetUnitIds = remainingExpected.slice(0, effectiveQty).map((u) => u.id);
+              await tx.inventoryUnit.updateMany({
+                where: { id: { in: targetUnitIds } },
+                data: { warehouseId: warehouse.id, sourceTransactionId: inward.id },
+              });
+              await placeUnitsInBin(tx, targetUnitIds, binId);
+            } else {
+              const isBicycle = await isProductBicycleCycle(tx, matchedProduct.id, lineItem.shipment.categoryId);
+              if (isBicycle) {
+                await createUnits(tx, {
+                  productId: matchedProduct.id,
+                  warehouseId: warehouse.id,
+                  qty: effectiveQty,
+                  binId,
+                  inboundShipmentId: id,
+                  inboundLineItemId: lineItemId,
+                  sourceTransactionId: inward.id,
+                });
+              } else {
+                // Non-serialized Spares/Accessories track bin quantity directly without unit barcodes.
+                await tx.binStock.upsert({
+                  where: { binId_productId: { binId, productId: matchedProduct.id } },
+                  update: { quantity: { increment: effectiveQty } },
+                  create: { binId, productId: matchedProduct.id, quantity: effectiveQty },
+                });
+              }
+            }
+
+            await tx.binMovementLog.create({
+              data: {
+                warehouseId: warehouse.id,
+                productId: matchedProduct.id,
+                quantity: effectiveQty,
+                fromBinId: null,
+                toBinId: binId,
+                reason: ruleMatch
+                  ? `Inward receiving — home bin rule (${ruleMatch.label})`
+                  : "Inward receiving put-away",
+                movedById: user.id,
+              },
+            });
+          }
           // The RULE-BASED INWARD branch that stood here (plan 1709, P4 (2)) is GONE — plan
           // 2109-inbound-bins-navigation-fixes, R34. It placed units by rule only when no bin was
           // sent, which the required-bin check above already made unreachable. The rule now acts
@@ -570,10 +878,15 @@ export async function DELETE(
         });
       }
 
+      // Delete unarrived pre-generated EXPECTED labels cleanly (never arrived -> not LOST).
+      await tx.inventoryUnit.deleteMany({
+        where: { inboundShipmentId: id, status: "EXPECTED" },
+      });
+
       // Capture the actual warehouse(s) holding this shipment's live units BEFORE retiring them,
       // as a fallback for older lines whose `binId` was null.
       const liveShipmentUnits = await tx.inventoryUnit.findMany({
-        where: { inboundShipmentId: id, status: { notIn: ["SOLD", "LOST", "RESET"] } },
+        where: { inboundShipmentId: id, status: { notIn: ["EXPECTED", "SOLD", "LOST", "RESET"] } },
         select: { id: true, productId: true, warehouseId: true },
       });
       const unitWarehouseByProduct = new Map<string, string>();
@@ -585,10 +898,11 @@ export async function DELETE(
 
       const retiredUnits = await retireUnits(tx, liveShipmentUnits.map((u) => u.id), "LOST");
 
-      // Reverse stock for delivered items from the exact warehouse that received them
+      // Reverse stock for delivered or partially scanned items from the exact warehouse that received them
       for (const li of shipment.lineItems) {
-        if (li.isDelivered && li.productId) {
-          const qty = li.deliveredQty ?? li.quantity;
+        const receivedQty = li.isDelivered ? (li.deliveredQty ?? li.quantity) : (li.deliveredQty ?? 0);
+        if (receivedQty > 0 && li.productId) {
+          const qty = receivedQty;
           const product = await tx.product.findUnique({ where: { id: li.productId } });
           if (product && qty > 0) {
             const targetWarehouseId = li.bin?.warehouseId ?? unitWarehouseByProduct.get(product.id) ?? null;

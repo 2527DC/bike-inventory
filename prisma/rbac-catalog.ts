@@ -188,8 +188,8 @@ export const MODULE_CATALOG: ModuleSeed[] = [
     // The four controlled activities, numbered in flow order (R28). Each has a doer
     // (`create`/`edit`) and an approver (`approve`) by role permission only (R22).
     key: "inbound",
-    label: "1 Inbound",
-    description: "Incoming shipments, receiving, putaway",
+    label: "1 Inward",
+    description: "Vendor invoices, pre-arrival barcodes, Zoho push, receiving & putaway",
     icon: "ArrowDownCircle",
     route: "/inbound",
     parentKey: "stock_management",
