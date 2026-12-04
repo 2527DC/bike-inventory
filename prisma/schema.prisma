@@ -505,6 +505,11 @@ model User {
   helpRequestsRequested       SupervisorHelpRequest[] @relation("HelpRequester")
   helpRequestsResolved        SupervisorHelpRequest[] @relation("HelpResolver")
 
+  // Scan-first multi-bin stock audit (plan 0212-scan-first-stock-audit)
+  savedStockCountBins         StockCountBin[]           @relation("StockCountBinSavedBy")
+  scannedMisplacedItems       StockCountMisplacedItem[] @relation("MisplacedScannedBy")
+  movedMisplacedItems         StockCountMisplacedItem[] @relation("MisplacedMovedBy")
+
   @@index([roleId])
 }
 
@@ -638,6 +643,8 @@ model Product {
   lmsProducts       LmsProduct[]       @relation("LmsProductSku")
   poExtractionItems PoExtractionItem[] @relation("PoExtractionItemProduct")
   approvalEvents    ApprovalEvent[]
+  misplacedAuditItems StockCountMisplacedItem[]
+  deliveryUnitScans DeliveryUnitScan[]
 
   @@index([status])
   @@index([categoryId])
@@ -752,6 +759,13 @@ model Bin {
   fromMovements BinMovementLog[] @relation("MoveFromBin")
   toMovements   BinMovementLog[] @relation("MoveToBin")
 
+  // Scan-first multi-bin stock audit
+  stockCountBins     StockCountBin[]
+  stockCountItems    StockCountItem[]          @relation("StockCountItemBin")
+  misplacedFoundHere StockCountMisplacedItem[] @relation("MisplacedFoundInBin")
+  misplacedHomeHere  StockCountMisplacedItem[] @relation("MisplacedHomeBin")
+  deliveryUnitScans  DeliveryUnitScan[]
+
   @@unique([warehouseId, code])
   @@index([warehouseId, isActive])
   @@map("bins")
@@ -811,10 +825,11 @@ model InventoryUnit {
   assemblyLevel AssemblyLevel? @map("assembly_level")
 
   // Sales linkage
-  saleInvoiceNo String?   @map("sale_invoice_no")
-  soldAt        DateTime? @map("sold_at")
-  customerName  String?   @map("customer_name")
-  customerPhone String?   @map("customer_phone")
+  saleInvoiceNo  String?   @map("sale_invoice_no")
+  soldAt         DateTime? @map("sold_at")
+  customerName   String?   @map("customer_name")
+  customerPhone  String?   @map("customer_phone")
+  soldAsBoxPiece Boolean   @default(false) @map("sold_as_box_piece")
 
   // ★ priority reservation (plan 1709-priority-build-and-stock-flow, R16, R21). The outward this
   // unit is held for; set when a short outward is starred, cleared when the star is removed.
@@ -839,6 +854,8 @@ model InventoryUnit {
   complaints    Complaint[]
   transferItems TransferOrderUnit[]
   movements     BinMovementLog[]
+  misplacedAuditItems StockCountMisplacedItem[]
+  deliveryScans DeliveryUnitScan[]
 
   @@index([warehouseId, status])
   @@index([productId, status])
@@ -963,15 +980,19 @@ model BinMovementLog {
 }
 
 model TransferOrderUnit {
-  id              String        @id @default(cuid())
-  transferOrderId String        @map("transfer_order_id")
-  transferOrder   TransferOrder @relation(fields: [transferOrderId], references: [id], onDelete: Cascade)
-  unitId          String        @map("unit_id")
-  unit            InventoryUnit @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  dispatchedAt    DateTime?     @map("dispatched_at")
-  receivedAt      DateTime?     @map("received_at")
+  id                String        @id @default(cuid())
+  transferOrderId   String        @map("transfer_order_id")
+  transferOrder     TransferOrder @relation(fields: [transferOrderId], references: [id], onDelete: Cascade)
+  unitId            String        @map("unit_id")
+  unit              InventoryUnit @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  dispatchedAt      DateTime?     @map("dispatched_at")
+  takeInScannedAt   DateTime?     @map("take_in_scanned_at")
+  takeInScannedById String?       @map("take_in_scanned_by_id")
+  receivedBinId     String?       @map("received_bin_id")
+  receivedAt        DateTime?     @map("received_at")
 
   @@unique([transferOrderId, unitId])
+  @@index([unitId])
   @@map("transfer_order_units")
 }
 
@@ -1064,7 +1085,9 @@ model StockCount {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  items StockCountItem[]
+  items          StockCountItem[]
+  stockCountBins StockCountBin[]
+  misplacedItems StockCountMisplacedItem[]
 
   // `[assignedToId, status]` serves the dashboard's `?mine=1&status=` query, which is the
   // one read that runs on every page load. A lone index on a five-value `status` across a
@@ -1080,6 +1103,10 @@ model StockCountItem {
   stockCount     StockCount @relation(fields: [stockCountId], references: [id])
   productId      String
   product        Product    @relation(fields: [productId], references: [id])
+  // Multi-bin whole-warehouse audit (plan 0212-scan-first-stock-audit, R1): nullable so every
+  // legacy single-bin StockCountItem row keeps resolving through StockCount.binId (CLAUDE.md rule 7).
+  binId          String?    @map("bin_id")
+  bin            Bin?       @relation("StockCountItemBin", fields: [binId], references: [id], onDelete: Restrict)
   systemQty      Int
   countedQty     Int?
   variance       Int?
@@ -1090,12 +1117,82 @@ model StockCountItem {
   // R11, Q42). Null on every line counted before it, and on a count that did not split.
   assembledQty   Int?
   unassembledQty Int?
+  // Exact InventoryUnit IDs verified by barcode scan in this bin (prevents duplicate U-* scans).
+  scannedUnitIds String[]   @default([]) @map("scanned_unit_ids")
 
   // This table had NO index at all. It is the one that grows per product per audit -- a
   // 300-line count is 300 rows -- and both of its foreign keys are read on every screen that
   // opens an audit. Postgres does not index a foreign key for you.
   @@index([stockCountId])
+  @@index([stockCountId, binId])
+  @@index([binId])
   @@index([productId])
+}
+
+enum StockCountBinStatus {
+  PENDING
+  IN_PROGRESS
+  SAVED
+}
+
+enum MisplacedItemStatus {
+  QUEUED
+  MOVED
+  CANCELLED
+}
+
+// One row per active bin in the audited warehouse for a whole-warehouse StockCount (plan 0212, R1, R6).
+model StockCountBin {
+  id           String              @id @default(cuid())
+  stockCountId String              @map("stock_count_id")
+  stockCount   StockCount          @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  binId        String              @map("bin_id")
+  bin          Bin                 @relation(fields: [binId], references: [id], onDelete: Restrict)
+  status       StockCountBinStatus @default(PENDING)
+  ruleSummary  String?             @map("rule_summary")
+  startedAt    DateTime?           @map("started_at")
+  savedAt      DateTime?           @map("saved_at")
+  savedById    String?             @map("saved_by_id")
+  savedBy      User?               @relation("StockCountBinSavedBy", fields: [savedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  @@unique([stockCountId, binId])
+  @@index([binId])
+  @@map("stock_count_bins")
+}
+
+// Items scanned inside a bin whose rule/home-bin says they belong elsewhere — queued during count
+// without interrupting scanning, then physically relocated after Whole-Audit submit (plan 0212, R5, R7).
+model StockCountMisplacedItem {
+  id             String              @id @default(cuid())
+  stockCountId   String              @map("stock_count_id")
+  stockCount     StockCount          @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  productId      String              @map("product_id")
+  product        Product             @relation(fields: [productId], references: [id], onDelete: Restrict)
+  unitId         String?             @map("unit_id")
+  unit           InventoryUnit?      @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  scannedCode    String              @map("scanned_code")
+  quantity       Int                 @default(1)
+  foundInBinId   String              @map("found_in_bin_id")
+  foundInBin     Bin                 @relation("MisplacedFoundInBin", fields: [foundInBinId], references: [id], onDelete: Restrict)
+  homeBinId      String?             @map("home_bin_id")
+  homeBin        Bin?                @relation("MisplacedHomeBin", fields: [homeBinId], references: [id], onDelete: SetNull)
+  mismatchReason String              @map("mismatch_reason")
+  status         MisplacedItemStatus @default(QUEUED)
+  scannedById    String              @map("scanned_by_id")
+  scannedBy      User                @relation("MisplacedScannedBy", fields: [scannedById], references: [id], onDelete: Restrict)
+  movedAt        DateTime?           @map("moved_at")
+  movedById      String?             @map("moved_by_id")
+  movedBy        User?               @relation("MisplacedMovedBy", fields: [movedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  @@index([stockCountId, status])
+  @@index([foundInBinId])
+  @@index([homeBinId])
+  @@index([unitId])
+  @@map("stock_count_misplaced_items")
 }
 
 model Vendor {
@@ -2111,12 +2208,19 @@ model Delivery {
   approvalReturnedAt    DateTime?
   approvalNote          String?
 
+  // Scan-first outward & Box-Piece delivery tracking (plan 0312-scan-first-role-tiered-outward-plan, R3–R6)
+  hasBoxPiece        Boolean   @default(false) @map("has_box_piece")
+  serialVerifiedAt   DateTime? @map("serial_verified_at")
+  serialVerifiedById String?   @map("serial_verified_by_id")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Units held for this outward by ★ (R16), and Find-stock transfers raised for it (R45, P16).
+  // Units held for this outward by ★ (R16), Find-stock transfers raised for it (R45, P16),
+  // and per-unit outward barcode verifications (R3–R6).
   reservedUnits  InventoryUnit[]
   transferOrders TransferOrder[]
+  unitScans      DeliveryUnitScan[]
 
   @@index([status])
   @@index([invoiceDate])
@@ -2139,6 +2243,35 @@ model Delivery {
   // ★ lists (R19-R21). Set on a minority of deliveries, so the non-null entries are a cheap
   // range scan, and the column also orders the starred group.
   @@index([priorityAt])
+  @@index([hasBoxPiece])
+}
+
+model DeliveryUnitScan {
+  id                 String         @id @default(cuid())
+  deliveryId         String         @map("delivery_id")
+  delivery           Delivery       @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  unitId             String?        @map("unit_id")
+  unit               InventoryUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  productId          String         @map("product_id")
+  product            Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sku                String
+  quantity           Int            @default(1)
+  billedSerial       String?        @map("billed_serial")
+  scannedSerial      String         @map("scanned_serial")
+  fromBinId          String?        @map("from_bin_id")
+  fromBin            Bin?           @relation(fields: [fromBinId], references: [id], onDelete: SetNull)
+  isBoxPiece         Boolean        @default(false) @map("is_box_piece")
+  swappedByManagerId String?        @map("swapped_by_manager_id")
+  swapReason         String?        @map("swap_reason")
+  scannedById        String         @map("scanned_by_id")
+  scannedAt          DateTime       @default(now()) @map("scanned_at")
+
+  @@unique([deliveryId, scannedSerial])
+  @@index([deliveryId])
+  @@index([unitId])
+  @@index([productId])
+  @@index([fromBinId])
+  @@map("delivery_unit_scans")
 }
 
 model AlertConfig {
@@ -2356,9 +2489,12 @@ model TransferOrder {
   transporterName String?
 
   // Receipt: stock ARRIVES here, and a shortfall is recorded per item.
-  receivedById String?
-  receivedAt   DateTime?
-  receiveNote  String?
+  receivedById          String?
+  receivedAt            DateTime?
+  receiveNote           String?
+  missingEscalatedAt    DateTime? @map("missing_escalated_at")
+  missingEscalatedById  String?   @map("missing_escalated_by_id")
+  missingEscalationNote String?   @map("missing_escalation_note")
 
   // Last resubmit after a RETURNED (plan 1709-priority-build-and-stock-flow, R25).
   resubmittedAt DateTime?

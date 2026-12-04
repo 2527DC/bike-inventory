@@ -6,7 +6,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
-import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { requireAccess, requireFeature, AuthError } from "@/lib/auth-helpers";
 import { logActivity } from "@/lib/activity-log";
 import { retireUnits, LIVE_UNIT_STATUSES } from "@/lib/units";
 import { createLogger } from "@/lib/logger";
@@ -37,6 +37,13 @@ const bodySchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const user = await requireFeature("stock_audit", "approve");
+    const { access } = await requireAccess();
+    if ((access.roleHierarchyLevel ?? 3) > 1) {
+      return errorResponse(
+        "Warehouse stock reset is restricted to Tier 1 System Administrators.",
+        403
+      );
+    }
     const raw = await req.json().catch(() => null);
     const parsed = bodySchema.safeParse(raw);
     if (!parsed.success) {

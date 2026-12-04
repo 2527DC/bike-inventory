@@ -57,19 +57,38 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       include: {
         createdBy: { select: { id: true, name: true } },
         reviewedBy: { select: { id: true, name: true } },
+        delivery: { select: { id: true, invoiceNo: true, customerName: true, status: true } },
         fromWarehouse: {
-          select: { id: true, code: true, name: true, store: { select: { id: true, name: true } } },
+          select: { id: true, code: true, name: true, kind: true, store: { select: { id: true, name: true } } },
         },
         toWarehouse: {
-          select: { id: true, code: true, name: true, store: { select: { id: true, name: true } } },
+          select: { id: true, code: true, name: true, kind: true, store: { select: { id: true, name: true } } },
         },
         items: {
           include: {
             product: { select: { id: true, name: true, sku: true, hsnCode: true } },
+            fromBin: { select: { id: true, code: true, name: true } },
+            toBin: { select: { id: true, code: true, name: true } },
             fromWarehouse: { select: { id: true, code: true, name: true } },
             toWarehouse: { select: { id: true, code: true, name: true } },
           },
           orderBy: { createdAt: "asc" },
+        },
+        units: {
+          include: {
+            unit: {
+              select: {
+                id: true,
+                unitCode: true,
+                status: true,
+                assembledAt: true,
+                nonAssemblable: true,
+                bin: { select: { id: true, code: true } },
+                product: { select: { id: true, name: true, sku: true } },
+              },
+            },
+          },
+          orderBy: { dispatchedAt: "asc" },
         },
       },
     });
@@ -121,6 +140,46 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     const consignmentValue = order.consignmentValue ? Number(order.consignmentValue) : null;
 
+    // Source warehouse live units for Transfer Outward barcode scanning (PENDING / APPROVED)
+    const productIds = [...new Set(order.items.map((i) => i.productId))];
+    const availableSourceUnits =
+      (order.status === "PENDING" || order.status === "APPROVED") &&
+      order.fromWarehouseId &&
+      productIds.length > 0
+        ? await prisma.inventoryUnit.findMany({
+            where: {
+              warehouseId: order.fromWarehouseId,
+              productId: { in: productIds },
+              status: { in: ["RECEIVED", "PUT_AWAY", "ASSIGNED", "IN_ASSEMBLY", "ASSEMBLED", "RESERVED", "RETURNED"] },
+              OR: [
+                { reservedForDeliveryId: null },
+                ...(order.deliveryId ? [{ reservedForDeliveryId: order.deliveryId }] : []),
+              ],
+            },
+            select: {
+              id: true,
+              unitCode: true,
+              productId: true,
+              status: true,
+              assembledAt: true,
+              nonAssemblable: true,
+              reservedForDeliveryId: true,
+              bin: { select: { id: true, code: true } },
+              product: { select: { name: true, sku: true } },
+            },
+            orderBy: [{ reservedForDeliveryId: "asc" }, { assembledAt: "desc" }, { unitCode: "asc" }],
+          })
+        : [];
+
+    const destBins =
+      order.status === "IN_TRANSIT" && order.toWarehouseId
+        ? await prisma.bin.findMany({
+            where: { warehouseId: order.toWarehouseId, isActive: true },
+            select: { id: true, code: true, name: true },
+            orderBy: { code: "asc" },
+          })
+        : [];
+
     const payload = {
       ...order,
       // Stripped for everyone without cost_price.view — including the per-line cost, which is
@@ -139,6 +198,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       docUploadedByName: order.docUploadedById ? (actorName.get(order.docUploadedById) ?? null) : null,
       actions,
       canSeeCost,
+      canApprove,
+      canEdit,
+      availableSourceUnits,
+      destBins,
     };
 
     log.debug("transfer detail served", { orderId: order.id, actions: actions.length });

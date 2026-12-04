@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Request Stock - BCH OPS</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-tint": "#565e74",
+            "on-error-container": "#93000a",
+            "surface-dim": "#cbdbf5",
+            "secondary-fixed-dim": "#b4c5ff",
+            "secondary-container": "#316bf3",
+            "on-secondary-container": "#fefcff",
+            "on-primary-fixed": "#131b2e",
+            "tertiary-fixed": "#85f8c4",
+            "surface-container-lowest": "#ffffff",
+            "primary-fixed": "#dae2fd",
+            "on-surface-variant": "#45464d",
+            "on-secondary": "#ffffff",
+            "inverse-surface": "#213145",
+            "tertiary": "#000000",
+            "primary-fixed-dim": "#bec6e0",
+            "on-primary-container": "#7c839b",
+            "tertiary-container": "#002114",
+            "on-surface": "#0b1c30",
+            "secondary": "#0051d5",
+            "on-primary-fixed-variant": "#3f465c",
+            "surface-container-low": "#eff4ff",
+            "on-tertiary-container": "#069669",
+            "inverse-on-surface": "#eaf1ff",
+            "on-background": "#0b1c30",
+            "error-container": "#ffdad6",
+            "secondary-fixed": "#dbe1ff",
+            "surface-container-high": "#dce9ff",
+            "surface": "#f8f9ff",
+            "tertiary-fixed-dim": "#68dba9",
+            "primary": "#000000",
+            "background": "#f8f9ff",
+            "outline": "#76777d",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed": "#00174b",
+            "surface-container": "#e5eeff",
+            "error": "#ba1a1a",
+            "inverse-primary": "#bec6e0",
+            "primary-container": "#131b2e",
+            "on-tertiary-fixed": "#002114",
+            "on-secondary-fixed-variant": "#003ea8",
+            "surface-container-highest": "#d3e4fe",
+            "on-tertiary-fixed-variant": "#005137",
+            "surface-bright": "#f8f9ff",
+            "on-primary": "#ffffff",
+            "outline-variant": "#c6c6cd",
+            "surface-variant": "#d3e4fe",
+            "on-error": "#ffffff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter-dense": "0.5rem",
+            "space-sm": "0.5rem",
+            "space-md": "0.75rem",
+            "space-2xl": "2rem",
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1.5rem",
+            "margin-dense": "1rem",
+            "space-2xs": "0.125rem",
+            "gutter": "1rem"
+          },
+          "fontFamily": {
+            "title-md": ["Inter"],
+            "label-md": ["Inter"],
+            "body-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "data-mono": ["JetBrains Mono"],
+            "title-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "label-xs": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-sm": ["Inter"]
+          },
+          "fontSize": {
+            "title-md": ["0.9375rem", { "lineHeight": "1.375rem", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "label-md": ["0.8125rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "body-md": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "400" }],
+            "body-sm": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "400" }],
+            "data-mono": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "500" }],
+            "title-sm": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "600" }],
+            "headline-md": ["1.25rem", { "lineHeight": "1.75rem", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-lg": ["1.5rem", { "lineHeight": "2rem", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["0.75rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "label-xs": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "body-lg": ["0.9375rem", { "lineHeight": "1.375rem", "fontWeight": "400" }],
+            "headline-sm": ["1.125rem", { "lineHeight": "1.5rem", "letterSpacing": "-0.01em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      font-size: 20px;
+      line-height: 1;
+      user-select: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased">
+<div class="max-w-[390px] mx-auto min-h-screen flex flex-col bg-surface relative">
+<!-- Top App Bar -->
+<header class="sticky top-0 z-20 flex justify-between items-center w-full h-[52px] px-2 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-1">
+<button aria-label="Back" class="w-11 h-11 flex items-center justify-center rounded-lg text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined" data-icon="arrow_back">arrow_back</span>
+</button>
+<h1 class="text-title-md font-title-md font-semibold text-on-surface">Request Stock</h1>
+</div>
+<div class="flex items-center">
+<button aria-label="Notifications" class="w-11 h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+</button>
+<button aria-label="Menu" class="w-11 h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined" data-icon="menu">menu</span>
+</button>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 p-4 space-y-5 overflow-y-auto pb-28">
+<!-- Section 1: BRING FROM -->
+<section aria-labelledby="bring-from-label" class="space-y-2.5">
+<h2 class="text-label-xs font-label-xs uppercase tracking-wider text-on-surface-variant" id="bring-from-label">BRING FROM</h2>
+<div class="space-y-2.5" id="warehouse-selector">
+<!-- Tile A (Selected) -->
+<button class="warehouse-tile w-full h-16 px-4 bg-surface-container-lowest border-2 border-primary-container rounded-xl flex items-center justify-between text-left transition-colors" data-warehouse="BCC Warehouse" type="button">
+<div>
+<div class="text-title-sm font-title-sm text-on-surface">BCC Warehouse</div>
+<div class="text-label-sm font-label-sm text-on-surface-variant">Godown</div>
+</div>
+<div class="radio-indicator w-5 h-5 rounded-full border-2 border-primary-container flex items-center justify-center shrink-0">
+<div class="w-2.5 h-2.5 rounded-full bg-primary-container"></div>
+</div>
+</button>
+<!-- Tile B (Unselected) -->
+<button class="warehouse-tile w-full h-16 px-4 bg-surface-container-lowest border border-outline-variant rounded-xl flex items-center justify-between text-left transition-colors" data-warehouse="BCH Warehouse" type="button">
+<div>
+<div class="text-title-sm font-title-sm text-on-surface">BCH Warehouse</div>
+<div class="text-label-sm font-label-sm text-on-surface-variant">Godown</div>
+</div>
+<div class="radio-indicator w-5 h-5 rounded-full border border-outline-variant flex items-center justify-center shrink-0">
+</div>
+</button>
+</div>
+</section>
+<!-- Section 2: PRODUCTS -->
+<section aria-labelledby="products-label" class="space-y-3">
+<h2 class="text-label-xs font-label-xs uppercase tracking-wider text-on-surface-variant" id="products-label">PRODUCTS</h2>
+<!-- Search Input -->
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3.5 text-on-surface-variant pointer-events-none" data-icon="search">search</span>
+<input class="w-full h-12 pl-10 pr-4 bg-surface-container-lowest border border-outline-variant rounded-xl text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" placeholder="Search product or SKU" type="text"/>
+</div>
+<!-- Product Cards List -->
+<div class="space-y-2.5" id="product-list">
+<!-- Card 1 -->
+<div class="product-card relative bg-surface-container-lowest border border-outline-variant rounded-xl p-3.5" data-qty="3">
+<button aria-label="Remove EMotorad X1 27.5T" class="remove-btn absolute top-1 right-1 w-9 h-9 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="close">close</span>
+</button>
+<div class="pr-8">
+<div class="text-title-sm font-title-sm text-on-surface">EMotorad X1 27.5T</div>
+<div class="text-data-mono font-data-mono text-on-surface-variant mt-0.5">EM-X1-27.5T</div>
+</div>
+<div class="mt-3 flex items-center justify-between gap-2">
+<div class="text-label-sm font-label-sm text-on-surface-variant">12 available at BCC Warehouse</div>
+<div class="flex items-center gap-2 shrink-0">
+<button aria-label="Decrease quantity" class="qty-minus w-11 h-11 flex items-center justify-center bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface active:bg-surface-container-low" type="button">
+<span class="material-symbols-outlined" data-icon="remove">remove</span>
+</button>
+<span class="qty-value w-6 text-center text-data-mono font-data-mono text-on-surface tabular-nums">3</span>
+<button aria-label="Increase quantity" class="qty-plus w-11 h-11 flex items-center justify-center bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface active:bg-surface-container-low" type="button">
+<span class="material-symbols-outlined" data-icon="add">add</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="product-card relative bg-surface-container-lowest border border-outline-variant rounded-xl p-3.5" data-qty="1">
+<button aria-label="Remove Hero Sprint Next 26T" class="remove-btn absolute top-1 right-1 w-9 h-9 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="close">close</span>
+</button>
+<div class="pr-8">
+<div class="text-title-sm font-title-sm text-on-surface">Hero Sprint Next 26T</div>
+<div class="text-data-mono font-data-mono text-on-surface-variant mt-0.5">HERO-SPRINT-26</div>
+</div>
+<div class="mt-3 flex items-center justify-between gap-2">
+<div class="text-label-sm font-label-sm text-on-surface-variant">2 available at BCC Warehouse</div>
+<div class="flex items-center gap-2 shrink-0">
+<button aria-label="Decrease quantity" class="qty-minus w-11 h-11 flex items-center justify-center bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface active:bg-surface-container-low" type="button">
+<span class="material-symbols-outlined" data-icon="remove">remove</span>
+</button>
+<span class="qty-value w-6 text-center text-data-mono font-data-mono text-on-surface tabular-nums">1</span>
+<button aria-label="Increase quantity" class="qty-plus w-11 h-11 flex items-center justify-center bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface active:bg-surface-container-low" type="button">
+<span class="material-symbols-outlined" data-icon="add">add</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Sticky Bottom Bar -->
+<footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-container-lowest border-t border-outline-variant px-4 pt-2.5 pb-4 z-20">
+<div class="text-label-sm font-label-sm text-on-surface-variant tabular-nums mb-2" id="summary-text">2 products · 4 units</div>
+<button class="w-full h-12 bg-primary-container text-on-primary text-title-sm font-title-sm rounded-lg flex items-center justify-center active:scale-[0.99] transition-transform" type="button">
+        Send Request
+      </button>
+</footer>
+</div>
+<script>
+    // Warehouse selection toggle
+    const warehouseTiles = document.querySelectorAll('.warehouse-tile');
+    warehouseTiles.forEach(tile => {
+      tile.addEventListener('click', () => {
+        warehouseTiles.forEach(t => {
+          t.classList.remove('border-2', 'border-primary-container');
+          t.classList.add('border', 'border-outline-variant');
+          const radio = t.querySelector('.radio-indicator');
+          radio.classList.remove('border-2', 'border-primary-container');
+          radio.classList.add('border', 'border-outline-variant');
+          radio.innerHTML = '';
+        });
+        tile.classList.remove('border', 'border-outline-variant');
+        tile.classList.add('border-2', 'border-primary-container');
+        const activeRadio = tile.querySelector('.radio-indicator');
+        activeRadio.classList.remove('border', 'border-outline-variant');
+        activeRadio.classList.add('border-2', 'border-primary-container');
+        activeRadio.innerHTML = '<div class="w-2.5 h-2.5 rounded-full bg-primary-container"></div>';
+      });
+    });
+
+    // Quantity steppers and summary update
+    function updateSummary() {
+      const cards = document.querySelectorAll('.product-card');
+      let totalUnits = 0;
+      cards.forEach(card => {
+        totalUnits += parseInt(card.dataset.qty, 10) || 0;
+      });
+      const productCount = cards.length;
+      const productLabel = productCount === 1 ? 'product' : 'products';
+      const unitLabel = totalUnits === 1 ? 'unit' : 'units';
+      document.getElementById('summary-text').textContent = `${productCount} ${productLabel} · ${totalUnits} ${unitLabel}`;
+    }
+
+    document.getElementById('product-list').addEventListener('click', (e) => {
+      const card = e.target.closest('.product-card');
+      if (!card) return;
+
+      if (e.target.closest('.qty-plus')) {
+        let qty = parseInt(card.dataset.qty, 10) || 1;
+        qty += 1;
+        card.dataset.qty = qty;
+        card.querySelector('.qty-value').textContent = qty;
+        updateSummary();
+      } else if (e.target.closest('.qty-minus')) {
+        let qty = parseInt(card.dataset.qty, 10) || 1;
+        if (qty > 1) {
+          qty -= 1;
+          card.dataset.qty = qty;
+          card.querySelector('.qty-value').textContent = qty;
+          updateSummary();
+        }
+      } else if (e.target.closest('.remove-btn')) {
+        card.remove();
+        updateSummary();
+      }
+    });
+  </script>
+</body></html>

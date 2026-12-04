@@ -1,0 +1,41 @@
+{
+  "projectId": "15974661318062132630",
+  "generatedAt": "2026-12-04T06:59:26.765Z",
+  "screens": [
+    {
+      "key": "01-outward-home-mobile",
+      "title": "BCH OPS Mobile — Outward & Dispatch Queue (/deliveries 390px)",
+      "screenId": "406bddc696de451db2f4c1ad123bda0d",
+      "htmlFile": "01-outward-home-mobile.html",
+      "imageFile": "01-outward-home-mobile.png"
+    },
+    {
+      "key": "02-walkout-scan-handover-mobile",
+      "title": "BCH OPS Mobile — Gate Walk-Out & Box-Piece Handover (/deliveries/[id]/walkout 390px)",
+      "screenId": "6a80f52470224a888203c6f091687d7f",
+      "htmlFile": "02-walkout-scan-handover-mobile.html",
+      "imageFile": "02-walkout-scan-handover-mobile.png"
+    },
+    {
+      "key": "03-outward-exceptions-mobile",
+      "title": "BCH OPS Mobile — Serial Mismatch & Bring from Godown Alerts (390px)",
+      "screenId": "ea6a08d80fd54a4391413f07f1ca5901",
+      "htmlFile": "03-outward-exceptions-mobile.html",
+      "imageFile": "03-outward-exceptions-mobile.png"
+    },
+    {
+      "key": "04-delivery-detail-mobile",
+      "title": "BCH OPS Mobile — BLR Van & Outstation Order Management (/deliveries/[id] 390px)",
+      "screenId": "d67e7a75ee5b4711894a6650f21437c7",
+      "htmlFile": "04-delivery-detail-mobile.html",
+      "imageFile": "04-delivery-detail-mobile.png"
+    },
+    {
+      "key": "05-blr-van-batch-dispatch-mobile",
+      "title": "BCH OPS Mobile — BLR Van Route & Batch Dispatch (/deliveries/dispatch 390px)",
+      "screenId": "0d1a31ee276f4c2b8b068fc3a23185f1",
+      "htmlFile": "05-blr-van-batch-dispatch-mobile.html",
+      "imageFile": "05-blr-van-batch-dispatch-mobile.png"
+    }
+  ]
+}

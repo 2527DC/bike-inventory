@@ -275,6 +275,58 @@ export function notifyTransferReturned(input: {
 }
 
 /**
+ * A location asked another location for stock (request-only transfer flow, Dec 2026).
+ *
+ * No approval is involved — the request is ready to send the moment it is raised. Two groups are
+ * told: the staff pinned to the SOURCE location who hold `transfers.edit` (they scan and send it),
+ * and every holder of `transfers.approve`, so a Manager sees each request as it is raised. The
+ * person who asked is never notified about their own request. Never throws into the caller.
+ */
+export function notifyStockRequested(input: {
+  orderId: string;
+  orderNo: string;
+  actorId: string;
+  actorName: string;
+  fromWarehouseId: string;
+  fromName: string;
+  toName: string;
+  units: number;
+}) {
+  after(async () => {
+    try {
+      const [editors, managers, sourceStaff] = await Promise.all([
+        usersWithPermission("transfers", "edit"),
+        usersWithPermission("transfers", "approve"),
+        prisma.user.findMany({
+          where: { warehouseId: input.fromWarehouseId, isActive: true },
+          select: { id: true },
+        }),
+      ]);
+      const editorSet = new Set(editors);
+      const senders = sourceStaff.map((u) => u.id).filter((uid) => editorSet.has(uid));
+      const recipients = [...new Set([...senders, ...managers])].filter((uid) => uid !== input.actorId);
+      if (recipients.length === 0) {
+        log.debug("stock request raised but nobody to notify", { orderId: input.orderId });
+        return;
+      }
+      await notify("stock.transfer_needed", {
+        recipients,
+        title: `${input.toName} requested ${input.units} unit${input.units === 1 ? "" : "s"}`,
+        body: `From ${input.fromName} · ${input.orderNo} · by ${input.actorName}`,
+        refId: input.orderId,
+        link: `/transfers/${input.orderId}`,
+        data: { activity: "TRANSFER", recordId: input.orderId },
+      });
+    } catch (error) {
+      log.error("stock request notification failed", {
+        orderId: input.orderId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+}
+
+/**
  * Tell every holder of `transfers.approve` — except the person who asked — that a transfer is
  * waiting. Used by create (R22) and by resubmit (R25).
  */

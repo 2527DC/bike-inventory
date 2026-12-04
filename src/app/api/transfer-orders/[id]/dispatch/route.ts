@@ -7,44 +7,46 @@ import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { z } from "zod";
 import { warehouseById } from "@/lib/warehouses";
 import { assertTransition, TransitionError } from "@/lib/transfers/transitions";
-import { docTypeLabel, EWAY_BILL_THRESHOLD } from "@/lib/transfers/policy";
+import { EWAY_BILL_THRESHOLD } from "@/lib/transfers/policy";
 import { moveOutOfWarehouse, writeTransferLedgerRow } from "@/lib/transfers/stock";
+import { getWarehouseQty } from "@/lib/stock-location";
+import { nextSequence } from "@/lib/sequence";
+import { trfSeedSql, trfSequenceKey, currentTransferYm, TRF_SEQUENCE_PAD } from "@/lib/transfers/sequence";
 import { logActivity } from "@/lib/activity-log";
-import { pickUnitsUpTo, markUnitsInTransit } from "@/lib/units";
+import { LIVE_UNIT_STATUSES, pickUnitsUpTo, markUnitsInTransit } from "@/lib/units";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("transfer-orders:dispatch");
+
+/** The note written on the order that carries what a short send left behind. */
+const BALANCE_NOTE_PREFIX = "Balance of ";
 
 const schema = z.object({
   vehicleNo: z.string().max(30).optional(),
   transporterName: z.string().max(100).optional(),
   eWayBillNo: z.string().max(30).optional(),
   unitIds: z.array(z.string()).optional(),
+  unitCodes: z.array(z.string().trim().min(1)).optional(),
+  /**
+   * Scan mode only: how many of a NON-serialised line (spares/accessories with no cycle barcode)
+   * to send, keyed by TransferOrderItem id. Absent → as many as were requested, capped at what the
+   * source actually holds.
+   */
+  sendQty: z.record(z.string(), z.number().int().min(0)).optional(),
 });
 
 /**
- * POST: dispatch an approved transfer. The stock LEAVES the source here.
+ * POST: dispatch a transfer (Scan & Send). Stock LEAVES the source warehouse here.
  *
- * ─── THE ONE THING THAT MUST NOT BE GOT WRONG ─────────────────────────────────────────────
- *
- * Every stock read and every stock write happens INSIDE the transaction, and the deduction
- * goes through `moveOutOfWarehouse`, which refuses rather than short-deducting.
- *
- * The old transfer code did the opposite on both counts: it read availability before
- * `$transaction` opened and then called `adjustWarehouseQty` raw. That helper CLAMPS AT ZERO
- * AND RETURNS SUCCESS, so two people dispatching overlapping orders both passed a check
- * against the same stale pre-image and the second one silently wrote 0 — units gone, no error
- * anywhere. That is the hole this route exists to close, and moving the check inside the
- * transaction is what closes it: the `StockLevel` row is locked for the rest of the
- * transaction, so a concurrent dispatch waits instead of racing.
- *
- * ─── THE GLOBAL TOTAL GENUINELY FALLS HERE ────────────────────────────────────────────────
- *
- * Historical TRANSFER ledger rows all have `previousStock === newStock`, because approval used
- * to move stock out of one warehouse and into another in one step and the global figure never
- * changed. Dispatch and receipt are separate events now, so between them the units are in a
- * van and belong to no warehouse. Both figures are recorded honestly — see
- * `writeTransferLedgerRow`.
+ * Request-only flow (Dec 2026):
+ * - The sender scans the cycles going out (`unitCodes`). Only products on the request are
+ *   accepted, and never more than requested.
+ * - A SHORT SEND IS ALLOWED. Each line is cut down to what was actually sent; whatever was not
+ *   sent is written onto a NEW open request (`Balance of TRF-…`, APPROVED, same route) so the
+ *   requester's need is not lost and the sender sees it again in To Send.
+ * - At least one unit must leave, otherwise nothing is dispatched.
+ * - Legacy callers that send no `unitCodes` keep the old behaviour: the full quantity is sent and
+ *   units are auto-picked.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -59,11 +61,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         id: true,
         orderNo: true,
         status: true,
+        notes: true,
+        createdById: true,
+        mode: true,
+        fromStoreId: true,
+        toStoreId: true,
+        requiredDocType: true,
         fromWarehouseId: true,
         toWarehouseId: true,
-        requiredDocType: true,
-        docType: true,
-        docUrl: true,
         eWayBillNo: true,
         deliveryId: true,
         items: {
@@ -72,8 +77,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             productId: true,
             quantity: true,
             fromWarehouseId: true,
+            toWarehouseId: true,
             fromBinId: true,
-            product: { select: { name: true, costPrice: true } },
+            toBinId: true,
+            product: { select: { name: true, sku: true, costPrice: true } },
           },
         },
       },
@@ -87,56 +94,113 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return errorResponse("This transfer has no source warehouse recorded, so it cannot be dispatched.", 400);
     }
 
-    // Site scoping — the first place in this application that reads `User.warehouseId`.
-    // Dispatch empties the SOURCE, so the source is what scopes it. An unpinned user (null)
-    // passes, which is every user today.
+    // Warehouse-scoped custody: staff send only from their own location.
     if (user.warehouseId && user.warehouseId !== sourceId) {
-      return errorResponse("You can only dispatch transfers leaving your own warehouse.", 403);
+      return errorResponse("You can only send stock from your own location.", 403);
     }
 
     const sourceWh = await warehouseById(sourceId);
     if (!sourceWh) return errorResponse("This transfer's source is no longer an active warehouse.", 400);
     const destWh = order.toWarehouseId ? await warehouseById(order.toWarehouseId) : null;
 
-    // P15's document gate. A null `requiredDocType` means the order predates the policy and
-    // dispatches freely — demanding a tax invoice for a movement agreed before the rule
-    // existed would strand it forever.
-    //
-    // P16 (plan 1709): a transfer may now be RAISED without its document (Find stock creates
-    // one from an outward), so the document is required here, before the van leaves, for every
-    // order — including a pre-policy one, whose null `requiredDocType` names no specific type.
-    // Every order created on /transfers attaches its document at create, so none of those is
-    // affected.
-    if (!order.docUrl) {
-      log.warn("dispatch refused: no document", { orderId: order.id, orderNo: order.orderNo });
-      return errorResponse(
-        order.requiredDocType
-          ? `Attach the ${docTypeLabel(order.requiredDocType)} first.`
-          : "Attach the delivery challan / tax invoice first.",
-        400
-      );
-    }
-    if (order.requiredDocType) {
-      const label = docTypeLabel(order.requiredDocType);
-      if (!order.docUrl) {
-        return errorResponse(`Attach the ${label} first.`, 400);
-      }
-      if (order.docType !== order.requiredDocType) {
-        return errorResponse(
-          `This transfer needs a ${label}. Replace the attached document before dispatching.`,
-          400
-        );
-      }
-    }
-
     const eWayBillNo = input.eWayBillNo?.trim() || order.eWayBillNo || null;
+    const scanMode = Boolean(input.unitCodes && input.unitCodes.length > 0);
 
     const result = await prisma.$transaction(async (tx) => {
-      // Claim the transition first, with the precondition in the WHERE. P7's pattern: two
-      // people pressing Dispatch at the same moment produce one movement and one refusal,
-      // not two deductions.
+      // ── 1. Resolve and check the scanned cycles ────────────────────────────────────────
+      let scannedUnitIds: string[] = [];
+      const scannedByProduct = new Map<string, number>();
+
+      if (scanMode) {
+        const uniqueCodes = [...new Set(input.unitCodes!.map((c) => c.trim()))];
+        const foundUnits = await tx.inventoryUnit.findMany({
+          where: {
+            OR: uniqueCodes.map((code) => ({ unitCode: { equals: code, mode: "insensitive" as const } })),
+          },
+          select: {
+            id: true,
+            unitCode: true,
+            productId: true,
+            warehouseId: true,
+            status: true,
+            product: { select: { name: true, sku: true } },
+          },
+        });
+
+        if (foundUnits.length !== uniqueCodes.length) {
+          const foundSet = new Set(foundUnits.map((u) => u.unitCode.toUpperCase()));
+          const missingCode = uniqueCodes.find((c) => !foundSet.has(c.toUpperCase()));
+          throw new Error(`Scanned barcode "${missingCode}" was not found in Cycle Inventory.`);
+        }
+
+        const wantedByProduct = new Map<string, number>();
+        for (const item of order.items) {
+          wantedByProduct.set(item.productId, (wantedByProduct.get(item.productId) ?? 0) + item.quantity);
+        }
+
+        for (const u of foundUnits) {
+          if (u.warehouseId !== sourceId) {
+            throw new Error(`Cycle ${u.unitCode} (${u.product.name}) is not in ${sourceWh.name}.`);
+          }
+          if (!(LIVE_UNIT_STATUSES as readonly string[]).includes(u.status)) {
+            throw new Error(`Cycle ${u.unitCode} is ${u.status.toLowerCase()} and cannot be transferred.`);
+          }
+          if (!wantedByProduct.has(u.productId)) {
+            throw new Error(`Cycle ${u.unitCode} (${u.product.sku}) is not on request ${order.orderNo}.`);
+          }
+          scannedByProduct.set(u.productId, (scannedByProduct.get(u.productId) ?? 0) + 1);
+        }
+
+        for (const [productId, scannedQty] of scannedByProduct) {
+          const needed = wantedByProduct.get(productId) ?? 0;
+          if (scannedQty > needed) {
+            const line = order.items.find((i) => i.productId === productId);
+            throw new Error(`Scanned ${scannedQty} cycle(s) for ${line?.product.name ?? "product"}, but only ${needed} requested.`);
+          }
+        }
+
+        scannedUnitIds = foundUnits.map((u) => u.id);
+      }
+
+      // ── 2. Decide how many of each line actually leave ─────────────────────────────────
+      const sentByItem = new Map<string, number>();
+      const scanBudget = new Map(scannedByProduct);
+
+      for (const item of order.items) {
+        if (!scanMode) {
+          sentByItem.set(item.id, item.quantity);
+          continue;
+        }
+        const budget = scanBudget.get(item.productId) ?? 0;
+        if (budget > 0) {
+          const take = Math.min(budget, item.quantity);
+          scanBudget.set(item.productId, budget - take);
+          sentByItem.set(item.id, take);
+          continue;
+        }
+        // Nothing scanned for this line. If the source holds serialised cycles of it, they had
+        // to be scanned — so none leave and the line goes to the balance. Otherwise it is a
+        // non-serialised item: send what was asked (or what the sender typed), capped at stock.
+        const liveUnits = await tx.inventoryUnit.count({
+          where: { productId: item.productId, warehouseId: sourceId, status: { in: LIVE_UNIT_STATUSES } },
+        });
+        if (liveUnits > 0) {
+          sentByItem.set(item.id, 0);
+          continue;
+        }
+        const available = await getWarehouseQty(item.productId, sourceId, tx);
+        const asked = input.sendQty?.[item.id] ?? item.quantity;
+        sentByItem.set(item.id, Math.max(0, Math.min(asked, item.quantity, available)));
+      }
+
+      const totalSent = [...sentByItem.values()].reduce((s, n) => s + n, 0);
+      if (totalSent === 0) {
+        throw new Error("Scan at least one cycle before sending.");
+      }
+
+      // ── 3. Claim the order ─────────────────────────────────────────────────────────────
       const claim = await tx.transferOrder.updateMany({
-        where: { id, status: "APPROVED" },
+        where: { id, status: { in: ["PENDING", "APPROVED"] } },
         data: {
           status: "IN_TRANSIT",
           dispatchedById: user.id,
@@ -148,66 +212,49 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       });
       if (claim.count !== 1) return { claimed: false as const };
 
+      // ── 4. Move the stock that leaves ──────────────────────────────────────────────────
       let consignmentValue = 0;
-      // Units picked for lines where the dispatcher did not name them (plan 1709, R7).
-      const pickedUnitIds: string[] = [];
+      const pickedUnitIds: string[] = [...scannedUnitIds];
 
       for (const item of order.items) {
-        // The cost the stock moves at, captured per line. A transfer between two GSTINs is a
-        // supply and the tax invoice needs a value — and a cost price read next year would be
-        // the wrong one. `InventoryTransaction` has no cost column at all, which is why this
-        // lives on the item.
+        const sent = sentByItem.get(item.id) ?? 0;
+        if (sent === 0) continue;
+
         const unitCost = item.product.costPrice ?? 0;
-        consignmentValue += unitCost * item.quantity;
+        consignmentValue += unitCost * sent;
 
         const previousStock = await tx.product
           .findUnique({ where: { id: item.productId }, select: { currentStock: true } })
           .then((p) => p?.currentStock ?? 0);
 
-        // Refuses rather than clamping, and protects stock reserved for other customer orders.
-        // Throwing here rolls back the claim above with it.
         const newStock = await moveOutOfWarehouse(
           tx,
           item.productId,
           sourceId,
-          item.quantity,
+          sent,
           item.product.name,
           sourceWh.name,
           { deliveryId: order.deliveryId }
         );
 
-        await tx.transferOrderItem.update({
-          where: { id: item.id },
-          data: { unitCost },
-        });
+        await tx.transferOrderItem.update({ where: { id: item.id }, data: { unitCost } });
 
-        // ── THE UNITS GO ON THE VAN (plan 1709, R7, P18) ──
-        //
-        // The screen never sends `unitIds`, so every dispatch used to move the count and leave
-        // the units in the source. When none are named, pick them here — the customer's held
-        // units, then the selected source bin (`fromBinId`), then built, then oldest — AFTER
-        // moveOutOfWarehouse has row-locked the level.
-        // Tolerant: older stock without unit records dispatches only the units that exist.
-        let linePickedCount = 0;
-        if (!input.unitIds || input.unitIds.length === 0) {
+        let linePicked = scanMode ? Math.min(sent, scannedByProduct.get(item.productId) ?? 0) : 0;
+        if (!scanMode && (!input.unitIds || input.unitIds.length === 0)) {
           const ids = await pickUnitsUpTo(tx, {
             productId: item.productId,
             warehouseId: sourceId,
-            qty: item.quantity,
+            qty: sent,
             order: "sale",
             preferBinId: item.fromBinId,
-            // A Find-stock transfer carries the units held for its outward (R45, P19); a
-            // plain transfer never takes units held for any outward.
             reservedForDeliveryId: order.deliveryId,
             excludeUnitIds: pickedUnitIds,
           });
-          linePickedCount = ids.length;
+          linePicked += ids.length;
           pickedUnitIds.push(...ids);
         }
 
-        // For uncoded stock leaving an explicit source bin, decrement BinStock directly because
-        // `syncBinStock` only recounts products tracked by InventoryUnit records.
-        const uncodedLeavingBin = item.quantity - linePickedCount;
+        const uncodedLeavingBin = sent - linePicked;
         if (item.fromBinId && (!input.unitIds || input.unitIds.length === 0) && uncodedLeavingBin > 0) {
           await tx.$executeRaw`
             UPDATE "bin_stocks"
@@ -219,7 +266,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         await writeTransferLedgerRow(tx, {
           type: "TRANSFER",
           productId: item.productId,
-          quantity: item.quantity,
+          quantity: sent,
           previousStock,
           newStock,
           orderNo: order.orderNo,
@@ -230,30 +277,81 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         });
       }
 
-      // Record dispatched unit barcodes — named by the dispatcher, or picked above.
       const dispatchedUnitIds =
-        input.unitIds && input.unitIds.length > 0 ? [...new Set(input.unitIds)] : pickedUnitIds;
+        input.unitIds && input.unitIds.length > 0 ? [...new Set(input.unitIds)] : [...new Set(pickedUnitIds)];
       if (dispatchedUnitIds.length > 0) {
         for (const unitId of dispatchedUnitIds) {
           await tx.transferOrderUnit.upsert({
             where: { transferOrderId_unitId: { transferOrderId: id, unitId } },
-            update: { dispatchedAt: new Date() },
-            create: {
-              transferOrderId: id,
-              unitId,
-              dispatchedAt: new Date(),
-            },
+            update: { dispatchedAt: new Date(), takeInScannedAt: null, takeInScannedById: null },
+            create: { transferOrderId: id, unitId, dispatchedAt: new Date() },
           });
         }
-        // TRANSFERRED, out of their bins (recounted, R38), open build tasks closed. Refuses a
-        // named unit that is no longer in stock, rolling the dispatch back.
         await markUnitsInTransit(tx, dispatchedUnitIds);
       }
 
-      await tx.transferOrder.update({
-        where: { id },
-        data: { consignmentValue },
-      });
+      // ── 5. Short send: cut lines down and open a balance request for the rest ──────────
+      const balanceLines = order.items
+        .map((item) => ({ item, left: item.quantity - (sentByItem.get(item.id) ?? 0) }))
+        .filter((l) => l.left > 0);
+
+      let balanceOrderNo: string | null = null;
+      if (balanceLines.length > 0) {
+        for (const { item } of balanceLines) {
+          const sent = sentByItem.get(item.id) ?? 0;
+          if (sent === 0) {
+            await tx.transferOrderItem.delete({ where: { id: item.id } });
+          } else {
+            await tx.transferOrderItem.update({ where: { id: item.id }, data: { quantity: sent } });
+          }
+        }
+
+        const ym = currentTransferYm();
+        const prefix = `TRF-${ym}`;
+        const seq = await nextSequence(tx, trfSequenceKey(ym), TRF_SEQUENCE_PAD, trfSeedSql(prefix));
+        balanceOrderNo = `${prefix}-${seq}`;
+
+        const balance = await tx.transferOrder.create({
+          data: {
+            orderNo: balanceOrderNo,
+            status: "APPROVED",
+            notes: `${BALANCE_NOTE_PREFIX}${order.orderNo}`,
+            createdById: order.createdById,
+            mode: order.mode,
+            fromStoreId: order.fromStoreId,
+            toStoreId: order.toStoreId,
+            fromWarehouseId: order.fromWarehouseId,
+            toWarehouseId: order.toWarehouseId,
+            requiredDocType: order.requiredDocType,
+            deliveryId: order.deliveryId,
+            items: {
+              create: balanceLines.map(({ item, left }) => ({
+                productId: item.productId,
+                quantity: left,
+                fromBinId: item.fromBinId,
+                toBinId: item.toBinId,
+                fromWarehouseId: item.fromWarehouseId,
+                toWarehouseId: item.toWarehouseId,
+              })),
+            },
+          },
+          select: { id: true, orderNo: true },
+        });
+
+        await logActivity(tx, {
+          module: "transfers",
+          action: "requested",
+          entityType: "TransferOrder",
+          entityId: balance.id,
+          entityRef: balance.orderNo,
+          toValue: "APPROVED",
+          details: `Balance of ${order.orderNo}: ${balanceLines.reduce((s, l) => s + l.left, 0)} unit(s) still to send`,
+          userId: user.id,
+          userName: user.name,
+        });
+      }
+
+      await tx.transferOrder.update({ where: { id }, data: { consignmentValue } });
 
       await logActivity(tx, {
         module: "transfers",
@@ -261,34 +359,39 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         entityType: "TransferOrder",
         entityId: order.id,
         entityRef: order.orderNo,
-        fromValue: "APPROVED",
+        fromValue: order.status,
         toValue: "IN_TRANSIT",
-        details: [
-          input.vehicleNo?.trim() ? `Vehicle ${input.vehicleNo.trim()}` : null,
-          input.transporterName?.trim() || null,
-          eWayBillNo ? `E-way ${eWayBillNo}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ") || null,
+        details:
+          [
+            `${totalSent} unit(s) sent`,
+            dispatchedUnitIds.length > 0 ? `${dispatchedUnitIds.length} cycle(s) scanned out` : null,
+            balanceOrderNo ? `balance on ${balanceOrderNo}` : null,
+            input.vehicleNo?.trim() ? `Vehicle ${input.vehicleNo.trim()}` : null,
+            eWayBillNo ? `E-way ${eWayBillNo}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || null,
         userId: user.id,
         userName: user.name,
       });
 
-      return { claimed: true as const, consignmentValue, units: dispatchedUnitIds.length };
+      return {
+        claimed: true as const,
+        consignmentValue,
+        units: dispatchedUnitIds.length,
+        totalSent,
+        balanceOrderNo,
+      };
     }, { timeout: 30_000 });
 
     if (!result.claimed) {
-      return errorResponse("This transfer has already been dispatched.", 409);
+      return errorResponse("This transfer has already been sent.", 409);
     }
 
-    // WARNINGS, not refusals. The e-way bill is raised on the government portal, not here, and
-    // holding the van because a number has not been typed back into this app would stop real
-    // work over a record-keeping gap. It applies to a delivery challan too — the threshold is
-    // about MOVEMENT, not about supply, which is the part that surprises people.
     const warnings: string[] = [];
     if (result.consignmentValue > EWAY_BILL_THRESHOLD && !eWayBillNo) {
       warnings.push(
-        `This consignment is over ₹${EWAY_BILL_THRESHOLD.toLocaleString("en-IN")} and needs an e-way bill. Add the number once it is raised.`
+        `Consignment value exceeds ₹${EWAY_BILL_THRESHOLD.toLocaleString("en-IN")} — add E-Way bill number if moving on road.`
       );
     }
 
@@ -296,15 +399,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       orderId: order.id,
       orderNo: order.orderNo,
       lines: order.items.length,
-      hasEWayBill: Boolean(eWayBillNo),
       units: result.units,
+      sent: result.totalSent,
+      balanceOrderNo: result.balanceOrderNo,
       warnings: warnings.length,
     });
 
     return successResponse({
-      message: "Transfer dispatched",
+      message: `Sent ${result.totalSent} unit${result.totalSent === 1 ? "" : "s"}`,
       status: "IN_TRANSIT",
       consignmentValue: result.consignmentValue,
+      unitsDispatched: result.units,
+      totalSent: result.totalSent,
+      balanceOrderNo: result.balanceOrderNo,
       warnings,
     });
   } catch (error) {
@@ -313,7 +420,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (error instanceof z.ZodError) {
       return errorResponse(error.issues[0]?.message ?? "Invalid dispatch details", 400);
     }
-    const message = error instanceof Error ? error.message : "Failed to dispatch this transfer";
+    const message = error instanceof Error ? error.message : "Failed to send stock";
     log.error("transfer dispatch failed", { message });
     return errorResponse(message, 400);
   }

@@ -4,7 +4,6 @@ import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePermissions } from "@/lib/use-permissions";
 import {
-  AlertCircle,
   Search,
   Wrench,
   CheckCircle2,
@@ -20,6 +19,7 @@ import {
   X,
   PlusCircle,
   Award,
+  Box,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +44,7 @@ interface ComplaintItem {
   unit: {
     id: string;
     unitCode: string;
+    soldAsBoxPiece?: boolean;
     product: {
       id: string;
       name: string;
@@ -64,6 +65,7 @@ interface UnitLookupResult {
   unitCode: string;
   frameNumber: string | null;
   status: string;
+  soldAsBoxPiece?: boolean;
   product: {
     id: string;
     name: string;
@@ -161,8 +163,29 @@ function ComplaintsPageContent() {
   }, [statusFilter, faultFilter, search]);
 
   useEffect(() => {
-    fetchComplaints();
-  }, [fetchComplaints]);
+    let cancelled = false;
+    (async () => {
+      const params = new URLSearchParams();
+      if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (faultFilter === "FAULT") params.set("isAssemblyFault", "true");
+      if (faultFilter === "NOT_FAULT") params.set("isAssemblyFault", "false");
+      if (search.trim()) params.set("search", search.trim());
+
+      const { data, error } = await apiTry<ComplaintItem[] | { items: ComplaintItem[]; total: number }>(
+        `/api/complaints?${params.toString()}`
+      );
+      if (cancelled) return;
+      if (!error && data) {
+        setComplaints(Array.isArray(data) ? data : data.items || []);
+      } else {
+        log.error("Failed to load complaints", { error });
+      }
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [statusFilter, faultFilter, search]);
 
   // Load mechanics for attribution dropdown
   useEffect(() => {
@@ -502,6 +525,12 @@ function ComplaintsPageContent() {
                           <span className="font-mono text-[11px] font-bold text-white bg-slate-900 px-2 py-0.5 rounded tabular-nums">
                             {matchedUnit.unitCode}
                           </span>
+                          {matchedUnit.soldAsBoxPiece && (
+                            <span className="inline-flex items-center gap-1 rounded border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#1D4ED8]">
+                              <Box className="h-3 w-3" aria-hidden="true" />
+                              Sold Box-Piece Carton
+                            </span>
+                          )}
                           <span className="text-[11px] text-slate-500">
                             {matchedUnit.product.brand?.name || "No Brand"} · {matchedUnit.product.category?.name || "Cycle"}
                           </span>
@@ -720,6 +749,12 @@ function ComplaintsPageContent() {
                         <span className="font-mono text-[11px] font-bold text-white bg-slate-900 px-2 py-0.5 rounded tabular-nums">
                           {c.unit.unitCode}
                         </span>
+                        {c.unit.soldAsBoxPiece && (
+                          <span className="inline-flex items-center gap-1 rounded border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#1D4ED8]">
+                            <Box className="h-3 w-3" aria-hidden="true" />
+                            Box-Piece Carton
+                          </span>
+                        )}
                         <Badge
                           variant={
                             c.status === "OPEN"

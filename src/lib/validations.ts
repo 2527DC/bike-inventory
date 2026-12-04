@@ -203,11 +203,36 @@ export const stockCountSchema = z.object({
    */
   warehouseId: z.string({ error: "Choose a warehouse" }).min(1, "Choose a warehouse"),
   /**
-   * Required since plan 2109 (R36): every new audit is for exactly one bin inside `warehouseId`
-   * (the route checks). It was optional from 1509, and a bin-less count could not say which
-   * bin a difference belonged to. Audits saved without one still open and approve, verify-only.
+   * Plan 0212-scan-first-stock-audit (R1): optional on whole-warehouse audits, where every active
+   * bin in `warehouseId` is included via `StockCountBin`. Still accepted for single-bin or brand counts.
    */
-  binId: z.string({ error: "Choose a bin" }).min(1, "Choose a bin"),
+  binId: z.string().min(1, "Choose a bin").optional(),
+});
+
+export const stockCountScanBinSchema = z.object({
+  barcode: z.string({ error: "Scan or enter a bin barcode" }).trim().min(1, "Scan or enter a bin barcode"),
+});
+
+export const stockCountScanItemSchema = z.object({
+  binId: z.string({ error: "Lock an active bin first" }).min(1, "Lock an active bin first"),
+  barcode: z.string({ error: "Scan or enter a product barcode" }).trim().min(1, "Scan or enter a product barcode"),
+  quantity: z.number().int().min(1).max(5000).optional(),
+});
+
+export const stockCountUndoMisplacedSchema = z.object({
+  misplacedItemId: z.string().min(1, "Missing misplaced item id"),
+});
+
+export const stockCountSaveBinSchema = z.object({
+  binId: z.string().min(1, "Missing bin id"),
+  confirmZeroRemaining: z.boolean().optional(),
+});
+
+export const stockCountMoveMisplacedSchema = z.object({
+  scannedBinCode: z
+    .string({ error: "Scan the destination Home Bin barcode" })
+    .trim()
+    .min(1, "Scan the destination Home Bin barcode"),
 });
 
 export const stockCountUpdateSchema = z.object({

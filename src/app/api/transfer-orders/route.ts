@@ -226,6 +226,14 @@ export async function POST(req: NextRequest) {
       log.warn("transfer refused: destination warehouse", { mode, toWarehouseId: data.toWarehouseId });
       return errorResponse("The destination is not an active warehouse", 400);
     }
+    if (user.warehouseId && fromWh.id !== user.warehouseId && toWh.id !== user.warehouseId) {
+      log.warn("transfer refused: locked warehouse mismatch", {
+        userWarehouseId: user.warehouseId,
+        askedFromWarehouseId: fromWh.id,
+        askedToWarehouseId: toWh.id,
+      });
+      return errorResponse("You can only raise or send transfers involving your assigned location.", 403);
+    }
     const kinds = kindsForMode(mode);
     if (fromWh.kind !== kinds.from || toWh.kind !== kinds.to) {
       const actual = modeForKinds(fromWh.kind, toWh.kind);

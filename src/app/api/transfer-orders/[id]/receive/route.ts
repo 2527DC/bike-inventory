@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { userCan } from "@/lib/rbac";
 import { z } from "zod";
 import { warehouseById } from "@/lib/warehouses";
 import { assertTransition, TransitionError } from "@/lib/transfers/transitions";
@@ -17,53 +18,37 @@ import { createLogger } from "@/lib/logger";
 const log = createLogger("transfer-orders:receive");
 
 const schema = z.object({
+  confirmTakeIn: z.boolean().optional(),
+  toBinId: z.string().trim().optional(),
   items: z
     .array(
       z.object({
         itemId: z.string().min(1),
-        // 0 is legal and meaningful: "this line arrived, and none of it was in the van".
         receivedQty: z.number().int().min(0),
       })
     )
-    .min(1, "At least one line is required"),
+    .optional(),
   note: z.string().max(1000).optional(),
 });
 
 /**
- * POST: receive a transfer that is in transit. The stock ARRIVES at the destination here.
+ * POST: Take In / receive an IN_TRANSIT transfer at the destination warehouse.
  *
- * ─── WHY EVERY LINE MUST BE PRESENT ───────────────────────────────────────────────────────
- *
- * The van either arrived or it did not. Receiving three lines of a five-line order and leaving
- * the other two IN_TRANSIT would mean stock permanently in a van that has already been
- * unloaded — so the whole order is settled in one call, and a line that did not turn up is
- * recorded as `receivedQty: 0` rather than omitted. That is also why the API refuses a partial
- * body instead of assuming the missing lines arrived in full.
- *
- * ─── THE SHORTFALL LEDGER ROW RECORDS. IT DOES NOT DEDUCT ─────────────────────────────────
- *
- * This is the one place the plan's shorthand ("ADJUSTMENT −shortfall") would produce a real
- * bug if taken literally. Follow the arithmetic:
- *
- *     dispatch   global total −= quantity        (the units left the source)
- *     receive    global total += receivedQty     (what actually arrived)
- *     net                     −= shortfall       ← already correct, with no further write
- *
- * The missing units are ALREADY out of the total, because dispatch took them out and receipt
- * only puts back what turned up. A second deducting adjustment would remove them twice and
- * quietly understate stock by the size of every shortfall ever recorded.
- *
- * So the `[TRANSIT SHORTFALL]` row is written with `previousStock === newStock`: it changes
- * nothing and exists to say WHY the total fell — otherwise the only trace of five lost units
- * is a dispatch of 10 followed by a receipt of 5, and nobody reading the ledger a month later
- * can tell that from a half-finished transfer.
+ * Plan 0312 (R10 & R11):
+ * - When serialized `TransferOrderUnit`s exist on the transfer:
+ *   - Every Cycle ID scanned during Take In has `takeInScannedAt != null` (highlighted GREEN).
+ *   - If all `N/N` dispatched cycles are scanned, any destination staff (`transfers.edit`) can
+ *     confirm Take In directly.
+ *   - If `1+` cycles are missing (`takeInScannedAt === null`), regular staff CANNOT finalize the
+ *     missing transfer — ONLY a Manager (`transfers.approve`) can validate the missing cycle(s)
+ *     and process the arrived (`takeInScannedAt != null`) cycles into Hub stock immediately!
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireFeature("transfers", "edit");
     const { id } = await params;
-    const body = await req.json();
-    const input = schema.parse(body);
+    const body = await req.json().catch(() => ({}));
+    const input = schema.parse(body ?? {});
 
     const order = await prisma.transferOrder.findUnique({
       where: { id },
@@ -73,12 +58,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         status: true,
         fromWarehouseId: true,
         toWarehouseId: true,
-        // Who approved this transfer — a short receipt is counted against them (R26), not
-        // against the clerk unloading the van.
         reviewedById: true,
-        // The outward this transfer was raised for by Find stock (R45, P16). Receiving it holds
-        // that outward's stock at once (P19).
         deliveryId: true,
+        missingEscalationNote: true,
         items: {
           select: {
             id: true,
@@ -86,7 +68,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             quantity: true,
             toWarehouseId: true,
             toBinId: true,
-            product: { select: { name: true, binId: true } },
+            product: { select: { name: true, sku: true, binId: true } },
+          },
+        },
+        units: {
+          where: { receivedAt: null, unit: { status: "TRANSFERRED" } },
+          select: {
+            id: true,
+            unitId: true,
+            takeInScannedAt: true,
+            receivedBinId: true,
+            unit: {
+              select: {
+                unitCode: true,
+                productId: true,
+                reservedForDeliveryId: true,
+                assembledAt: true,
+                createdAt: true,
+              },
+            },
           },
         },
       },
@@ -100,30 +100,71 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return errorResponse("This transfer has no destination warehouse recorded, so it cannot be received.", 400);
     }
 
-    // Receipt fills the DESTINATION, so the destination is what scopes it.
     if (user.warehouseId && user.warehouseId !== destId) {
-      return errorResponse("You can only receive transfers arriving at your own warehouse.", 403);
+      return errorResponse("You can only Take In transfers arriving at your own warehouse.", 403);
     }
 
     const destWh = await warehouseById(destId);
     if (!destWh) return errorResponse("This transfer's destination is no longer an active warehouse.", 400);
     const sourceWh = order.fromWarehouseId ? await warehouseById(order.fromWarehouseId) : null;
 
-    const byId = new Map(order.items.map((i) => [i.id, i]));
-    const submitted = new Map(input.items.map((i) => [i.itemId, i.receivedQty]));
+    const canApprove = await userCan(user.id, "transfers", "approve");
 
-    for (const [itemId] of submitted) {
+    // Compute per-line received quantities:
+    // - In `confirmTakeIn` mode, serialized lines derive receivedQty directly from scanned `TransferOrderUnit`s!
+    // - Non-serialized lines use submitted `items` or default to full dispatched quantity unless lowered.
+    const submittedMap = new Map((input.items ?? []).map((i) => [i.itemId, i.receivedQty]));
+    const byId = new Map(order.items.map((i) => [i.id, i]));
+    for (const [itemId] of submittedMap) {
       if (!byId.has(itemId)) return errorResponse("That line is not on this transfer.", 400);
     }
-    const missing = order.items.filter((i) => !submitted.has(i.id));
-    if (missing.length > 0) {
-      return errorResponse(
-        `Record a received quantity for every line. Missing: ${missing.map((m) => m.product.name).join(", ")}`,
-        400
-      );
+
+    const unitsByProduct = new Map<string, typeof order.units>();
+    for (const tu of order.units) {
+      const list = unitsByProduct.get(tu.unit.productId) ?? [];
+      list.push(tu);
+      unitsByProduct.set(tu.unit.productId, list);
     }
+
+    const resolvedQtyByItem = new Map<string, number>();
+
+    if (input.confirmTakeIn || !input.items || input.items.length === 0) {
+      // Derive from scanned TransferOrderUnits for serialized products, and submittedMap / full qty for non-serialized
+      const remainingScannedByProduct = new Map<string, number>();
+      for (const [productId, list] of unitsByProduct) {
+        remainingScannedByProduct.set(
+          productId,
+          list.filter((u) => u.takeInScannedAt !== null).length
+        );
+      }
+
+      for (const item of order.items) {
+        const productDispatchedUnits = unitsByProduct.get(item.productId) ?? [];
+        if (productDispatchedUnits.length > 0) {
+          const availScanned = remainingScannedByProduct.get(item.productId) ?? 0;
+          const lineReceived = Math.min(item.quantity, availScanned);
+          resolvedQtyByItem.set(item.id, lineReceived);
+          remainingScannedByProduct.set(item.productId, Math.max(0, availScanned - lineReceived));
+        } else {
+          const explicit = submittedMap.get(item.id);
+          resolvedQtyByItem.set(item.id, explicit !== undefined ? explicit : item.quantity);
+        }
+      }
+    } else {
+      const missingLines = order.items.filter((i) => !submittedMap.has(i.id));
+      if (missingLines.length > 0) {
+        return errorResponse(
+          `Record a received quantity for every line. Missing: ${missingLines.map((m) => m.product.name).join(", ")}`,
+          400
+        );
+      }
+      for (const item of order.items) {
+        resolvedQtyByItem.set(item.id, submittedMap.get(item.id)!);
+      }
+    }
+
     for (const item of order.items) {
-      const received = submitted.get(item.id)!;
+      const received = resolvedQtyByItem.get(item.id) ?? 0;
       if (received > item.quantity) {
         return errorResponse(
           `Cannot receive ${received} of ${item.product.name} — only ${item.quantity} were dispatched.`,
@@ -132,6 +173,34 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }
     }
 
+    // R11: Enforce barcode scan verification + Manager-only short/missing approval!
+    const unScannedUnits = order.units.filter((u) => u.takeInScannedAt === null);
+    const anyLineShort = order.items.some((i) => (resolvedQtyByItem.get(i.id) ?? 0) < i.quantity);
+
+    if (order.units.length > 0 && unScannedUnits.length > 0) {
+      const missingCodes = unScannedUnits.map((u) => u.unit.unitCode).join(", ");
+      if (!canApprove) {
+        return errorResponse(
+          `${unScannedUnits.length} cycle(s) not scanned (${missingCodes}). Regular staff cannot validate a missing cycle — scan every arriving cycle or tap "Escalate Missing Cycle to Manager".`,
+          403
+        );
+      }
+      const effectiveNote = input.note?.trim() || order.missingEscalationNote?.trim() || "";
+      if (!effectiveNote) {
+        return errorResponse(
+          `Enter a Manager discrepancy note before processing with ${unScannedUnits.length} missing cycle(s) (${missingCodes}).`,
+          400
+        );
+      }
+    } else if (anyLineShort && !canApprove) {
+      return errorResponse(
+        "Short / missing items on a transfer can only be validated by a Manager. Escalate this transfer to your Manager.",
+        403
+      );
+    }
+
+    const finalNote = input.note?.trim() || order.missingEscalationNote?.trim() || null;
+
     const result = await prisma.$transaction(async (tx) => {
       const claim = await tx.transferOrder.updateMany({
         where: { id, status: "IN_TRANSIT" },
@@ -139,7 +208,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           status: "RECEIVED",
           receivedById: user.id,
           receivedAt: new Date(),
-          receiveNote: input.note?.trim() || null,
+          receiveNote: finalNote,
         },
       });
       if (claim.count !== 1) return { claimed: false as const };
@@ -148,14 +217,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       let totalShortfall = 0;
 
       for (const item of order.items) {
-        const received = submitted.get(item.id)!;
+        const received = resolvedQtyByItem.get(item.id)!;
         const shortfall = item.quantity - received;
 
         await tx.transferOrderItem.update({
           where: { id: item.id },
-          // NULL means "not received yet" and 0 means "received, none arrived". Writing the
-          // number — including 0 — is what makes that distinction real.
-          data: { receivedQty: received },
+          data: {
+            receivedQty: received,
+            ...(input.toBinId && !item.toBinId ? { toBinId: input.toBinId } : {}),
+          },
         });
 
         if (received > 0) {
@@ -182,8 +252,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         if (shortfall > 0) {
           shortLines += 1;
           totalShortfall += shortfall;
-          // See the header: this RECORDS the loss, it does not deduct it again. The units left
-          // the total at dispatch and were never added back.
           const current = await tx.product
             .findUnique({ where: { id: item.productId }, select: { currentStock: true } })
             .then((p) => p?.currentStock ?? 0);
@@ -203,25 +271,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         }
       }
 
-      // ── UNITS: ONLY WHAT ARRIVED (plan 1709, Part B, R7) ──────────────────────────────────
-      //
-      // Kept as one block, apart from the approval and delivery-hold changes that follow in
-      // Parts C and D.
-      //
-      // This used to move EVERY dispatched unit into the destination as PUT_AWAY with no bin,
-      // ignoring `receivedQty` — a short receipt left phantom units at the destination. Now,
-      // per line, exactly `receivedQty` of that product's dispatched units arrive (held for
-      // an outward first, then built, then oldest) as ASSEMBLED / RECEIVED, and the rest are
-      // retired as LOST: they left the source at dispatch and never came off the van.
-      // Tolerant: a line whose stock had fewer unit records moves what there is.
+      // Move EXACT scanned units (`takeInScannedAt != null` first!) into Hub, and retire missing units as LOST
       const transferUnits = await tx.transferOrderUnit.findMany({
         where: { transferOrderId: id, receivedAt: null, unit: { status: "TRANSFERRED" } },
         select: {
           id: true,
           unitId: true,
+          takeInScannedAt: true,
+          receivedBinId: true,
           unit: { select: { productId: true, reservedForDeliveryId: true, assembledAt: true, createdAt: true } },
         },
       });
+
       const pool = new Map<string, typeof transferUnits>();
       for (const tu of transferUnits) {
         const list = pool.get(tu.unit.productId) ?? [];
@@ -231,18 +292,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       for (const list of pool.values()) {
         list.sort(
           (a, b) =>
+            // Scanned green Cycle IDs ALWAYS win over un-scanned ones!
+            Number(b.takeInScannedAt !== null) - Number(a.takeInScannedAt !== null) ||
             Number(b.unit.reservedForDeliveryId !== null) - Number(a.unit.reservedForDeliveryId !== null) ||
             Number(b.unit.assembledAt !== null) - Number(a.unit.assembledAt !== null) ||
             a.unit.createdAt.getTime() - b.unit.createdAt.getTime()
         );
       }
 
-      const arrivedByItem: Array<{ item: (typeof order.items)[number]; tuList: typeof transferUnits; received: number }> = [];
+      const arrivedByItem: Array<{
+        item: (typeof order.items)[number];
+        tuList: typeof transferUnits;
+        received: number;
+      }> = [];
       let totalArrivedUnits = 0;
+
       for (const item of order.items) {
-        const received = submitted.get(item.id)!;
+        const received = resolvedQtyByItem.get(item.id)!;
         const list = pool.get(item.productId) ?? [];
-        // splice: a product on two lines draws from the same pool without double-counting.
         const lineUnits = list.splice(0, received);
         arrivedByItem.push({ item, tuList: lineUnits, received });
         totalArrivedUnits += lineUnits.length;
@@ -250,17 +317,27 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const missing = [...pool.values()].flat();
 
       for (const { item, tuList, received } of arrivedByItem) {
+        const targetBinId = input.toBinId || item.toBinId || null;
         if (tuList.length > 0) {
           await tx.transferOrderUnit.updateMany({
             where: { id: { in: tuList.map((tu) => tu.id) } },
             data: { receivedAt: new Date() },
           });
-          await moveUnits(tx, tuList.map((tu) => tu.unitId), destId, item.toBinId);
+          // Group by per-unit scanned bin if set, else targetBinId
+          const byBin = new Map<string | null, string[]>();
+          for (const tu of tuList) {
+            const bId = tu.receivedBinId || targetBinId;
+            const arr = byBin.get(bId) ?? [];
+            arr.push(tu.unitId);
+            byBin.set(bId, arr);
+          }
+          for (const [bId, uIds] of byBin) {
+            await moveUnits(tx, uIds, destId, bId);
+          }
         }
-        // Carry destination bin selection onto uncoded stock and unset Product.binId
-        if (item.toBinId && received > 0) {
+        if (targetBinId && received > 0) {
           const validDestBin = await tx.bin.findFirst({
-            where: { id: item.toBinId, warehouseId: destId, isActive: true },
+            where: { id: targetBinId, warehouseId: destId, isActive: true },
             select: { id: true },
           });
           if (validDestBin) {
@@ -286,17 +363,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }
       const unitMoves = { arrived: totalArrivedUnits, lost: missing.length };
 
-      // ── A SHORT RECEIPT IS AN APPROVER ERROR (plan 1709, Part D, R26) ────────────────────
-      //
-      // ONE event per receipt, not one per short line. The rule counts "a short receive" as a
-      // single error (`countShortReceive`, src/lib/settings/approval-rules.ts); writing a row
-      // per line would make a five-line van that arrived one box short look like five separate
-      // mistakes and quietly multiply that approver's error rate by the size of the order.
-      // The lines themselves stay readable on `TransferOrderItem.receivedQty` and in the
-      // `[TRANSIT SHORTFALL]` ledger rows above.
-      //
-      // `approverId` is the person who APPROVED the transfer (`reviewedById`), never the
-      // receiving clerk — see the contract in src/lib/approvals/events.ts.
       if (shortLines > 0) {
         await recordApprovalEvent(tx, {
           activity: "TRANSFER",
@@ -304,45 +370,21 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           recordId: order.id,
           recordRef: order.orderNo,
           actorId: user.id,
-          approverId: order.reviewedById,
+          approverId: order.reviewedById ?? user.id,
           warehouseId: destId,
           quantity: totalShortfall,
-          note: `${shortLines} line${shortLines === 1 ? "" : "s"} short by ${totalShortfall} in total`,
+          note: `${shortLines} line${shortLines === 1 ? "" : "s"} short by ${totalShortfall} in total${finalNote ? ` — ${finalNote}` : ""}`,
         });
       }
 
-      // ── P19: the outward this stock was fetched for is held AT ONCE ─────────────────────
-      //
-      // Deliberately after the units block and before the activity log, as its own step. Until
-      // now a received transfer held nothing and staff pressed "Reserve stock now" afterwards —
-      // which leaves a window in which the customer's cycle can be sold to a walk-in between
-      // the van arriving and somebody remembering.
-      //
-      // It is best effort BY DESIGN: `holdDeliveryStock` returns `{ held: false, short }` when a
-      // line is still short (another transfer is still in transit, say), and that must NOT
-      // fail the receipt — the stock is physically in the building either way, and the screens
-      // already show "Stock not reserved" with a button. A Dummy outward (no warehouse) and a
-      // terminal one (delivered / walked out) are skipped: the first cannot be acted on at all
-      // and the second has already gone.
+      // Immediately hold stock for linked Customer Outward (`deliveryId`) if ready!
       let deliveryHold: { deliveryId: string; held: boolean; shortLines: number } | null = null;
       if (order.deliveryId) {
         const delivery = await tx.delivery.findUnique({
           where: { id: order.deliveryId },
           select: { id: true, invoiceNo: true, warehouseId: true, status: true, lineItems: true, stockReservedAt: true },
         });
-        if (!delivery) {
-          log.warn("transfer names an outward that no longer exists", {
-            orderId: order.id,
-            deliveryId: order.deliveryId,
-          });
-        } else if (isDummy(delivery) || (TERMINAL_STATUSES as readonly string[]).includes(delivery.status)) {
-          log.info("outward not holdable on receive", {
-            orderId: order.id,
-            deliveryId: delivery.id,
-            status: delivery.status,
-            dummy: isDummy(delivery),
-          });
-        } else {
+        if (delivery && !isDummy(delivery) && !(TERMINAL_STATUSES as readonly string[]).includes(delivery.status)) {
           const hold = await holdDeliveryStock(tx, delivery);
           deliveryHold = { deliveryId: delivery.id, held: hold.held, shortLines: hold.short.length };
         }
@@ -358,13 +400,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         toValue: "RECEIVED",
         details:
           shortLines > 0
-            ? `${shortLines} line${shortLines === 1 ? "" : "s"} short of what was dispatched`
-            : "All lines received in full",
+            ? `Manager Partial Take-In: ${unitMoves.arrived} cycle(s) taken in, ${totalShortfall} missing (${finalNote ?? "shortfall"})`
+            : `All ${unitMoves.arrived || order.items.reduce((s, i) => s + i.quantity, 0)} item(s) verified & taken in`,
         userId: user.id,
         userName: user.name,
       });
 
-      return { claimed: true as const, shortLines, unitMoves, deliveryHold };
+      return { claimed: true as const, shortLines, totalShortfall, unitMoves, deliveryHold };
     }, { timeout: 30_000 });
 
     if (!result.claimed) {
@@ -374,7 +416,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     log.info("transfer received", {
       orderId: order.id,
       orderNo: order.orderNo,
-      lines: order.items.length,
       shortLines: result.shortLines,
       unitsArrived: result.unitMoves.arrived,
       unitsLost: result.unitMoves.lost,
@@ -383,10 +424,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     });
 
     return successResponse({
-      message: "Transfer received",
+      message:
+        result.shortLines > 0
+          ? `Processed ${result.unitMoves.arrived} arrived cycle(s) into stock; ${result.totalShortfall} missing cycle(s) logged.`
+          : "All cycles verified & taken into stock!",
       status: "RECEIVED",
       shortLines: result.shortLines,
-      // So the receive sheet can say "and the outward's stock is now held" — or why it is not.
+      unitsArrived: result.unitMoves.arrived,
+      unitsLost: result.unitMoves.lost,
       deliveryHold: result.deliveryHold,
     });
   } catch (error) {
@@ -395,7 +440,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (error instanceof z.ZodError) {
       return errorResponse(error.issues[0]?.message ?? "Invalid receipt", 400);
     }
-    const message = error instanceof Error ? error.message : "Failed to receive this transfer";
+    const message = error instanceof Error ? error.message : "Failed to Take In this transfer";
     log.error("transfer receive failed", { message });
     return errorResponse(message, 400);
   }

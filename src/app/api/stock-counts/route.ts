@@ -8,6 +8,10 @@ import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { userCan } from "@/lib/rbac";
 import { getBinQtyMap } from "@/lib/units/bin-qty";
 import { productIdsForBinRules } from "@/lib/bins/rule-products";
+import {
+  loadDetailedWarehouseBinRules,
+  summarizeBinRules,
+} from "@/lib/bins/audit-rule-check";
 import { nextSequence } from "@/lib/sequence";
 import { logActivity } from "@/lib/activity-log";
 import { createLogger } from "@/lib/logger";
@@ -46,6 +50,11 @@ export async function GET(req: NextRequest) {
           store: { select: { id: true, name: true } },
           warehouse: { select: { id: true, name: true } },
           bin: { select: { id: true, code: true, name: true, directions: true, floor: true, zone: true } },
+          stockCountBins: { select: { id: true, status: true } },
+          misplacedItems: {
+            where: { status: "QUEUED" },
+            select: { id: true },
+          },
           _count: { select: { items: true } },
           items: { select: { countedQty: true } },
         },
@@ -58,6 +67,9 @@ export async function GET(req: NextRequest) {
 
     const data = counts.map((c) => {
       const countedItems = c.items.filter((i) => i.countedQty !== null).length;
+      const totalBins = c.stockCountBins.length;
+      const savedBins = c.stockCountBins.filter((b) => b.status === "SAVED").length;
+      const isMultiBin = totalBins > 0;
       return {
         id: c.id,
         countNo: c.countNo,
@@ -70,6 +82,10 @@ export async function GET(req: NextRequest) {
         createdAt: c.createdAt,
         totalItems: c._count.items,
         countedItems,
+        isMultiBin,
+        totalBins,
+        savedBins,
+        queuedMisplacedCount: c.misplacedItems.length,
         // The scope, so the list can say WHERE each audit is without a second request.
         // `assignedToId` is returned because the detail screen decides Start/Complete from
         // "am I the assignee", and it had no way to know.
@@ -77,15 +93,20 @@ export async function GET(req: NextRequest) {
         store: c.store,
         warehouse: c.warehouse,
         bin: c.bin,
-        scopeLabel: c.bin
-          ? `${c.warehouse?.name ?? c.store?.name ?? "Warehouse"} · Bin ${c.bin.code}${c.bin.floor ? ` (Fl ${c.bin.floor})` : ""}`
-          : c.warehouse?.name ?? (c.store ? `${c.store.name} — whole store` : "Legacy audit — no location"),
+        scopeLabel: isMultiBin
+          ? `${c.warehouse?.name ?? c.store?.name ?? "Warehouse"} · ${totalBins} Bin${totalBins === 1 ? "" : "s"} (${savedBins}/${totalBins} scanned)`
+          : c.bin
+            ? `${c.warehouse?.name ?? c.store?.name ?? "Warehouse"} · Bin ${c.bin.code}${c.bin.floor ? ` (Fl ${c.bin.floor})` : ""}`
+            : c.warehouse?.name ?? (c.store ? `${c.store.name} — whole store` : "Legacy audit — no location"),
       };
     });
 
     return paginatedResponse(data, total, page, limit);
   } catch (error) {
     if (error instanceof AuthError) return errorResponse(error.message, error.status);
+    log.error("GET /api/stock-counts failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
     return errorResponse(error instanceof Error ? error.message : "Failed to fetch stock counts", 500);
   }
 }
@@ -148,9 +169,223 @@ export async function POST(req: NextRequest) {
       return errorResponse(`That warehouse is not an active warehouse of ${store.name}`, 400);
     }
 
-    // Bin scope: REQUIRED since plan 2109 (R36) — every new audit is one bin — and only inside
-    // the chosen warehouse. Before 1509 a bin from another store was accepted and its warehouse
-    // written under the wrong store.
+    // ─── WHOLE-WAREHOUSE MULTI-BIN AUDIT (plan 0212, R1, Q2) ─────────────────────────────
+    //
+    // When `binId` is omitted (and no custom `productIds` brand list is passed), the audit
+    // strictly includes EVERY active bin in `scopedWarehouse`. Submitting the whole audit is
+    // blocked until every one of those bins is scanned & saved.
+    if (!binId && (!productIds || productIds.length === 0)) {
+      const activeBins = await prisma.bin.findMany({
+        where: { warehouseId: scopedWarehouse.id, isActive: true },
+        select: { id: true, code: true, name: true, nonAssemblable: true },
+        orderBy: { code: "asc" },
+      });
+
+      if (activeBins.length === 0) {
+        return errorResponse(
+          `${scopedWarehouse.name} has no active bins yet. Create bins on /bins before starting a stock audit.`,
+          400
+        );
+      }
+
+      const warehouseRules = await loadDetailedWarehouseBinRules(prisma, scopedWarehouse.id);
+
+      const multiBinItems: Array<{ productId: string; binId: string; systemQty: number }> = [];
+      const binRowsToCreate: Array<{ binId: string; ruleSummary: string }> = [];
+
+      for (const b of activeBins) {
+        const ruleSummary = summarizeBinRules(warehouseRules, b.id, b.nonAssemblable);
+        binRowsToCreate.push({ binId: b.id, ruleSummary });
+
+        const [binQtyMap, ruleProdIds] = await Promise.all([
+          getBinQtyMap(b.id),
+          productIdsForBinRules(b.id),
+        ]);
+
+        const directProductRuleIds = warehouseRules
+          .filter((r) => r.binId === b.id && r.productId)
+          .map((r) => r.productId!);
+
+        const stockedProdIds = [...binQtyMap.entries()]
+          .filter(([, q]) => q > 0)
+          .map(([pid]) => pid);
+
+        const candidateIds = [
+          ...new Set([...ruleProdIds, ...directProductRuleIds, ...stockedProdIds]),
+        ];
+
+        if (candidateIds.length > 0) {
+          const validProducts = await prisma.product.findMany({
+            where: {
+              id: { in: candidateIds },
+              OR: [{ status: "ACTIVE" }, { id: { in: stockedProdIds } }],
+            },
+            select: { id: true },
+          });
+
+          const binLines = validProducts.map((p) => ({
+            productId: p.id,
+            binId: b.id,
+            systemQty: binQtyMap.get(p.id) ?? 0,
+          }));
+          binLines.sort((x, y) => y.systemQty - x.systemQty);
+          multiBinItems.push(...binLines);
+        }
+      }
+
+      const now = new Date();
+      const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+      const stockCount = await prisma.$transaction(async (tx) => {
+        const countNo = `SC-${ym}-${await nextSequence(
+          tx,
+          `SC-${ym}`,
+          4,
+          Prisma.sql`SELECT COALESCE(MAX(NULLIF(regexp_replace(split_part("countNo", '-', 3), '\\D', '', 'g'), '')::int), 0) FROM "StockCount" WHERE "countNo" LIKE ${`SC-${ym}-%`}`
+        )}`;
+
+        const created = await tx.stockCount.create({
+          data: {
+            countNo,
+            title: data.title,
+            assignedToId: data.assignedToId || user.id,
+            binId: null,
+            storeId: store.id,
+            warehouseId: scopedWarehouse.id,
+            dueDate: new Date(data.dueDate),
+            notes: data.notes,
+          },
+          include: {
+            assignedTo: { select: { name: true } },
+            store: { select: { name: true } },
+            warehouse: { select: { name: true } },
+          },
+        });
+
+        await tx.stockCountBin.createMany({
+          data: binRowsToCreate.map((row) => ({
+            stockCountId: created.id,
+            binId: row.binId,
+            ruleSummary: row.ruleSummary,
+          })),
+        });
+
+        if (multiBinItems.length > 0) {
+          await tx.stockCountItem.createMany({
+            data: multiBinItems.map((line) => ({
+              stockCountId: created.id,
+              binId: line.binId,
+              productId: line.productId,
+              systemQty: line.systemQty,
+            })),
+          });
+        }
+
+        await logActivity(tx, {
+          module: "stock_audit",
+          action: "created",
+          entityType: "StockCount",
+          entityId: created.id,
+          entityRef: created.countNo,
+          toValue: "PENDING",
+          details: `${store.name} · ${scopedWarehouse.name} · ${activeBins.length} bins · ${multiBinItems.length} lines`,
+          userId: user.id,
+          userName: user.name,
+        });
+
+        return created;
+      });
+
+      log.info("whole-warehouse multi-bin stock count created", {
+        countNo: stockCount.countNo,
+        storeId: store.id,
+        warehouseId: scopedWarehouse.id,
+        bins: activeBins.length,
+        items: multiBinItems.length,
+        assignedToId: stockCount.assignedToId,
+      });
+
+      notifyStockAudit("assigned", {
+        stockCountId: stockCount.id,
+        countNo: stockCount.countNo,
+        title: stockCount.title,
+        assignedToId: stockCount.assignedToId,
+        actorId: user.id,
+        actorName: user.name,
+        scopeLabel: `${store.name} · ${scopedWarehouse.name} (${activeBins.length} Bins)`,
+        dueDate: stockCount.dueDate,
+      });
+
+      return successResponse(
+        {
+          ...stockCount,
+          isMultiBin: true,
+          totalBins: activeBins.length,
+          savedBins: 0,
+          _count: { items: multiBinItems.length },
+        },
+        201
+      );
+    }
+
+    // Legacy single-bin or brand-count path (`binId` or `productIds` explicitly provided)
+    if (!binId) {
+      // Brand count (`productIds` provided without `binId`) — verify-only warehouse scope
+      const products = productIds?.length
+        ? await prisma.product.findMany({
+            where: { id: { in: productIds } },
+            select: { id: true, currentStock: true },
+          })
+        : [];
+      const now = new Date();
+      const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const stockCount = await prisma.$transaction(async (tx) => {
+        const countNo = `SC-${ym}-${await nextSequence(
+          tx,
+          `SC-${ym}`,
+          4,
+          Prisma.sql`SELECT COALESCE(MAX(NULLIF(regexp_replace(split_part("countNo", '-', 3), '\\D', '', 'g'), '')::int), 0) FROM "StockCount" WHERE "countNo" LIKE ${`SC-${ym}-%`}`
+        )}`;
+        const created = await tx.stockCount.create({
+          data: {
+            countNo,
+            title: data.title,
+            assignedToId: data.assignedToId || user.id,
+            binId: null,
+            storeId: store.id,
+            warehouseId: scopedWarehouse.id,
+            dueDate: new Date(data.dueDate),
+            notes: data.notes,
+            items: {
+              create: products.map((p) => ({
+                productId: p.id,
+                systemQty: p.currentStock,
+              })),
+            },
+          },
+          include: {
+            assignedTo: { select: { name: true } },
+            store: { select: { name: true } },
+            warehouse: { select: { name: true } },
+            _count: { select: { items: true } },
+          },
+        });
+        await logActivity(tx, {
+          module: "stock_audit",
+          action: "created",
+          entityType: "StockCount",
+          entityId: created.id,
+          entityRef: created.countNo,
+          toValue: "PENDING",
+          details: `${store.name} · ${scopedWarehouse.name} · Brand count (${products.length} products)`,
+          userId: user.id,
+          userName: user.name,
+        });
+        return created;
+      });
+      return successResponse(stockCount, 201);
+    }
+
     const scopedBin = await prisma.bin.findUnique({
       where: { id: binId },
       select: { id: true, code: true, name: true, warehouseId: true, isActive: true },

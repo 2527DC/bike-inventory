@@ -2,23 +2,32 @@
 
 import { use, useState, useEffect } from "react";
 import Link from "next/link";
-import { QrCode, Boxes, CheckCircle2, ShoppingBag } from "lucide-react";
+import { QrCode, Boxes, CheckCircle2, ShoppingBag, Package, Wrench } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
+import { apiTry } from "@/lib/api-client";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("stock:serials-page");
 
 interface SerialItem {
   id: string;
   serialCode: string;
   status: string;
+  rawStatus?: string;
   condition: string;
+  soldAsBoxPiece?: boolean;
+  assembled?: boolean;
+  warehouseName?: string | null;
   receivedAt: string;
   soldAt: string | null;
   customerName: string | null;
   saleInvoiceNo: string | null;
   product: { name: string; sku: string };
-  bin: { code: string; location: string } | null;
+  bin: { code: string; location: string | null } | null;
 }
 
 export default function SerialsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -27,25 +36,34 @@ export default function SerialsPage({ params }: { params: Promise<{ id: string }
   const [productName, setProductName] = useState("");
   const [productSku, setProductSku] = useState("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/serials?productId=${id}`)
-      .then((r) => r.json())
-      .then((res) => {
-        if (res.success) {
-          setSerials(res.data);
-          if (res.data.length > 0) {
-            setProductName(res.data[0].product.name);
-            setProductSku(res.data[0].product.sku);
-          }
+    let cancelled = false;
+    (async () => {
+      const res = await apiTry<SerialItem[]>(`/api/serials?productId=${encodeURIComponent(id)}`);
+      if (cancelled) return;
+      if (res.error || !res.data) {
+        log.warn("serials load failed", { productId: id, error: res.error });
+        setError(res.error ?? "Failed to load serial numbers");
+      } else {
+        setSerials(res.data);
+        if (res.data.length > 0) {
+          setProductName(res.data[0].product.name);
+          setProductSku(res.data[0].product.sku);
         }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+        setError(null);
+      }
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const inStock = serials.filter((s) => s.status === "IN_STOCK").length;
   const sold = serials.filter((s) => s.status === "SOLD").length;
+  const soldBoxPieces = serials.filter((s) => s.status === "SOLD" && s.soldAsBoxPiece).length;
 
   return (
     <div className="space-y-4 pb-6">
@@ -61,7 +79,7 @@ export default function SerialsPage({ params }: { params: Promise<{ id: string }
               {productSku && <span className="font-mono text-slate-600">({productSku})</span>}
             </span>
           ) : (
-            "Individual serial-tracked units and dispatch history"
+            "Individual serial-tracked units, Bin locations, and Box-Piece vs Assembled sale history"
           )
         }
         actions={
@@ -75,7 +93,7 @@ export default function SerialsPage({ params }: { params: Promise<{ id: string }
         }
       />
 
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <KpiTile
           label="Total Units"
           value={serials.length.toLocaleString("en-IN")}
@@ -88,12 +106,20 @@ export default function SerialsPage({ params }: { params: Promise<{ id: string }
           icon={<CheckCircle2 className="h-4 w-4" />}
         />
         <KpiTile
-          label="Sold"
+          label="Sold Total"
           value={sold.toLocaleString("en-IN")}
           tone="info"
           icon={<ShoppingBag className="h-4 w-4" />}
         />
+        <KpiTile
+          label="Sold Box Piece"
+          value={soldBoxPieces.toLocaleString("en-IN")}
+          tone={soldBoxPieces > 0 ? "warning" : "neutral"}
+          icon={<Package className="h-4 w-4" />}
+        />
       </div>
+
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       {loading ? (
         <SkeletonList count={5} type="card" />
@@ -104,7 +130,9 @@ export default function SerialsPage({ params }: { params: Promise<{ id: string }
               s.status === "IN_STOCK"
                 ? "border-l-green-600"
                 : s.status === "SOLD"
-                ? "border-l-blue-600"
+                ? s.soldAsBoxPiece
+                  ? "border-l-amber-500"
+                  : "border-l-blue-600"
                 : s.status === "DAMAGED"
                 ? "border-l-red-600"
                 : "border-l-amber-500";
@@ -119,7 +147,31 @@ export default function SerialsPage({ params }: { params: Promise<{ id: string }
                         </span>
                         {s.bin && (
                           <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
-                            {s.bin.code}
+                            Bin {s.bin.code}
+                          </span>
+                        )}
+                        {s.warehouseName && s.status === "IN_STOCK" && (
+                          <span className="rounded bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                            {s.warehouseName}
+                          </span>
+                        )}
+                        {s.status === "SOLD" && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.04em] border ${
+                              s.soldAsBoxPiece
+                                ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
+                                : "bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]"
+                            }`}
+                          >
+                            {s.soldAsBoxPiece ? (
+                              <>
+                                <Package className="h-3 w-3" aria-hidden="true" /> Sold Box-Piece Carton
+                              </>
+                            ) : (
+                              <>
+                                <Wrench className="h-3 w-3" aria-hidden="true" /> Sold Assembled
+                              </>
+                            )}
                           </span>
                         )}
                       </div>
@@ -146,9 +198,11 @@ export default function SerialsPage({ params }: { params: Promise<{ id: string }
                             : "warning"
                         }
                       >
-                        {s.status.replace("_", " ")}
+                        {(s.rawStatus || s.status).replace(/_/g, " ")}
                       </Badge>
-                      <p className="text-[11px] font-medium text-slate-500 mt-1 uppercase tracking-wide">{s.condition}</p>
+                      <p className="text-[11px] font-medium text-slate-500 mt-1 uppercase tracking-wide">
+                        {s.condition.replace(/_/g, " ")}
+                      </p>
                     </div>
                   </div>
                 </CardContent>
