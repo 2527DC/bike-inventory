@@ -32,6 +32,8 @@ const log = createLogger("stock-counts:zero");
 const bodySchema = z.object({
   /** The uncounted count shown on screen when the person confirmed. */
   expected: z.number().int().min(0),
+  /** Optional bin scope on multi-bin audits. */
+  binId: z.string().min(1).optional(),
 });
 
 /** Thrown inside the transaction so the mismatch can surface as a 409, not a 500. */
@@ -73,16 +75,21 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!parsed.success) {
       return errorResponse("expected — the number of uncounted lines shown on screen — is required", 400);
     }
-    const { expected } = parsed.data;
+    const { expected, binId } = parsed.data;
 
     const zeroed = await prisma.$transaction(async (tx) => {
-      const live = await tx.stockCountItem.count({ where: { stockCountId: id, countedQty: null } });
+      const targetWhere = {
+        stockCountId: id,
+        ...(binId ? { binId } : {}),
+        countedQty: null,
+      };
+      const live = await tx.stockCountItem.count({ where: targetWhere });
       if (live !== expected) throw new UncountedChanged(live, expected);
       if (live === 0) return 0;
 
       const now = new Date();
       const { count } = await tx.stockCountItem.updateMany({
-        where: { stockCountId: id, countedQty: null },
+        where: targetWhere,
         // Both halves of the unit-level split too (plan 1709, Q42): "none found" is 0 built and
         // 0 boxed, so the approval makes the warehouse hold no units of these products.
         data: { countedQty: 0, assembledQty: 0, unassembledQty: 0, countedAt: now },
@@ -90,11 +97,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       // variance = counted − system, per line. `updateMany` cannot reference another column,
       // so the one statement that can. Scoped to the rows this call just zeroed: variance is
       // still NULL on exactly those.
-      await tx.$executeRaw`
-        UPDATE "StockCountItem"
-        SET variance = 0 - "systemQty"
-        WHERE "stockCountId" = ${id} AND "countedQty" = 0 AND variance IS NULL
-      `;
+      if (binId) {
+        await tx.$executeRaw`
+          UPDATE "StockCountItem"
+          SET variance = 0 - "systemQty"
+          WHERE "stockCountId" = ${id} AND "bin_id" = ${binId} AND "countedQty" = 0 AND variance IS NULL
+        `;
+      } else {
+        await tx.$executeRaw`
+          UPDATE "StockCountItem"
+          SET variance = 0 - "systemQty"
+          WHERE "stockCountId" = ${id} AND "countedQty" = 0 AND variance IS NULL
+        `;
+      }
 
       // Inside the transaction on purpose: a bulk zero that fails to record itself fails.
       await logActivity(tx, {

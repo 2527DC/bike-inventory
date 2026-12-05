@@ -38,7 +38,8 @@ import { toPlus91, samePhone } from "@/lib/phone";
 import { zoneColumns, zoneFromOutstation } from "@/lib/deliveries/zone";
 import { deliveryPayment } from "@/lib/deliveries/payment";
 import { createLogger } from "@/lib/logger";
-import { sellDeliveryUnits } from "@/lib/units";
+import { LIVE_UNIT_STATUSES, sellDeliveryUnits } from "@/lib/units";
+import { stockLines, findDeliveryProduct } from "@/lib/deliveries/floor-stock";
 
 const log = createLogger("deliveries:api");
 
@@ -61,6 +62,10 @@ const DELIVERY_INCLUDE = {
   verifiedBy: { select: { name: true } },
   warehouse: { select: { id: true, name: true, kind: true } },
   customer: { select: { id: true, name: true, phone: true } },
+  unitScans: {
+    include: { fromBin: { select: { code: true } } },
+    orderBy: { scannedAt: "asc" as const },
+  },
 } as const;
 
 /** `Delivery.zohoBalance` as a JSON number — a Prisma Decimal would otherwise serialise as a string. */
@@ -223,10 +228,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
       // Status transition guards (inside transaction for atomicity)
       if (data.status) {
+        // Plan 0312 (R8): SCHEDULED -> DELIVERED removed so BLR Local cannot bypass
+        // OUT_FOR_DELIVERY (`deliveries.approve` + floor stock + serial scan verification).
         const VALID: Record<string, string[]> = {
           PENDING: ["VERIFIED", "WALK_OUT", "SCHEDULED", "FLAGGED", "PREBOOKED"],
           VERIFIED: ["WALK_OUT", "SCHEDULED", "PACKED"],
-          SCHEDULED: ["OUT_FOR_DELIVERY", "VERIFIED", "PACKED", "DELIVERED"],
+          SCHEDULED: ["OUT_FOR_DELIVERY", "VERIFIED", "PACKED"],
           PACKED: ["SHIPPED", "VERIFIED"],
           SHIPPED: ["IN_TRANSIT"],
           IN_TRANSIT: ["DELIVERED"],
@@ -284,15 +291,43 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           throw new DeliveryActionError(approvalRefusal(existing), 409);
         }
 
-        // 2. STOCK (R13). New at OUT_FOR_DELIVERY: held, or the floor's usable quantity covers
-        //    every line. Scheduling is still never blocked (A26/A37) — this is the hard block,
-        //    and it names where the stock actually is.
-        if (data.status === "OUT_FOR_DELIVERY") {
+        // 2. STOCK (R13 + R8): Both OUT_FOR_DELIVERY and SHIPPED verify floor stock coverage.
+        if (data.status === "OUT_FOR_DELIVERY" || data.status === "SHIPPED") {
           const short = await floorShortForDispatch(tx, existing);
           if (short.length > 0) {
             notifyShort = short;
             throw new DeliveryActionError(
               shortRefusalMessage(short, existing.warehouse?.name ?? "the floor warehouse"),
+              409
+            );
+          }
+        }
+
+        // 3. BARCODE SCAN VERIFICATION (Plan 0312, R3–R5):
+        // Before a cycle leaves the building (WALK_OUT, OUT_FOR_DELIVERY, or SHIPPED),
+        // if live serialized InventoryUnits exist on the floor for this order's SKUs, require
+        // scanning the physical cycle barcode(s) via ScanHandoverCard (`serialVerifiedAt`).
+        if (
+          ["WALK_OUT", "OUT_FOR_DELIVERY", "SHIPPED"].includes(data.status) &&
+          !existing.serialVerifiedAt &&
+          existing.warehouseId
+        ) {
+          let requiresScanCount = 0;
+          for (const line of stockLines(existing.lineItems)) {
+            const prod = await findDeliveryProduct(tx, line.sku);
+            if (!prod) continue;
+            const liveUnitCount = await tx.inventoryUnit.count({
+              where: {
+                productId: prod.id,
+                warehouseId: existing.warehouseId,
+                status: { in: LIVE_UNIT_STATUSES },
+              },
+            });
+            if (liveUnitCount > 0) requiresScanCount += line.quantity;
+          }
+          if (requiresScanCount > 0) {
+            throw new DeliveryActionError(
+              "Scan the cycle barcode(s) in Pick & Handover Verification first to confirm serial number & Assembled / Box-Piece status.",
               409
             );
           }
@@ -444,9 +479,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
                 },
               });
             }
-            // Plan 1709, Part B (R7, R38): the units behind the lines are SOLD from this floor —
-            // the outward's own held units first — and the bins they sat in go down with them.
-            await sellDeliveryUnits(tx, existing, moved);
+            // Plan 0312 (R5, R6): retire exact scanned units, stamp soldAsBoxPiece & BinMovementLog.
+            await sellDeliveryUnits(tx, existing, moved, user.id);
           }
         }
 

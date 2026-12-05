@@ -48,7 +48,10 @@ export async function binDeleteBlockers(db: Db, binId: string): Promise<BinDelet
     db.inventoryUnit.count({ where: { binId, status: { in: LIVE_UNIT_STATUSES } } }),
     db.secondHandCycle.count({ where: { binId, status: "IN_STOCK" } }),
     db.stockCount.findMany({
-      where: { binId, status: { in: OPEN_AUDIT_STATUSES } },
+      where: {
+        status: { in: OPEN_AUDIT_STATUSES },
+        OR: [{ binId }, { stockCountBins: { some: { binId } } }],
+      },
       select: { id: true, countNo: true, status: true },
       orderBy: { createdAt: "asc" },
     }),

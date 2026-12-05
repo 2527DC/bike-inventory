@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>BCH OPS — Scan &amp; Send (TRF-202612-0007)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed": "#dae2fd",
+            "surface-dim": "#cbdbf5",
+            "on-primary-fixed": "#131b2e",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#45464d",
+            "on-error": "#ffffff",
+            "outline-variant": "#c6c6cd",
+            "surface": "#f8f9ff",
+            "on-surface": "#0b1c30",
+            "surface-container-low": "#eff4ff",
+            "tertiary-fixed-dim": "#68dba9",
+            "outline": "#76777d",
+            "on-primary-fixed-variant": "#3f465c",
+            "on-tertiary-fixed-variant": "#005137",
+            "on-secondary-fixed-variant": "#003ea8",
+            "on-error-container": "#93000a",
+            "on-background": "#0b1c30",
+            "secondary-fixed": "#dbe1ff",
+            "surface-tint": "#565e74",
+            "surface-container-highest": "#d3e4fe",
+            "primary": "#000000",
+            "inverse-primary": "#bec6e0",
+            "on-tertiary-fixed": "#002114",
+            "surface-container-lowest": "#ffffff",
+            "secondary-container": "#316bf3",
+            "inverse-on-surface": "#eaf1ff",
+            "tertiary-fixed": "#85f8c4",
+            "tertiary": "#000000",
+            "on-secondary-container": "#fefcff",
+            "primary-container": "#131b2e",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#00174b",
+            "surface-bright": "#f8f9ff",
+            "on-tertiary-container": "#069669",
+            "on-primary-container": "#7c839b",
+            "error-container": "#ffdad6",
+            "tertiary-container": "#002114",
+            "surface-variant": "#d3e4fe",
+            "surface-container": "#e5eeff",
+            "surface-container-high": "#dce9ff",
+            "background": "#f8f9ff",
+            "primary-fixed-dim": "#bec6e0",
+            "secondary-fixed-dim": "#b4c5ff",
+            "on-primary": "#ffffff",
+            "on-tertiary": "#ffffff",
+            "inverse-surface": "#213145",
+            "secondary": "#0051d5"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter-dense": "0.5rem",
+            "space-2xs": "0.125rem",
+            "margin": "1.5rem",
+            "space-2xl": "2rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1rem",
+            "margin-dense": "1rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem"
+          },
+          "fontFamily": {
+            "body-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-xs": ["Inter"],
+            "title-sm": ["Inter"],
+            "title-md": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-md": ["Inter"],
+            "data-mono": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "body-lg": ["0.9375rem", { "lineHeight": "1.375rem", "fontWeight": "400" }],
+            "body-sm": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "400" }],
+            "body-md": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "400" }],
+            "headline-sm": ["1.125rem", { "lineHeight": "1.5rem", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["0.75rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "headline-lg": ["1.5rem", { "lineHeight": "2rem", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-xs": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "title-sm": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "600" }],
+            "title-md": ["0.9375rem", { "lineHeight": "1.375rem", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "label-md": ["0.8125rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "headline-md": ["1.25rem", { "lineHeight": "1.75rem", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "data-mono": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-low text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Mobile PWA Shell (390px portrait) -->
+<div class="w-full max-w-[390px] min-h-screen mx-auto bg-surface flex flex-col relative border-x border-outline-variant">
+<!-- 1. Top App Bar (52px height, white, 1px bottom border) -->
+<header class="sticky top-0 z-20 flex justify-between items-center w-full h-[52px] px-2 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-1">
+<button aria-label="Go back" class="w-[44px] h-[44px] flex items-center justify-center rounded-lg text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<h1 class="font-data-mono text-title-md text-on-surface tracking-tight tabular-nums font-semibold">TRF-202612-0007</h1>
+</div>
+<div class="flex items-center">
+<button aria-label="Notifications" class="w-[44px] h-[44px] flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface active:scale-95 transition-all duration-150 relative" type="button">
+<span class="material-symbols-outlined text-[22px]">notifications</span>
+<span class="w-[6px] h-[6px] rounded-full bg-secondary absolute top-3 right-3"></span>
+</button>
+<button aria-label="Menu" class="w-[44px] h-[44px] flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">menu</span>
+</button>
+</div>
+</header>
+<!-- Main Scrollable Content -->
+<main class="flex-1 flex flex-col gap-space-md p-space-lg pb-28">
+<!-- 2. Summary Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-title-md text-title-md text-on-surface font-semibold">BCC Floor needs</h2>
+<span class="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-lg border border-outline-variant bg-surface text-on-surface-variant font-label-xs text-label-xs uppercase">
+<span class="w-[6px] h-[6px] rounded-full bg-secondary"></span>
+            Transfer
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Requested by Kiran · 10:42 AM</p>
+</section>
+<!-- 3. Scanner Block (single horizontal row, gap 8px) -->
+<section aria-label="Barcode scanner" class="flex items-center gap-space-sm">
+<div class="relative flex-1">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">barcode_scanner</span>
+<input autocomplete="off" class="w-full h-[52px] pl-10 pr-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-data-mono text-body-md text-on-surface placeholder:font-body-md placeholder:text-on-surface-variant focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary-fixed" id="barcode-input" inputmode="text" placeholder="Scan cycle barcode" type="text"/>
+</div>
+<button class="h-[52px] px-4 bg-primary-container text-on-primary rounded-lg font-title-sm text-title-sm hover:bg-inverse-surface active:scale-95 transition-all duration-150 shrink-0" id="add-barcode-btn" type="button">
+          Add
+        </button>
+<button aria-label="Open camera scanner" class="w-[52px] h-[52px] flex items-center justify-center bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-150 shrink-0" id="camera-scan-btn" type="button">
+<span class="material-symbols-outlined text-[22px]">photo_camera</span>
+</button>
+</section>
+<!-- 4. Section Label -->
+<div class="flex items-center justify-between pt-1">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase tracking-wider">ITEMS</span>
+<span class="font-data-mono text-label-sm text-on-surface-variant tabular-nums">2 lines</span>
+</div>
+<!-- 5. Line Card 1 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col gap-space-md">
+<!-- Header row -->
+<div class="flex items-center justify-between gap-2">
+<h3 class="font-title-sm text-title-sm text-on-surface font-semibold">EMotorad X1 27.5T</h3>
+<span class="font-data-mono text-data-mono text-on-surface tabular-nums" id="line1-counter">Scanned 2 / 3</span>
+</div>
+<!-- Thin 4px progress bar -->
+<div class="w-full h-[4px] bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-on-tertiary-container rounded-full transition-all duration-200" id="line1-progress" style="width: 66.6667%;"></div>
+</div>
+<!-- Two scanned unit rows -->
+<div class="flex flex-col gap-space-sm pt-1" id="scanned-units-list">
+<!-- Row 1 -->
+<div class="unit-row h-[44px] px-2.5 bg-surface border border-outline-variant rounded-lg flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-on-tertiary-container shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-data-mono text-data-mono text-on-surface tabular-nums truncate">C20-DEMO-G1</span>
+<span class="px-1.5 py-0.5 bg-primary-container text-on-primary rounded-lg font-label-xs text-label-xs uppercase shrink-0">BIN G1</span>
+</div>
+<button aria-label="Remove C20-DEMO-G1" class="remove-unit-btn w-[44px] h-[44px] -mr-2 flex items-center justify-center text-on-surface-variant hover:text-error active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<!-- Row 2 -->
+<div class="unit-row h-[44px] px-2.5 bg-surface border border-outline-variant rounded-lg flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-on-tertiary-container shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-data-mono text-data-mono text-on-surface tabular-nums truncate">C20-DEMO-G2</span>
+<span class="px-1.5 py-0.5 bg-primary-container text-on-primary rounded-lg font-label-xs text-label-xs uppercase shrink-0">BIN G1</span>
+</div>
+<button aria-label="Remove C20-DEMO-G2" class="remove-unit-btn w-[44px] h-[44px] -mr-2 flex items-center justify-center text-on-surface-variant hover:text-error active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+</div>
+</article>
+<!-- 6. Line Card 2 -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col gap-space-md">
+<div class="flex items-center justify-between gap-2">
+<h3 class="font-title-sm text-title-sm text-on-surface font-semibold">Hero Sprint Next 26T</h3>
+<span class="font-data-mono text-data-mono text-on-surface-variant tabular-nums">Scanned 0 / 1</span>
+</div>
+<!-- Thin 4px empty progress bar -->
+<div class="w-full h-[4px] bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-on-tertiary-container rounded-full" style="width: 0%;"></div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Not in stock here</p>
+</article>
+<!-- 7. Amber Info Strip -->
+<div class="flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309]" id="amber-info-strip">
+<span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5">info</span>
+<p class="font-body-sm text-body-sm leading-snug" id="amber-info-text">Sending 2 of 4. The remaining 2 stay open as a request.</p>
+</div>
+</main>
+<!-- 8. Sticky Bottom Bar -->
+<footer class="sticky bottom-0 z-20 w-full bg-surface-container-lowest border-t border-outline-variant px-space-lg pt-3 pb-4">
+<button class="w-full h-[48px] bg-primary-container text-on-primary rounded-lg font-title-sm text-title-sm flex items-center justify-center gap-2 hover:bg-inverse-surface active:scale-[0.98] transition-all duration-150" id="send-units-btn" type="button">
+<span class="tabular-nums" id="send-units-label">Send 2 Units</span>
+<span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+</button>
+</footer>
+</div>
+<script>
+    (function () {
+      const barcodeInput = document.getElementById('barcode-input');
+      const addBtn = document.getElementById('add-barcode-btn');
+      const unitsList = document.getElementById('scanned-units-list');
+      const line1Counter = document.getElementById('line1-counter');
+      const line1Progress = document.getElementById('line1-progress');
+      const amberText = document.getElementById('amber-info-text');
+      const sendLabel = document.getElementById('send-units-label');
+
+      const TOTAL_REQUESTED = 4;
+      const LINE1_MAX = 3;
+
+      function updateCounts() {
+        const count = unitsList.querySelectorAll('.unit-row').length;
+        line1Counter.textContent = `Scanned ${count} / ${LINE1_MAX}`;
+        const pct = Math.min(100, (count / LINE1_MAX) * 100);
+        line1Progress.style.width = `${pct}%`;
+
+        const remaining = Math.max(0, TOTAL_REQUESTED - count);
+        amberText.textContent = `Sending ${count} of ${TOTAL_REQUESTED}. The remaining ${remaining} stay open as a request.`;
+        sendLabel.textContent = `Send ${count} ${count === 1 ? 'Unit' : 'Units'}`;
+      }
+
+      unitsList.addEventListener('click', function (e) {
+        const removeBtn = e.target.closest('.remove-unit-btn');
+        if (!removeBtn) return;
+        const row = removeBtn.closest('.unit-row');
+        if (row) {
+          row.remove();
+          updateCounts();
+        }
+      });
+
+      function addBarcode() {
+        const val = barcodeInput.value.trim().toUpperCase();
+        if (!val) {
+          barcodeInput.focus();
+          return;
+        }
+        const currentCount = unitsList.querySelectorAll('.unit-row').length;
+        if (currentCount >= LINE1_MAX) {
+          barcodeInput.value = '';
+          return;
+        }
+
+        const row = document.createElement('div');
+        row.className = 'unit-row h-[44px] px-2.5 bg-surface border border-outline-variant rounded-lg flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-outlined text-[18px] text-on-tertiary-container shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+            <span class="font-data-mono text-data-mono text-on-surface tabular-nums truncate">${val}</span>
+            <span class="px-1.5 py-0.5 bg-primary-container text-on-primary rounded-lg font-label-xs text-label-xs uppercase shrink-0">BIN G1</span>
+          </div>
+          <button type="button" aria-label="Remove ${val}" class="remove-unit-btn w-[44px] h-[44px] -mr-2 flex items-center justify-center text-on-surface-variant hover:text-error active:scale-95 transition-all duration-150">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        `;
+        unitsList.appendChild(row);
+        barcodeInput.value = '';
+        updateCounts();
+      }
+
+      addBtn.addEventListener('click', addBarcode);
+      barcodeInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addBarcode();
+        }
+      });
+    })();
+  </script>
+</body></html>

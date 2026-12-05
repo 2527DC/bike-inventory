@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Floor Gate Alerts — BCH OPS</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "background": "#f8f9ff",
+            "primary-fixed-dim": "#bec6e0",
+            "surface": "#f8f9ff",
+            "surface-container": "#e5eeff",
+            "on-surface-variant": "#45464d",
+            "secondary": "#0051d5",
+            "on-primary-container": "#7c839b",
+            "on-surface": "#0b1c30",
+            "tertiary": "#000000",
+            "tertiary-container": "#002114",
+            "on-primary": "#ffffff",
+            "secondary-container": "#316bf3",
+            "inverse-primary": "#bec6e0",
+            "primary": "#000000",
+            "error-container": "#ffdad6",
+            "surface-container-low": "#eff4ff",
+            "surface-container-high": "#dce9ff",
+            "surface-bright": "#f8f9ff",
+            "surface-dim": "#cbdbf5",
+            "surface-container-highest": "#d3e4fe",
+            "on-secondary-container": "#fefcff",
+            "surface-variant": "#d3e4fe",
+            "primary-fixed": "#dae2fd",
+            "outline-variant": "#c6c6cd",
+            "inverse-on-surface": "#eaf1ff",
+            "on-tertiary": "#ffffff",
+            "primary-container": "#131b2e",
+            "secondary-fixed-dim": "#b4c5ff",
+            "surface-container-lowest": "#ffffff",
+            "on-background": "#0b1c30",
+            "on-secondary-fixed": "#00174b",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+            "error": "#ba1a1a",
+            "on-tertiary-container": "#069669",
+            "surface-tint": "#565e74",
+            "on-secondary-fixed-variant": "#003ea8",
+            "on-tertiary-fixed": "#002114",
+            "on-tertiary-fixed-variant": "#005137",
+            "on-primary-fixed-variant": "#3f465c",
+            "secondary-fixed": "#dbe1ff",
+            "outline": "#76777d",
+            "on-primary-fixed": "#131b2e",
+            "tertiary-fixed-dim": "#68dba9",
+            "inverse-surface": "#213145",
+            "tertiary-fixed": "#85f8c4"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-2xl": "2rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "margin-dense": "1rem",
+            "space-xl": "1.5rem",
+            "space-2xs": "0.125rem",
+            "gutter-dense": "0.5rem",
+            "space-lg": "1rem",
+            "space-xs": "0.25rem",
+            "space-md": "0.75rem"
+          },
+          "fontFamily": {
+            "title-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-xs": ["Inter"],
+            "label-md": ["Inter"],
+            "title-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "data-mono": ["JetBrains Mono"],
+            "headline-md": ["Inter"],
+            "headline-sm": ["Inter"]
+          },
+          "fontSize": {
+            "title-md": ["0.9375rem", { "lineHeight": "1.375rem", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "label-sm": ["0.75rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "body-md": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "400" }],
+            "body-lg": ["0.9375rem", { "lineHeight": "1.375rem", "fontWeight": "400" }],
+            "label-xs": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "label-md": ["0.8125rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "title-sm": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "600" }],
+            "headline-lg": ["1.5rem", { "lineHeight": "2rem", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "400" }],
+            "data-mono": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "500" }],
+            "headline-md": ["1.25rem", { "lineHeight": "1.75rem", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-sm": ["1.125rem", { "lineHeight": "1.5rem", "letterSpacing": "-0.01em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      user-select: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased min-h-screen flex justify-center">
+<!-- 390px Mobile PWA Shell -->
+<div class="w-full max-w-[390px] min-h-screen bg-surface flex flex-col relative border-x border-outline-variant/50">
+<!-- Top App Shell (52px white header, border-b) -->
+<header class="sticky top-0 z-30 flex justify-between items-center w-full h-[52px] px-4 bg-surface-container-lowest border-b border-outline-variant shrink-0">
+<div class="flex items-center gap-2.5">
+<button aria-label="Back" class="w-8 h-8 -ml-1.5 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<div class="w-6 h-6 bg-primary text-on-primary rounded flex items-center justify-center font-title-sm text-[11px] font-bold tracking-tight select-none">
+          bch
+        </div>
+<h1 class="font-title-md text-title-md font-semibold text-on-surface tracking-tight">
+          Floor Gate Alerts
+        </h1>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Notifications" class="relative w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-error"></span>
+</button>
+<button aria-label="Menu" class="w-8 h-8 -mr-1.5 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">menu</span>
+</button>
+</div>
+</header>
+<!-- Main Content (16px padding, 12px gap, bottom padding for sticky bar) -->
+<main class="flex-1 p-4 flex flex-col gap-3 pb-24">
+<!-- Card 1: SERIAL MISMATCH BLOCKED -->
+<section class="bg-error-container/35 border border-error/30 rounded-xl p-4 flex flex-col gap-3">
+<!-- Header -->
+<div class="flex items-start gap-2.5">
+<span class="material-symbols-outlined text-error text-[20px] shrink-0 mt-0.5">warning</span>
+<div class="flex flex-col gap-1">
+<span class="inline-flex items-center gap-1.5 self-start px-1.5 py-0.5 rounded border border-error/30 bg-error-container text-on-error-container font-label-xs text-label-xs uppercase">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+              SERIAL MISMATCH BLOCKED
+            </span>
+<h2 class="font-title-sm text-title-sm text-on-error-container">
+              Serial Mismatch Blocked — Wrong frame scanned
+            </h2>
+</div>
+</div>
+<!-- Monospace Comparison Box -->
+<div class="bg-surface-container-lowest border border-error/30 rounded-lg p-3 flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase">Billed</span>
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface font-semibold">C20-DEMO-BOX1</span>
+</div>
+<div class="h-px bg-error/15 w-full"></div>
+<div class="flex items-center justify-between">
+<span class="font-label-xs text-label-xs text-error uppercase">Scanned</span>
+<span class="font-data-mono text-data-mono tabular-nums text-error font-semibold">C20-DEMO-FLR1</span>
+</div>
+</div>
+<!-- Compact Input Field (44px tall, 8px radius) -->
+<div>
+<input class="w-full h-11 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary-fixed" id="override-reason" placeholder="Reason for Manager swap override..." type="text"/>
+</div>
+<!-- Two 44px side-by-side buttons -->
+<div class="grid grid-cols-2 gap-2.5">
+<button class="h-11 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-label-md text-label-md text-on-surface hover:bg-surface-container-low active:scale-[0.98] transition-all duration-150 truncate" type="button">
+            Pick C20-DEMO-BOX1
+          </button>
+<button class="h-11 px-3 rounded-lg bg-error text-on-error font-label-md text-label-md font-semibold hover:bg-on-error-container active:scale-[0.98] transition-all duration-150" id="swap-override-btn" type="button">
+            Swap Override
+          </button>
+</div>
+</section>
+<!-- Card 2: 0 IN SHOWROOM · GODOWN TRANSFER NEEDED -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+<!-- Rose Top Strip / Badge -->
+<div class="bg-error-container/40 border-b border-error/25 px-4 py-2 flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-error shrink-0"></span>
+<span class="font-label-xs text-label-xs text-on-error-container uppercase">
+            0 IN SHOWROOM · GODOWN TRANSFER NEEDED
+          </span>
+</div>
+<div class="p-4 flex flex-col gap-3">
+<h2 class="font-title-md text-title-md text-on-surface">
+            EMotorad X1 Electric Cycle 27.5T · Need 1
+          </h2>
+<!-- Rose Notice Box -->
+<div class="bg-error-container/35 border border-error/30 rounded-lg p-3 text-on-error-container font-body-sm text-body-sm">
+            0 in BCC Floor showroom · 2 usable in BCC Warehouse (Godown <span class="font-data-mono text-data-mono tabular-nums font-semibold">BIN G1</span>)
+          </div>
+<!-- Full-width 48px dark button -->
+<button class="w-full h-12 px-4 rounded-lg bg-primary text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-2 hover:bg-primary-container active:scale-[0.98] transition-all duration-150" id="godown-transfer-btn" type="button">
+<span>Bring from Godown (BCC Warehouse)</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</section>
+<!-- Card 3: REQUEST ALREADY SENT -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
+<div>
+<span class="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-on-tertiary-container/30 bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-xs text-label-xs uppercase">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
+            REQUEST ALREADY SENT
+          </span>
+</div>
+<button class="w-full flex items-center justify-between gap-2.5 text-left group active:scale-[0.99] transition-all duration-150" type="button">
+<div class="flex items-start gap-2.5">
+<span class="material-symbols-outlined text-on-tertiary-container text-[20px] shrink-0 mt-0.5">check_circle</span>
+<p class="font-body-sm text-body-sm text-on-surface leading-snug">
+              Transfer Requested · <span class="font-data-mono text-data-mono tabular-nums font-semibold text-on-surface">TRF-202612-0008</span> (BCC Warehouse → BCC Floor)
+            </p>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px] shrink-0 group-hover:translate-x-0.5 transition-transform">chevron_right</span>
+</button>
+</section>
+</main>
+<!-- Sticky Bottom Bar -->
+<footer class="sticky bottom-0 z-30 bg-surface-container-lowest border-t border-outline-variant px-4 pt-3 pb-4">
+<button class="w-full h-12 rounded-lg bg-primary text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center hover:bg-primary-container active:scale-[0.98] transition-all duration-150" type="button">
+        Back to Gate Handover
+      </button>
+</footer>
+</div>
+<script>
+    const overrideInput = document.getElementById('override-reason');
+    const overrideBtn = document.getElementById('swap-override-btn');
+    overrideBtn.addEventListener('click', () => {
+      if (!overrideInput.value.trim()) {
+        overrideInput.focus();
+        overrideInput.classList.add('border-error', 'ring-2', 'ring-error-container');
+        setTimeout(() => {
+          overrideInput.classList.remove('border-error', 'ring-2', 'ring-error-container');
+        }, 1200);
+      } else {
+        overrideBtn.textContent = 'Override Logged';
+        overrideBtn.disabled = true;
+        overrideBtn.classList.add('opacity-75');
+      }
+    });
+
+    const godownBtn = document.getElementById('godown-transfer-btn');
+    godownBtn.addEventListener('click', () => {
+      godownBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">check_circle</span><span>Transfer Requested</span>';
+      godownBtn.disabled = true;
+      godownBtn.classList.remove('bg-primary', 'hover:bg-primary-container');
+      godownBtn.classList.add('bg-on-tertiary-container', 'text-on-primary');
+    });
+  </script>
+</body></html>

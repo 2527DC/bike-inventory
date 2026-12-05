@@ -99,16 +99,7 @@ export interface ResolvedAccess {
      * codebase deliberately consolidated to ONE User read per guarded request.
      */
     warehouseId: string | null;
-    /**
-     * The bottom-nav routes an admin pinned for this person, in the order they chose.
-     *
-     * This is a DISPLAY PREFERENCE, never a grant. It says where the tab bar points, not what
-     * the user may do — the answer to that is `permissions` below, and the API re-checks it
-     * regardless of what is pinned here. An empty array means no pinned bar at all.
-     *
-     * Like warehouseId it rides this single User read rather than a second query, which is the
-     * property getAccess was built to hold: ONE read of the row per guarded request.
-     */
+    storeId: string | null;
     navTabs: string[];
   } | null;
   /** module key -> { action -> true }. Absent action means "not granted". */
@@ -147,8 +138,10 @@ export const getAccess = cache(async (userId: string): Promise<ResolvedAccess> =
       name: true,
       email: true,
       isActive: true,
-      // See ResolvedAccess.user.warehouseId — site scoping, read once per request.
+      // See ResolvedAccess.user.warehouseId & storeId — site scoping, read once per request.
       warehouseId: true,
+      storeId: true,
+      warehouse: { select: { storeId: true } },
       // See ResolvedAccess.user.navTabs — a display preference, carried on this same read.
       navTabs: true,
       role: {
@@ -245,6 +238,7 @@ export const getAccess = cache(async (userId: string): Promise<ResolvedAccess> =
       email: user.email,
       isActive: user.isActive,
       warehouseId: user.warehouseId,
+      storeId: user.storeId ?? user.warehouse?.storeId ?? null,
       navTabs: user.navTabs,
     },
     permissions,

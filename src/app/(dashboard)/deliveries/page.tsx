@@ -1,363 +1,681 @@
 "use client";
-import { useDebounce } from "@/hooks/use-debounce";
 
 import { useState, useEffect, useCallback } from "react";
-import { useSearchParams } from "next/navigation";
-import { Truck } from "lucide-react";
-import { usePermissions } from "@/lib/use-permissions";
-import { apiFetch, apiTry } from "@/lib/api-client";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Truck,
+  Box,
+  Search,
+  X,
+  ArrowRight,
+  ArrowRightLeft,
+  Star,
+  Phone,
+  Wrench,
+} from "lucide-react";
+import { useDebounce } from "@/hooks/use-debounce";
+import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
+import { getStatusLabel } from "@/lib/status-colors";
+import { formatINR } from "@/lib/utils";
 import { SkeletonList } from "@/components/ui/skeleton";
-import { ActionConfirmation } from "@/components/ui/action-confirmation";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { DeliveryStats, type Stats } from "./_components/delivery-stats";
-import { DeliverySearch } from "./_components/delivery-search";
-import { DeliveryFilters } from "./_components/delivery-filters";
-import { DeliveryCard, type DeliveryItem } from "./_components/delivery-card";
-import { DeliveryTable } from "./_components/delivery-table";
 import { MatchWarehousesButton } from "./_components/match-warehouses-button";
 import { ZohoImportFlow } from "./_components/zoho-import-flow";
-import { BottomSheetModal } from "./_components/bottom-sheet-modal";
 
-const log = createLogger("deliveries:list");
+const log = createLogger("deliveries:hub-ui");
+
+type OutwardTier = "admin" | "manager" | "executor";
+type ChannelKey = "ALL" | "WALKOUT" | "BLR" | "OUTSTATION" | "BOX_PIECE" | "COMPLETED";
+
+interface UnitHint {
+  sku: string;
+  name: string;
+  qty: number;
+  binCode: string | null;
+  unitCode: string | null;
+  assembled: boolean | null;
+  shortOnFloor: boolean;
+}
+
+interface OutwardOrderRow {
+  id: string;
+  invoiceNo: string;
+  invoiceDate: string;
+  invoiceAmount: number | null;
+  balance: number | null;
+  hasPendingPayment: boolean;
+  customerName: string;
+  customerPhone: string | null;
+  customerArea: string | null;
+  customerSaved: boolean;
+  status: string;
+  deliveryZone: string | null;
+  isOutstation: boolean;
+  scheduledDate: string | null;
+  priorityAt: string | null;
+  approved: boolean;
+  approvalRequested: boolean;
+  hasBoxPiece: boolean;
+  serialVerifiedAt: string | null;
+  scansCount: number;
+  neededHoldableQty: number;
+  isShortOnFloor: boolean;
+  isDummy: boolean;
+  warehouse: { id: string; name: string; kind: string } | null;
+  courierName: string | null;
+  courierTrackingNo: string | null;
+  linkedTransfer: { id: string; orderNo: string; status: string } | null;
+  unitHints: UnitHint[];
+}
+
+interface DashboardResponse {
+  tier: OutwardTier;
+  roleLabel: string;
+  activeWarehouse: { id: string; name: string; kind: string } | null;
+  permissions: {
+    canApprove: boolean;
+    canEdit: boolean;
+    canFetch: boolean;
+    canDelete: boolean;
+    canStar: boolean;
+    canSeeMoney: boolean;
+  };
+  kpis: {
+    openTotal: number;
+    walkoutReady: number;
+    blrOpen: number;
+    blrTodaySlots: number;
+    blrTodaySlotMax: number;
+    outstationOpen: number;
+    awaitingApproval: number;
+    shortOnFloor: number;
+    boxPieceTotalCount: number;
+    deliveredThisMonthCount: number;
+    totalOpenValue: number | null;
+    pendingBalanceValue: number | null;
+  };
+  orders: OutwardOrderRow[];
+}
+
+const CHANNELS: Array<{ key: ChannelKey; label: string }> = [
+  { key: "ALL", label: "All" },
+  { key: "WALKOUT", label: "Walk-Out" },
+  { key: "BLR", label: "BLR Van" },
+  { key: "OUTSTATION", label: "Courier" },
+  { key: "BOX_PIECE", label: "Box-Piece" },
+  { key: "COMPLETED", label: "Done" },
+];
 
 export default function DeliveriesPage() {
-  const { canFetch, canDelete, canEdit } = usePermissions();
-  // "Match warehouses" writes Delivery.warehouseId — deliveries.edit (plan 1609 A43b).
-  const canMatchWarehouses = canEdit("deliveries");
-  // 2 Outbound › Fetch — fetch AND import, one tick (plan 1410-per-module-fetch-permissions).
-  // Every route the panel calls checks deliveries.fetch; this is the matching courtesy.
-  const canFetchInvoices = canFetch("deliveries");
-  // Gates the delete button and is handed to the child as a prop. Deleting a delivery is
-  // exactly deliveries.delete.
-  const isAdmin = canDelete("deliveries");
-  // ★ is its own module (plan 1709, R19, Q21), so starring does not require deliveries.edit.
-  const canStar = canEdit("delivery_priority");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialChannel = (searchParams.get("channel") as ChannelKey | null) || "ALL";
 
-  // ─── Data state ───
-  const [deliveries, setDeliveries] = useState<DeliveryItem[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
+  const [channel, setChannel] = useState<ChannelKey>(
+    CHANNELS.some((c) => c.key === initialChannel) ? initialChannel : "ALL"
+  );
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 250);
+
+  const [hub, setHub] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState<string | null>(null);
 
-  // ─── Filter state ───
-  const searchParams = useSearchParams();
-  const [filter, setFilter] = useState(searchParams.get("status") || "PENDING");
-  const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounce(search);
-  const [dateRange, setDateRange] = useState<string>("all");
-  const [dateFrom, setDateFrom] = useState<string | undefined>();
-  const [dateTo, setDateTo] = useState<string | undefined>();
-
-  // ─── Action state ───
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
-  const [prebookConfirm, setPrebookConfirm] = useState<DeliveryItem | null>(null);
-  const [prebooking, setPrebooking] = useState<string | null>(null);
-  const [confirmation, setConfirmation] = useState<{
-    type: "success" | "warning" | "error" | "info";
-    title: string;
-    referenceId: string;
-    items?: Array<{ label: string; value: string }>;
-    details?: string;
-  } | null>(null);
-  const [actionError, setActionError] = useState("");
-
-  // ─── Data fetching ───
-  const fetchData = useCallback(() => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (filter !== "ALL") params.set("status", filter);
+  const loadHub = useCallback(async () => {
+    const params = new URLSearchParams({ channel });
     if (debouncedSearch) params.set("search", debouncedSearch);
-    if (dateFrom) params.set("dateFrom", dateFrom);
-    if (dateTo) params.set("dateTo", dateTo);
-    if (dateRange !== "all" && dateRange !== "custom") params.set("dateRange", dateRange);
-    params.set("limit", "100");
 
-    Promise.all([
-      apiFetch<DeliveryItem[]>(`/api/deliveries?${params}`),
-      apiFetch<Stats>("/api/deliveries/stats"),
-    ])
-      .then(([list, statsData]) => {
-        setDeliveries(list);
-        setStats(statsData);
-      })
-      .catch((e) => {
-        log.warn("deliveries load failed", { filter, error: e instanceof Error ? e.message : String(e) });
-        if (typeof navigator !== "undefined" && !navigator.onLine) {
-          setDataError("You're offline. Check your connection and retry.");
-        } else {
-          setDataError(e instanceof Error ? e.message : "Failed to load data. Tap retry.");
-        }
-      })
-      .finally(() => setLoading(false));
-  }, [filter, debouncedSearch, dateRange, dateFrom, dateTo]);
+    const res = await apiTry<DashboardResponse>(`/api/deliveries/dashboard?${params}`);
+    if (res.error || !res.data) {
+      log.warn("outward hub load failed", { channel, error: res.error });
+      setDataError(
+        typeof navigator !== "undefined" && !navigator.onLine
+          ? "You're offline. Check your connection and retry."
+          : res.error ?? "Failed to load Outward queue."
+      );
+    } else {
+      setHub(res.data);
+      setDataError(null);
+    }
+    setLoading(false);
+  }, [channel, debouncedSearch]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let cancelled = false;
+    (async () => {
+      const params = new URLSearchParams({ channel });
+      if (debouncedSearch) params.set("search", debouncedSearch);
+      const res = await apiTry<DashboardResponse>(`/api/deliveries/dashboard?${params}`);
+      if (cancelled) return;
+      if (res.error || !res.data) {
+        setDataError(res.error ?? "Failed to load Outward queue.");
+      } else {
+        setHub(res.data);
+        setDataError(null);
+      }
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [channel, debouncedSearch]);
 
-  // ─── Handlers ───
-  const handleMarkReady = async (id: string) => {
-    const res = await apiTry(`/api/deliveries/${id}`, { method: "PUT", json: { status: "VERIFIED" } });
-    if (res.error) {
-      log.warn("mark ready failed", { deliveryId: id, status: res.status });
-      setActionError(res.error);
+  const tier = hub?.tier ?? "executor";
+  const perms = hub?.permissions;
+  const kpis = hub?.kpis;
+  const orders = hub?.orders ?? [];
+
+  function isWalkoutCandidate(order: OutwardOrderRow) {
+    return (
+      !order.isDummy &&
+      (order.status === "PENDING" || order.status === "VERIFIED") &&
+      !order.isOutstation &&
+      !order.scheduledDate
+    );
+  }
+
+  function openOrder(order: OutwardOrderRow) {
+    if (isWalkoutCandidate(order)) {
+      router.push(`/deliveries/${order.id}/walkout`);
       return;
     }
-    fetchData();
-  };
+    router.push(`/deliveries/${order.id}`);
+  }
 
-  const handleDelete = async (id: string) => {
-    setDeleting(id);
-    const res = await apiTry(`/api/deliveries/${id}`, { method: "DELETE" });
-    setDeleting(null);
-    if (res.error) {
-      log.warn("delete failed", { deliveryId: id, status: res.status });
-      setActionError(res.error);
-      return;
-    }
-    log.info("delivery deleted", { deliveryId: id });
-    setDeleteConfirm(null);
-    fetchData();
-  };
+  function channelCount(key: ChannelKey): number | null {
+    if (!kpis) return null;
+    if (key === "ALL") return kpis.openTotal;
+    if (key === "WALKOUT") return kpis.walkoutReady;
+    if (key === "BLR") return kpis.blrOpen;
+    if (key === "OUTSTATION") return kpis.outstationOpen;
+    if (key === "BOX_PIECE") return kpis.boxPieceTotalCount;
+    return null;
+  }
 
-  const handleConvertToPrebook = async (d: DeliveryItem) => {
-    setPrebooking(d.id);
-    setPrebookConfirm(null);
-    try {
-      const itemName = d.lineItems?.[0]?.name || "Unknown product";
-      const pbRes = await apiTry("/api/prebookings", {
-        method: "POST",
-        json: {
-          customerName: d.customerName,
-          customerPhone: d.customerPhone || undefined,
-          zohoInvoiceNo: d.invoiceNo,
-          productName: itemName,
-          salesPerson: d.salesPerson || undefined,
-        },
-      });
-
-      if (pbRes.error) {
-        log.warn("pre-booking create failed", { deliveryId: d.id, status: pbRes.status });
-        setConfirmation({
-          type: "error",
-          title: "Pre-booking Failed",
-          referenceId: d.invoiceNo,
-          details: pbRes.error,
-        });
-        return;
-      }
-
-      const statusRes = await apiTry(`/api/deliveries/${d.id}`, { method: "PUT", json: { status: "PREBOOKED" } });
-      if (statusRes.error) {
-        log.warn("pre-booking status failed", { deliveryId: d.id, status: statusRes.status });
-        setConfirmation({
-          type: "error",
-          title: "Pre-booking Status Failed",
-          referenceId: d.invoiceNo,
-          details: statusRes.error,
-        });
-        return;
-      }
-      log.info("converted to pre-booking", { deliveryId: d.id });
-
-      setConfirmation({
-        type: "success",
-        title: "Converted to Pre-booking",
-        referenceId: d.invoiceNo,
-        items: [
-          { label: "Customer", value: d.customerName },
-          { label: "Product", value: itemName },
-        ],
-      });
-      fetchData();
-    } catch (e) {
-      // apiTry never throws; kept so an unexpected fault still reaches the screen.
-      log.error("pre-booking failed", { deliveryId: d.id, error: e instanceof Error ? e.message : String(e) });
-      setConfirmation({
-        type: "error",
-        title: "Pre-booking Failed",
-        referenceId: d.invoiceNo,
-        details: e instanceof Error ? e.message : "Please try again.",
-      });
-    } finally {
-      setPrebooking(null);
-    }
-  };
-
-  const handleDateChange = (key: string, from: string | undefined, to: string | undefined) => {
-    setDateRange(key);
-    setDateFrom(from);
-    setDateTo(to);
-  };
-
-  // ─── Render ───
   return (
-    <div>
-      {/* Header.
-          `flex-wrap` + `gap-y-2` is load-bearing, not styling. ZohoImportFlow renders a
-          trigger button AND — once opened — a `w-full` inline panel, banners and result
-          cards. Being full width, each of those wraps onto its own line beneath the title
-          row instead of being squeezed into it. That is what makes the fetch UI inline on
-          the page rather than a modal covering the delivery list (R1). */}
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 mb-2">
-        <h1 className="text-lg font-bold text-slate-900">Deliveries</h1>
-        <ZohoImportFlow canFetch={canFetchInvoices} onImported={fetchData} />
+    <div className="max-w-xl lg:max-w-6xl mx-auto space-y-3.5 pb-20">
+      {/* Screen 1 Mobile Header — clean full-width title so it never truncates at 390px */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900">
+              Outward &amp; Dispatch
+            </h1>
+            {hub?.activeWarehouse && (
+              <p className="text-xs text-slate-500 truncate">{hub.activeWarehouse.name}</p>
+            )}
+          </div>
+          <Link
+            href="/deliveries/dispatch"
+            className="h-9 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+          >
+            <Truck className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Van Batch</span>
+          </Link>
+        </div>
+
+        {/* Utility row wrapped cleanly below heading on 390px */}
+        <div className="flex flex-wrap items-center gap-2">
+          {perms?.canFetch && (
+            <ZohoImportFlow canFetch={perms.canFetch} onImported={() => void loadHub()} />
+          )}
+          {perms?.canEdit && <MatchWarehousesButton onMatched={() => void loadHub()} />}
+          <Link
+            href="/transfers"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 text-xs font-medium text-slate-800 transition-colors"
+          >
+            <ArrowRightLeft className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+            <span>Transfers</span>
+          </Link>
+        </div>
       </div>
 
-      {canMatchWarehouses && <MatchWarehousesButton onMatched={fetchData} />}
-
-      {/* Stats */}
-      {stats && <DeliveryStats stats={stats} onFilterChange={setFilter} />}
-
-      {/* Filters */}
-      <DeliveryFilters
-        filter={filter}
-        onFilterChange={setFilter}
-        stats={stats}
-        dateRange={dateRange}
-        dateFrom={dateFrom}
-        dateTo={dateTo}
-        onDateChange={handleDateChange}
-      />
-
-      {/* Local search */}
-      <DeliverySearch value={search} onChange={setSearch} />
-
-      {/* Action error banner */}
-      {actionError && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 mb-2 text-xs text-amber-700">
-          {actionError}
-          <button onClick={() => setActionError("")} className="ml-2 underline">
-            dismiss
-          </button>
+      {/* 2x2 Compact Mobile KPI Strip (Stitch Screen 1) */}
+      {kpis && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {tier === "executor" ? (
+            <>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Counter Walk-Out</p>
+                <p className="text-xl font-semibold text-slate-900 tabular-nums mt-0.5">
+                  {kpis.walkoutReady}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">BLR Van Queue</p>
+                <p className="text-xl font-semibold text-slate-900 tabular-nums mt-0.5">
+                  {kpis.blrOpen}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Outstation Pack</p>
+                <p className="text-xl font-semibold text-slate-900 tabular-nums mt-0.5">
+                  {kpis.outstationOpen}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Done This Month</p>
+                <p className="text-xl font-semibold text-[#047857] tabular-nums mt-0.5">
+                  {kpis.deliveredThisMonthCount}
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Open Outward</p>
+                <p className="text-xl font-semibold text-slate-900 tabular-nums mt-0.5">
+                  {kpis.openTotal}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">BLR Van Today</p>
+                <p className="text-xl font-semibold text-slate-900 tabular-nums mt-0.5">
+                  {kpis.blrTodaySlots}
+                  <span className="text-sm font-normal text-slate-400">/{kpis.blrTodaySlotMax}</span>
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Floor Short</p>
+                <p
+                  className={`text-xl font-semibold tabular-nums mt-0.5 ${
+                    kpis.shortOnFloor > 0 ? "text-[#BE123C]" : "text-slate-900"
+                  }`}
+                >
+                  {kpis.shortOnFloor}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Box-Piece</p>
+                <p className="text-xl font-semibold text-[#1D4ED8] tabular-nums mt-0.5">
+                  {kpis.boxPieceTotalCount}
+                </p>
+              </div>
+            </>
+          )}
         </div>
       )}
 
-      {/* Data load error */}
+      {/* Horizontal Scrollable Channel Pills + 44px Search Bar */}
+      <div className="space-y-2.5">
+        <div
+          role="tablist"
+          aria-label="Outward fulfillment channels"
+          className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5"
+        >
+          {CHANNELS.map((c) => {
+            const selected = channel === c.key;
+            const cnt = channelCount(c.key);
+            return (
+              <button
+                key={c.key}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => {
+                  setLoading(true);
+                  setChannel(c.key);
+                }}
+                className={`relative shrink-0 h-10 px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  selected
+                    ? "bg-slate-900 text-white font-semibold after:content-[''] after:absolute after:inset-x-2.5 after:bottom-0 after:border-b-2 after:border-white"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {c.label}
+                {cnt !== null ? ` ${cnt}` : ""}
+              </button>
+            );
+          })}
+        </div>
+
+        <search aria-label="Search outward orders" className="relative">
+          <Search
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search invoice, customer, serial, or bin"
+            placeholder="Search invoice, customer, serial, or bin..."
+            className="w-full h-11 pl-10 pr-9 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearch("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </search>
+      </div>
+
       {dataError && (
         <ErrorBanner
           message={dataError}
-          type={typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "error"}
           onRetry={() => {
-            setDataError(null);
-            fetchData();
+            setLoading(true);
+            void loadHub();
           }}
           onDismiss={() => setDataError(null)}
         />
       )}
 
-      {/* Delivery Cards */}
+      {/* Content */}
       {loading ? (
-        <SkeletonList count={6} type="card" />
-      ) : deliveries.length === 0 ? (
-        <div className="text-center py-12">
-          <Truck className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-400">No deliveries found</p>
+        <SkeletonList count={4} type="card" />
+      ) : orders.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white text-center py-12 px-4 space-y-1">
+          <Truck className="h-8 w-8 text-slate-300 mx-auto mb-1" aria-hidden="true" />
+          <p className="text-sm font-semibold text-slate-700">
+            No outward orders in {CHANNELS.find((c) => c.key === channel)?.label ?? "this view"}
+          </p>
         </div>
       ) : (
         <>
-        <DeliveryTable
-          deliveries={deliveries}
-          isAdmin={isAdmin}
-          deleting={deleting}
-          prebooking={prebooking}
-          onDelete={(id) => setDeleteConfirm(id)}
-          onPrebook={(delivery) => setPrebookConfirm(delivery)}
-          onMarkReady={handleMarkReady}
-          canStar={canStar}
-          onStarChanged={fetchData}
-        />
-        <div className="space-y-2.5 lg:hidden">
-          {deliveries.map((d) => (
-            <DeliveryCard
-              key={d.id}
-              delivery={d}
-              onDelete={(id) => setDeleteConfirm(id)}
-              onPrebook={(delivery) => setPrebookConfirm(delivery)}
-              onMarkReady={handleMarkReady}
-              isAdmin={isAdmin}
-              deleting={deleting}
-              prebooking={prebooking}
-              canStar={canStar}
-              onStarChanged={fetchData}
-            />
-          ))}
-        </div>
+          {/* MOBILE TOUCH CARDS (< lg — Screen 1 Stitch PWA) */}
+          <div className="lg:hidden space-y-2.5">
+            {orders.map((o) => {
+              const firstHint = o.unitHints[0];
+              const walkoutCandidate = isWalkoutCandidate(o);
+              const isClosed = o.status === "DELIVERED" || o.status === "WALK_OUT";
+
+              return (
+                <div
+                  key={o.id}
+                  onClick={() => openOrder(o)}
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 cursor-pointer active:bg-slate-50"
+                >
+                  {/* Top row: Invoice + Status Pill */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        {o.priorityAt && (
+                          <Star
+                            className="h-3.5 w-3.5 fill-amber-400 text-amber-500 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                          {o.invoiceNo}
+                        </span>
+                      </div>
+                      <p className="text-[13px] font-medium text-slate-800 truncate mt-0.5">
+                        {o.customerName}
+                        {o.isOutstation
+                          ? ` · ${o.customerArea || "Courier"}`
+                          : o.scheduledDate
+                            ? ` · Van ${new Date(o.scheduledDate).toLocaleDateString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                              })}`
+                            : o.customerPhone
+                              ? ` · ${o.customerPhone}`
+                              : ""}
+                      </p>
+                    </div>
+
+                    {o.isShortOnFloor ? (
+                      <span className="inline-flex items-center gap-1 rounded border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#BE123C] shrink-0">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C]" aria-hidden="true" />
+                        0 on Floor
+                      </span>
+                    ) : o.hasBoxPiece ? (
+                      <span className="inline-flex items-center gap-1 rounded border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#1D4ED8] shrink-0">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB]" aria-hidden="true" />
+                        Box-Piece
+                      </span>
+                    ) : o.serialVerifiedAt ? (
+                      <span className="inline-flex items-center gap-1 rounded border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#047857] shrink-0">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" aria-hidden="true" />
+                        Verified
+                      </span>
+                    ) : firstHint?.assembled ? (
+                      <span className="inline-flex items-center gap-1 rounded border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#047857] shrink-0">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" aria-hidden="true" />
+                        Assembled
+                      </span>
+                    ) : (
+                      <span className="rounded border border-slate-300 bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-slate-700 shrink-0">
+                        {getStatusLabel(o.status)}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Product + Bin + Serial Inner Box */}
+                  {firstHint && (
+                    <div className="rounded-lg border border-slate-100 bg-[#F8FAFC] p-2.5 space-y-1.5">
+                      <p className="text-xs font-semibold text-slate-900 truncate">
+                        {firstHint.name}
+                        {firstHint.qty > 1 ? ` ×${firstHint.qty}` : ""}
+                        {o.unitHints.length > 1 ? ` (+${o.unitHints.length - 1})` : ""}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {firstHint.binCode && (
+                          <span className="rounded bg-slate-900 text-white font-mono text-[11px] font-medium px-1.5 py-0.5 tabular-nums">
+                            BIN {firstHint.binCode}
+                          </span>
+                        )}
+                        {firstHint.unitCode && (
+                          <span className="rounded border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] font-mono text-[11px] font-semibold px-1.5 py-0.5 tabular-nums">
+                            {firstHint.unitCode}
+                          </span>
+                        )}
+                        {o.linkedTransfer && (
+                          <Link
+                            href={`/transfers/${o.linkedTransfer.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="rounded border border-[#A7F3D0] bg-[#ECFDF5] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#047857]"
+                          >
+                            {o.linkedTransfer.orderNo}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bottom Action Row: Amount / Site + Call + Primary 44px CTA */}
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="font-mono text-xs tabular-nums min-w-0">
+                      {perms?.canSeeMoney && o.invoiceAmount !== null ? (
+                        <>
+                          <span className="font-semibold text-slate-900">
+                            {formatINR(o.invoiceAmount)}
+                          </span>
+                          {o.hasPendingPayment && o.balance !== null ? (
+                            <span className="text-[#BE123C] font-medium">
+                              {" "}
+                              · Due {formatINR(o.balance)}
+                            </span>
+                          ) : (
+                            <span className="text-[#047857] font-medium"> · Paid</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="font-sans text-slate-500">{o.warehouse?.name ?? ""}</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {o.customerPhone && (
+                        <a
+                          href={`tel:${o.customerPhone}`}
+                          aria-label={`Call ${o.customerName}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="h-11 w-11 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 inline-flex items-center justify-center text-slate-700"
+                        >
+                          <Phone className="h-4 w-4" aria-hidden="true" />
+                        </a>
+                      )}
+                      {isClosed ? (
+                        <span className="px-2 text-[11px] font-semibold uppercase text-slate-400">
+                          Closed
+                        </span>
+                      ) : o.isShortOnFloor ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(walkoutCandidate ? `/deliveries/${o.id}/walkout` : `/deliveries/${o.id}`);
+                          }}
+                          className="h-11 px-3.5 rounded-lg bg-[#BE123C] hover:bg-[#9F1239] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Bring from Godown</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      ) : walkoutCandidate ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/deliveries/${o.id}/walkout`);
+                          }}
+                          className="h-11 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Gate Handover</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/deliveries/${o.id}`);
+                          }}
+                          className="h-11 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Open</span>
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* DESKTOP TABLE (lg+ — preserved cleanly for wide monitors) */}
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Outward dispatch manifest"
+            className="hidden lg:block rounded-xl border border-slate-200 bg-white overflow-hidden"
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="h-[38px] bg-[#F8FAFC] border-b border-slate-200 text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500">
+                    <th className="px-3.5">Invoice &amp; Customer</th>
+                    <th className="px-3.5">Channel &amp; Slot</th>
+                    <th className="px-3.5">Model &amp; Location</th>
+                    <th className="px-3.5">Build &amp; Scan</th>
+                    {perms?.canSeeMoney && <th className="px-3.5 text-right">Amount</th>}
+                    <th className="px-3.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-[13px]">
+                  {orders.map((o) => {
+                    const firstHint = o.unitHints[0];
+                    const walkoutCandidate = isWalkoutCandidate(o);
+                    const isClosed = o.status === "DELIVERED" || o.status === "WALK_OUT";
+                    return (
+                      <tr
+                        key={o.id}
+                        onClick={() => openOrder(o)}
+                        className="min-h-[48px] bg-white hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                      >
+                        <td className="px-3.5 py-2.5">
+                          <span className="font-mono text-[13px] font-semibold text-slate-900 tabular-nums">
+                            {o.invoiceNo}
+                          </span>
+                          <p className="text-xs text-slate-500 truncate max-w-[220px]">
+                            {o.customerName}
+                          </p>
+                        </td>
+                        <td className="px-3.5 py-2.5 text-xs text-slate-700">
+                          {o.isOutstation
+                            ? `Courier${o.customerArea ? ` · ${o.customerArea}` : ""}`
+                            : o.scheduledDate
+                              ? `BLR Van · ${new Date(o.scheduledDate).toLocaleDateString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                })}`
+                              : "Counter Walk-Out"}
+                        </td>
+                        <td className="px-3.5 py-2.5 max-w-[300px]">
+                          {firstHint ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-semibold text-slate-900 truncate max-w-[200px]">
+                                {firstHint.name}
+                              </span>
+                              {firstHint.binCode && (
+                                <span className="rounded bg-slate-900 text-white font-mono text-[10px] px-1.5 py-0.5">
+                                  BIN {firstHint.binCode}
+                                </span>
+                              )}
+                              {firstHint.unitCode && (
+                                <span className="rounded border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] font-mono text-[10px] font-semibold px-1.5 py-0.5">
+                                  {firstHint.unitCode}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-2.5">
+                          {o.isShortOnFloor ? (
+                            <span className="inline-flex items-center gap-1 rounded border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#BE123C]">
+                              0 on Floor
+                            </span>
+                          ) : o.hasBoxPiece ? (
+                            <span className="inline-flex items-center gap-1 rounded border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#1D4ED8]">
+                              <Box className="h-3 w-3" aria-hidden="true" /> Box-Piece
+                            </span>
+                          ) : firstHint?.assembled ? (
+                            <span className="inline-flex items-center gap-1 rounded border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#047857]">
+                              <Wrench className="h-3 w-3" aria-hidden="true" /> Assembled
+                            </span>
+                          ) : (
+                            <span className="rounded border border-slate-300 bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-700">
+                              {getStatusLabel(o.status)}
+                            </span>
+                          )}
+                        </td>
+                        {perms?.canSeeMoney && (
+                          <td className="px-3.5 py-2.5 text-right font-mono text-xs tabular-nums">
+                            {o.invoiceAmount !== null ? formatINR(o.invoiceAmount) : "—"}
+                          </td>
+                        )}
+                        <td className="px-3.5 py-2.5 text-right">
+                          {isClosed ? (
+                            <span className="text-[11px] font-semibold uppercase text-slate-400">
+                              Closed
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white">
+                              {walkoutCandidate ? "Gate Handover" : "Open"}{" "}
+                              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </>
       )}
-
-      {/* Delete Confirmation */}
-      <BottomSheetModal
-        open={!!deleteConfirm}
-        onClose={() => setDeleteConfirm(null)}
-        title="Delete Delivery?"
-        description="This delivery entry will be permanently removed. This cannot be undone."
-        actions={[
-          {
-            label: deleting === deleteConfirm ? "Deleting..." : "Delete",
-            onClick: () => deleteConfirm && handleDelete(deleteConfirm),
-            variant: "danger",
-            loading: deleting === deleteConfirm,
-            disabled: deleting === deleteConfirm,
-          },
-          {
-            label: "Cancel",
-            onClick: () => setDeleteConfirm(null),
-            variant: "secondary",
-          },
-        ]}
-      />
-
-      {/* Pre-book Confirmation */}
-      <BottomSheetModal
-        open={!!prebookConfirm}
-        onClose={() => setPrebookConfirm(null)}
-        title="Convert to Pre-Booking?"
-        description={
-          prebookConfirm
-            ? `${prebookConfirm.invoiceNo} will be converted to a pre-booking. The delivery status will change to Prebooked.`
-            : undefined
-        }
-        actions={[
-          {
-            label: prebooking === prebookConfirm?.id ? "Converting..." : "Convert",
-            onClick: () => prebookConfirm && handleConvertToPrebook(prebookConfirm),
-            variant: "primary",
-            loading: prebooking === prebookConfirm?.id,
-            disabled: prebooking === prebookConfirm?.id,
-          },
-          {
-            label: "Cancel",
-            onClick: () => setPrebookConfirm(null),
-            variant: "secondary",
-          },
-        ]}
-      >
-        {prebookConfirm && (
-          <div className="bg-purple-50 rounded-lg p-3 space-y-1">
-            <p className="text-sm text-purple-900">
-              <span className="text-slate-500">Customer:</span> {prebookConfirm.customerName}
-            </p>
-            <p className="text-sm text-purple-900">
-              <span className="text-slate-500">Product:</span>{" "}
-              {prebookConfirm.lineItems?.[0]?.name || "Unknown"}
-            </p>
-          </div>
-        )}
-      </BottomSheetModal>
-
-      {/* Action Confirmation */}
-      <ActionConfirmation
-        open={!!confirmation}
-        onClose={() => setConfirmation(null)}
-        type={confirmation?.type || "success"}
-        title={confirmation?.title || ""}
-        referenceId={confirmation?.referenceId || ""}
-        items={confirmation?.items}
-        details={confirmation?.details}
-      />
     </div>
   );
 }

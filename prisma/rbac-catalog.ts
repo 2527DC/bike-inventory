@@ -188,8 +188,8 @@ export const MODULE_CATALOG: ModuleSeed[] = [
     // The four controlled activities, numbered in flow order (R28). Each has a doer
     // (`create`/`edit`) and an approver (`approve`) by role permission only (R22).
     key: "inbound",
-    label: "1 Inbound",
-    description: "Incoming shipments, receiving, putaway",
+    label: "Inward",
+    description: "Vendor invoices, pre-arrival barcodes, Zoho push, receiving & putaway",
     icon: "ArrowDownCircle",
     route: "/inbound",
     parentKey: "stock_management",
@@ -205,7 +205,7 @@ export const MODULE_CATALOG: ModuleSeed[] = [
   },
   {
     key: "deliveries",
-    label: "2 Outbound (delivery & dispatch)",
+    label: "Outbound",
     description: "Outward dispatch, delivery runs, pre-bookings",
     icon: "Truck",
     route: "/deliveries",
@@ -221,7 +221,7 @@ export const MODULE_CATALOG: ModuleSeed[] = [
   },
   {
     key: "transfers",
-    label: "3 Stock transfer",
+    label: "Stock transfer",
     description: "Inter-location transfer orders",
     icon: "ArrowRightLeft",
     route: "/transfers",
@@ -232,7 +232,7 @@ export const MODULE_CATALOG: ModuleSeed[] = [
   },
   {
     key: "stock_audit",
-    label: "4 Stock audit",
+    label: "Stock audit",
     description: "Physical stock counts, reconciliation and resets",
     icon: "ClipboardCheck",
     route: "/stock-audit",

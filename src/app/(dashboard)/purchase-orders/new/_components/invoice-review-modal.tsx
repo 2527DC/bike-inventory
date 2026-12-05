@@ -29,10 +29,19 @@ const log = createLogger("purchase-orders:invoice-review");
 
 interface Props {
   vendors: VendorOption[];
-  onSuccess: (result: { purchaseOrderId: string; poNumber: string; zohoBillId: string | null; zohoBillNumber: string | null }) => void;
+  mode?: "po" | "inward";
+  onSuccess: (result: {
+    purchaseOrderId?: string;
+    poNumber?: string;
+    shipmentId?: string;
+    shipmentNo?: string;
+    zohoBillId: string | null;
+    zohoBillNumber: string | null;
+  }) => void;
 }
 
-export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
+export function InvoiceReviewModal({ vendors, mode = "po", onSuccess }: Props) {
+  const isInward = mode === "inward";
   const [isOpen, setIsOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -64,10 +73,14 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
   const [pushToZoho, setPushToZoho] = useState<boolean>(true);
   const [fileBase64, setFileBase64] = useState<string | null>(null);
   const [successInfo, setSuccessInfo] = useState<{
-    poNumber: string;
-    purchaseOrderId: string;
+    poNumber?: string;
+    purchaseOrderId?: string;
+    shipmentId?: string;
+    shipmentNo?: string;
+    serialsGenerated?: number;
     zohoBillNumber: string | null;
     zohoBillId: string | null;
+    notice?: string | null;
   } | null>(null);
 
   // Product search state per line item
@@ -94,7 +107,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
       const json = await res.json();
       if (json.data && Array.isArray(json.data)) {
         setSearchResults(
-          json.data.map((p: any) => ({
+          json.data.map((p: { id: string; name: string; sku: string }) => ({
             id: p.id,
             name: p.name,
             sku: p.sku,
@@ -248,13 +261,17 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
           grandTotal,
         },
         pushToZoho,
+        createInward: isInward,
         fileBase64,
         fileName: file?.name,
       };
 
       const { data, error: apiError } = await apiTry<{
-        purchaseOrderId: string;
-        poNumber: string;
+        purchaseOrderId?: string;
+        poNumber?: string;
+        shipmentId?: string;
+        shipmentNo?: string;
+        serialsGenerated?: number;
         vendorBillId: string;
         zohoBillId: string | null;
         zohoBillNumber: string | null;
@@ -271,8 +288,12 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
       setSuccessInfo({
         poNumber: data.poNumber,
         purchaseOrderId: data.purchaseOrderId,
+        shipmentId: data.shipmentId,
+        shipmentNo: data.shipmentNo,
+        serialsGenerated: data.serialsGenerated,
         zohoBillNumber: data.zohoBillNumber,
         zohoBillId: data.zohoBillId,
+        notice: data.notice,
       });
 
       onSuccess(data);
@@ -293,7 +314,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 w-full sm:w-auto">
         <Button
           type="button"
           variant="outline"
@@ -303,10 +324,10 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
             setError(null);
             setSuccessInfo(null);
           }}
-          className="min-h-[44px] gap-2 border-blue-200 bg-blue-50/70 text-blue-950 hover:bg-blue-100/70 hover:border-blue-300"
+          className="w-full sm:w-auto justify-center min-h-[44px] sm:min-h-[38px] gap-1.5 border-blue-200 bg-blue-50/70 text-blue-950 hover:bg-blue-100/70 hover:border-blue-300 text-xs font-semibold"
         >
           <Sparkles className="h-4 w-4 text-blue-600" />
-          <span>Upload Vendor Invoice (AI)</span>
+          <span>{isInward ? "Upload Bill PDF (AI)" : "Upload Vendor Invoice (AI)"}</span>
         </Button>
       </div>
 
@@ -374,19 +395,30 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                     <CheckCircle2 className="h-8 w-8" />
                   </div>
                   <h2 className="text-xl font-bold text-slate-900">
-                    Invoice Created Successfully
+                    {isInward ? "Inward Invoice Created & Barcodes Ready" : "Invoice Created Successfully"}
                   </h2>
                   <p className="text-slate-600 max-w-md mx-auto text-sm">
-                    Purchase Order <span className="font-semibold font-mono tabular-nums text-slate-900">{successInfo.poNumber}</span> has been raised.
+                    {isInward ? (
+                      <>
+                        Inward Shipment <span className="font-semibold font-mono tabular-nums text-slate-900">{successInfo.shipmentNo}</span> is created
+                        {typeof successInfo.serialsGenerated === "number" && successInfo.serialsGenerated > 0
+                          ? ` with ${successInfo.serialsGenerated} Zoho serial barcode(s) ready for arrival.`
+                          : "."}
+                      </>
+                    ) : (
+                      <>
+                        Purchase Order <span className="font-semibold font-mono tabular-nums text-slate-900">{successInfo.poNumber}</span> has been raised.
+                      </>
+                    )}
                   </p>
                   {successInfo.zohoBillNumber ? (
                     <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs sm:text-sm font-medium">
                       <CheckCircle2 className="h-4 w-4 text-blue-700" />
-                      Zoho Books Bill created: <span className="font-bold font-mono tabular-nums">{successInfo.zohoBillNumber}</span>
+                      Zoho Bill pushed: <span className="font-bold font-mono tabular-nums">{successInfo.zohoBillNumber}</span>
                     </div>
                   ) : (
                     <div className="text-xs sm:text-sm text-amber-700">
-                      Zoho Bill was not pushed (integration inactive or skipped).
+                      {successInfo.notice || "Zoho Bill was not pushed (check Zoho Push card on shipment detail to retry)."}
                     </div>
                   )}
 
@@ -394,13 +426,16 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                     <Button
                       type="button"
                       onClick={() => {
+                        const targetHref = isInward && successInfo.shipmentId
+                          ? `/inbound/${successInfo.shipmentId}`
+                          : `/purchase-orders/${successInfo.purchaseOrderId}`;
                         closeModal();
-                        window.location.href = `/purchase-orders/${successInfo.purchaseOrderId}`;
+                        window.location.href = targetHref;
                       }}
                       variant="default"
-                      className="min-h-[44px] gap-2"
+                      className="min-h-[44px] gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white"
                     >
-                      View Purchase Order
+                      {isInward ? "Open Inward & Print Labels" : "View Purchase Order"}
                       <ExternalLink className="h-4 w-4" />
                     </Button>
                     <Button type="button" variant="outline" className="min-h-[44px]" onClick={closeModal}>
@@ -796,11 +831,13 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                           className="h-4 w-4 rounded border-slate-300 accent-slate-900"
                         />
                         <span className="font-semibold text-slate-900">
-                          Push Draft Bill to Zoho Books
+                          {isInward ? "Push Bill + Cycle Serials to Zoho" : "Push Draft Bill to Zoho Books"}
                         </span>
                       </label>
                       <p className="text-xs text-slate-500">
-                        Posts to Purchases → Bills as Draft with original PDF attached
+                        {isInward
+                          ? "Pre-generates {CAT}-{SKU}-{N} cycle labels immediately & pushes to Zoho Inventory/Zakya"
+                          : "Posts to Purchases → Bills as Draft with original PDF attached"}
                       </p>
                     </div>
 
@@ -857,7 +894,9 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                     className="min-h-[44px] gap-2"
                   >
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {pushToZoho ? "Save Draft & Sync to Zoho Books" : "Save Draft Purchase Order"}
+                    {isInward
+                      ? (pushToZoho ? "Create Inward & Push Serials to Zoho" : "Create Inward & Pre-Generate Labels")
+                      : (pushToZoho ? "Save Draft & Sync to Zoho Books" : "Save Draft Purchase Order")}
                   </Button>
                 </div>
               </div>

@@ -1,0 +1,38 @@
+{
+  "projectId": "15974661318062132630",
+  "generatedAt": "2026-12-03T13:05:12.408Z",
+  "screens": [
+    {
+      "key": "01-outward-dispatch-hub-desktop",
+      "title": "BCH OPS — Outward & Dispatch Hub (/deliveries Desktop 1440px)",
+      "device": "DESKTOP",
+      "screenId": "d157dd3d5d8f42f69fc5c52871ee9349",
+      "htmlFile": "01-outward-dispatch-hub-desktop.html",
+      "imageFile": "01-outward-dispatch-hub-desktop.png"
+    },
+    {
+      "key": "02-walkout-handover-workstation",
+      "title": "BCH OPS — Unified Gate Walk-Out & Scan Handover Workstation (/deliveries/[id]/walkout Desktop 1440px)",
+      "device": "DESKTOP",
+      "screenId": "13e54730d5d9496a920bff0440d407fb",
+      "htmlFile": "02-walkout-handover-workstation.html",
+      "imageFile": "02-walkout-handover-workstation.png"
+    },
+    {
+      "key": "03-stock-transfer-two-step-workstation",
+      "title": "BCH OPS — Two-Step Scan Stock Transfer Workstation (/transfers Desktop 1440px)",
+      "device": "DESKTOP",
+      "screenId": "8023e5ead27b4a839177945d8c42c45d",
+      "htmlFile": "03-stock-transfer-two-step-workstation.html",
+      "imageFile": "03-stock-transfer-two-step-workstation.png"
+    },
+    {
+      "key": "04-mobile-operator-pwa-390",
+      "title": "BCH OPS — Mobile Floor Operator Console (Walk-Out & Take-In Mobile 390px)",
+      "device": "MOBILE",
+      "screenId": "0f47d2a39cb744b2b7be5081a892b462",
+      "htmlFile": "04-mobile-operator-pwa-390.html",
+      "imageFile": "04-mobile-operator-pwa-390.png"
+    }
+  ]
+}

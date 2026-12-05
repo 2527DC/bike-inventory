@@ -1,0 +1,41 @@
+{
+  "projectId": "15974661318062132630",
+  "generatedAt": "2026-12-04T06:05:15.769Z",
+  "screens": [
+    {
+      "key": "01-transfers-home-to-send",
+      "title": "BCH OPS Mobile — Stock Transfers Home (Godown staff, To Send tab)",
+      "screenId": "a565fcdf1c9b4ea69b57d3c11ec545fc",
+      "htmlFile": "01-transfers-home-to-send.html",
+      "imageFile": "01-transfers-home-to-send.png"
+    },
+    {
+      "key": "02-request-stock-form",
+      "title": "BCH OPS Mobile — Request Stock form",
+      "screenId": "094bf9cba2984312a81b20a203b52a30",
+      "htmlFile": "02-request-stock-form.html",
+      "imageFile": "02-request-stock-form.png"
+    },
+    {
+      "key": "03-scan-and-send",
+      "title": "BCH OPS Mobile — Scan & Send a request (partial send)",
+      "screenId": "58361ea35e434d7a995dbf394f3ef67b",
+      "htmlFile": "03-scan-and-send.html",
+      "imageFile": "03-scan-and-send.png"
+    },
+    {
+      "key": "04-take-in-scan",
+      "title": "BCH OPS Mobile — Take In (receiving scan)",
+      "screenId": "595f847d3c824522b4d5705961e54b76",
+      "htmlFile": "04-take-in-scan.html",
+      "imageFile": "04-take-in-scan.png"
+    },
+    {
+      "key": "05-manager-open-requests",
+      "title": "BCH OPS Mobile — Manager view: open requests highlight",
+      "screenId": "020b59da5c5945ccb880f0693a9b67b5",
+      "htmlFile": "05-manager-open-requests.html",
+      "imageFile": "05-manager-open-requests.png"
+    }
+  ]
+}

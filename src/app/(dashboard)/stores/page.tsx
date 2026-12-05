@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   Building2, Warehouse, Plus, Pencil, Trash2, X, Check, Boxes,
 } from "lucide-react";
+import { LocationIconBox } from "@/components/ui/location-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -526,7 +527,7 @@ function SitesPanel({ view }: { view: "stores" | "warehouses" }) {
                       )}
                       {s.warehouses.map((w) => (
                         <div key={w.id} className="flex items-start gap-2">
-                          <Warehouse className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-1" />
+                          <LocationIconBox kind={w.kind} size="xs" className="mt-0.5" />
                           {/* Wraps on a 375px screen: a name and up to four badges do not fit one line. */}
                           <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
                             <span className="text-sm text-slate-800">{w.name}</span>

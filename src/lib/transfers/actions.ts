@@ -66,12 +66,13 @@ function atSite(userWarehouseId: string | null, warehouseId: string | null): boo
 }
 
 /** True when the document gate would let a dispatch through right now. */
-export function documentSatisfied(ctx: Pick<ActionContext, "requiredDocType" | "docType" | "docUrl">): boolean {
-  // A pre-policy order (null) has no document requirement and must never be read as "no
-  // document needed" in the UI — but it does dispatch freely, because demanding a tax invoice
-  // for a movement that happened before the rule existed would strand it forever.
-  if (!ctx.requiredDocType) return true;
-  return Boolean(ctx.docUrl) && ctx.docType === ctx.requiredDocType;
+export function documentSatisfied(
+  _ctx: Pick<ActionContext, "requiredDocType" | "docType" | "docUrl">
+): boolean {
+  // Plan 0312 (R10): Internal stock transfers within the business dispatch directly via two-step
+  // barcode verification without blocking on a PDF Delivery Challan / Tax Invoice upload.
+  void _ctx;
+  return true;
 }
 
 export function computeActions(ctx: ActionContext): TransferAction[] {
@@ -83,8 +84,10 @@ export function computeActions(ctx: ActionContext): TransferAction[] {
   }
 
   // Dispatch empties the SOURCE, so it is the source warehouse that scopes it.
+  // Plan 0312 (R10): both PENDING requests (e.g. raised from Outward Find-Stock) and APPROVED
+  // orders can be scanned & sent out directly by the source warehouse.
   if (
-    ctx.status === "APPROVED" &&
+    (ctx.status === "PENDING" || ctx.status === "APPROVED") &&
     user.canEdit &&
     canTransition(ctx.status, "IN_TRANSIT") &&
     atSite(user.warehouseId, ctx.fromWarehouseId) &&

@@ -6,6 +6,7 @@ import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { recomputeCurrentStock } from "@/lib/stock-location";
 import { classifyInvoiceLine } from "@/lib/deliveries/item-class";
+import { syncBinStock } from "@/lib/units";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("api:deliveries:outward-ops");
@@ -307,6 +308,7 @@ export async function POST(
         "CREDIT_NOTE") as SalesReturnRecord["financialDisposition"];
       const creditOrRefundRef = String(body.creditOrRefundRef ?? "").trim() || null;
       const unitCode = String(body.unitCode ?? "").trim() || null;
+      const returnBinId = String(body.binId ?? "").trim() || null;
 
       if (!sku || !reason) {
         return errorResponse("Item SKU and return reason are required", 400);
@@ -409,17 +411,51 @@ export async function POST(
         }
 
         if (unitCode) {
-          await tx.inventoryUnit.updateMany({
-            where: { unitCode },
-            data: {
-              status:
-                stockDisposition === "RESTOCK_TO_FLOOR"
-                  ? "ASSEMBLED"
-                  : stockDisposition === "DAMAGED_QUARANTINE"
-                  ? "DAMAGED"
-                  : "RETURNED",
-            },
+          const existingUnit = await tx.inventoryUnit.findFirst({
+            where: { unitCode: { equals: unitCode, mode: "insensitive" } },
+            select: { id: true, warehouseId: true, productId: true, assembledAt: true },
           });
+          if (existingUnit) {
+            const targetWhId = delivery.warehouseId ?? existingUnit.warehouseId;
+            const validBin =
+              returnBinId && stockDisposition === "RESTOCK_TO_FLOOR"
+                ? await tx.bin.findFirst({
+                    where: { id: returnBinId, warehouseId: targetWhId, isActive: true },
+                    select: { id: true },
+                  })
+                : null;
+            await tx.inventoryUnit.update({
+              where: { id: existingUnit.id },
+              data: {
+                warehouseId: targetWhId,
+                binId: validBin?.id ?? null,
+                soldAsBoxPiece: false,
+                status:
+                  stockDisposition === "RESTOCK_TO_FLOOR"
+                    ? existingUnit.assembledAt
+                      ? "ASSEMBLED"
+                      : "RECEIVED"
+                    : stockDisposition === "DAMAGED_QUARANTINE"
+                    ? "DAMAGED"
+                    : "RETURNED",
+              },
+            });
+            if (validBin) {
+              await syncBinStock(tx, [validBin.id]);
+              await tx.binMovementLog.create({
+                data: {
+                  warehouseId: targetWhId,
+                  unitId: existingUnit.id,
+                  productId: existingUnit.productId,
+                  quantity: 1,
+                  fromBinId: null,
+                  toBinId: validBin.id,
+                  reason: `Sales Return ${delivery.invoiceNo}`,
+                  movedById: user.id,
+                },
+              });
+            }
+          }
         }
 
         const record: Omit<SalesReturnRecord, "id" | "createdAt" | "recordedBy"> = {
@@ -502,54 +538,6 @@ export async function POST(
       });
 
       return successResponse({ message: `Reverse pickup updated to ${stage}` });
-    }
-
-    if (action === "add_mixed_class_lines") {
-      const existing = Array.isArray(delivery.lineItems)
-        ? (delivery.lineItems as Array<{ name: string; sku: string; quantity: number; rate: number }>)
-        : [];
-      const hasService = existing.some(
-        (l) => classifyInvoiceLine(l).itemClass === "SERVICE"
-      );
-      const hasSpare = existing.some(
-        (l) => classifyInvoiceLine(l).itemClass === "SPARE_ACCESSORY"
-      );
-      const hasSecondHand = existing.some(
-        (l) => classifyInvoiceLine(l).itemClass === "SECOND_HAND"
-      );
-
-      const appended = [...existing];
-      if (!hasSpare) {
-        appended.push({
-          name: "BCH Alloy Helmet & Cable Lock Combo (Accessory)",
-          sku: "ACC-HELMET-LOCK",
-          quantity: 1,
-          rate: 1200,
-        });
-      }
-      if (!hasService) {
-        appended.push({
-          name: "Full Cycle Fitting, Tuning & Doorstep Setup Service",
-          sku: "SVC-FITTING-01",
-          quantity: 1,
-          rate: 350,
-        });
-      }
-      if (!hasSecondHand) {
-        appended.push({
-          name: "Second-Hand Trade-In Cycle Inspection (SH-0012)",
-          sku: "SH-0012",
-          quantity: 1,
-          rate: 0,
-        });
-      }
-
-      await prisma.delivery.update({
-        where: { id },
-        data: { lineItems: appended },
-      });
-
-      return successResponse({ lineItems: appended });
     }
 
     return errorResponse("Unsupported outward action", 400);

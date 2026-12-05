@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireAuth, requireFeature, AuthError } from "@/lib/auth-helpers";
 import { clearWarehouseCache } from "@/lib/warehouses";
+import { getUserSiteScope } from "@/lib/site-scope";
 import { warehouseSchema } from "@/lib/validations";
 import {
   FLOOR_NEEDS_PREFIX, WarehouseRuleError, assertPrefixFree, assertStoreHasPrimary,
@@ -27,12 +28,18 @@ const log = createLogger("warehouses:api");
  */
 export async function GET(req: NextRequest) {
   try {
-    await requireAuth();
+    const user = await requireAuth();
+    const scope = getUserSiteScope(user);
 
-    const storeId = new URL(req.url).searchParams.get("storeId") || undefined;
+    const requestedStoreId = new URL(req.url).searchParams.get("storeId") || undefined;
+    const effectiveStoreId = scope.storeId ?? requestedStoreId;
 
     const warehouses = await prisma.warehouse.findMany({
-      where: { isActive: true, ...(storeId ? { storeId } : {}) },
+      where: {
+        isActive: true,
+        ...(effectiveStoreId ? { storeId: effectiveStoreId } : {}),
+        ...(scope.warehouseId ? { id: scope.warehouseId } : {}),
+      },
       select: {
         id: true,
         code: true,
@@ -50,7 +57,7 @@ export async function GET(req: NextRequest) {
       orderBy: [{ store: { sortOrder: "asc" } }, { sortOrder: "asc" }, { name: "asc" }],
     });
 
-    log.debug("warehouses listed", { count: warehouses.length, filtered: Boolean(storeId) });
+    log.debug("warehouses listed", { count: warehouses.length, filtered: Boolean(effectiveStoreId) });
     return successResponse(warehouses);
   } catch (error) {
     if (error instanceof AuthError) return errorResponse(error.message, error.status);

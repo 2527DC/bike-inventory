@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
+<title>Stock Transfers - BCH</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-lowest": "#ffffff",
+            "primary": "#000000",
+            "surface-container-low": "#eff4ff",
+            "tertiary": "#000000",
+            "on-primary-fixed-variant": "#3f465c",
+            "on-background": "#0b1c30",
+            "outline-variant": "#c6c6cd",
+            "inverse-primary": "#bec6e0",
+            "surface-container-highest": "#d3e4fe",
+            "secondary-container": "#316bf3",
+            "background": "#f8f9ff",
+            "on-secondary": "#ffffff",
+            "surface-tint": "#565e74",
+            "on-secondary-fixed-variant": "#003ea8",
+            "on-tertiary": "#ffffff",
+            "primary-fixed": "#dae2fd",
+            "on-tertiary-fixed-variant": "#005137",
+            "outline": "#76777d",
+            "on-error-container": "#93000a",
+            "surface-container": "#e5eeff",
+            "secondary-fixed": "#dbe1ff",
+            "tertiary-fixed": "#85f8c4",
+            "on-tertiary-container": "#069669",
+            "surface-dim": "#cbdbf5",
+            "on-secondary-container": "#fefcff",
+            "inverse-surface": "#213145",
+            "secondary-fixed-dim": "#b4c5ff",
+            "secondary": "#0051d5",
+            "on-surface": "#0b1c30",
+            "tertiary-fixed-dim": "#68dba9",
+            "error": "#ba1a1a",
+            "surface-bright": "#f8f9ff",
+            "tertiary-container": "#002114",
+            "on-primary-fixed": "#131b2e",
+            "on-primary": "#ffffff",
+            "error-container": "#ffdad6",
+            "surface-container-high": "#dce9ff",
+            "on-surface-variant": "#45464d",
+            "on-secondary-fixed": "#00174b",
+            "inverse-on-surface": "#eaf1ff",
+            "surface": "#f8f9ff",
+            "primary-fixed-dim": "#bec6e0",
+            "on-primary-container": "#7c839b",
+            "surface-variant": "#d3e4fe",
+            "on-error": "#ffffff",
+            "on-tertiary-fixed": "#002114",
+            "primary-container": "#131b2e"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-md": "0.75rem",
+            "space-lg": "1rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-2xl": "2rem",
+            "space-2xs": "0.125rem",
+            "gutter-dense": "0.5rem",
+            "margin-dense": "1rem",
+            "space-xl": "1.5rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "title-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "title-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "data-mono": ["JetBrains Mono"],
+            "label-xs": ["Inter"]
+          },
+          "fontSize": {
+            "body-md": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "400" }],
+            "label-md": ["0.8125rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "body-sm": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "400" }],
+            "title-sm": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "600" }],
+            "headline-sm": ["1.125rem", { "lineHeight": "1.5rem", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-md": ["1.25rem", { "lineHeight": "1.75rem", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-sm": ["0.75rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "body-lg": ["0.9375rem", { "lineHeight": "1.375rem", "fontWeight": "400" }],
+            "title-md": ["0.9375rem", { "lineHeight": "1.375rem", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-lg": ["1.5rem", { "lineHeight": "2rem", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "data-mono": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "500" }],
+            "label-xs": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-low min-h-screen flex justify-center antialiased text-on-surface">
+<div class="w-full max-w-[390px] min-h-screen bg-background flex flex-col border-x border-outline-variant/40">
+<!-- TopAppBar (52px) -->
+<header class="sticky top-0 z-20 flex justify-between items-center w-full h-[52px] px-4 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-2.5">
+<div class="w-6 h-6 rounded-lg bg-primary text-on-primary flex items-center justify-center font-label-xs text-label-xs tracking-tight">
+          bch
+        </div>
+<h1 class="font-title-md text-title-md text-on-surface">Stock Transfers</h1>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Notifications" class="relative w-11 h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-error ring-2 ring-surface-container-lowest"></span>
+</button>
+<button aria-label="Menu" class="w-11 h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">menu</span>
+</button>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 px-4 pt-4 pb-24 flex flex-col gap-5">
+<!-- Alert Card -->
+<section aria-label="Missing cycle alert" class="bg-error-container/60 border border-error/30 rounded-xl p-4 flex flex-col gap-3">
+<div class="flex items-start gap-2.5">
+<span class="material-symbols-outlined text-on-error-container text-[20px] shrink-0 mt-0.5">warning</span>
+<div class="flex flex-col gap-1 min-w-0">
+<h2 class="font-title-sm text-title-sm text-on-error-container">Missing cycle reported</h2>
+<p class="font-data-mono text-data-mono tabular-nums text-on-surface">TRF-202612-0005 · C20-DEMO-G2</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">BCC Floor · reported by Kiran</p>
+</div>
+</div>
+<button class="w-full h-[44px] bg-primary text-on-primary rounded-lg font-label-md text-label-md flex items-center justify-center hover:bg-primary-container active:scale-[0.98] transition-all duration-150" type="button">
+          Review &amp; Process
+        </button>
+</section>
+<!-- Open Requests Section -->
+<section aria-label="Open Requests" class="flex flex-col gap-2.5">
+<div class="flex items-center justify-between px-0.5">
+<div class="flex items-center gap-2">
+<span class="font-label-xs text-label-xs uppercase text-on-surface-variant">OPEN REQUESTS</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-data-mono text-label-xs tabular-nums">3</span>
+</div>
+</div>
+<div class="flex flex-col gap-2">
+<!-- Row 1 -->
+<button class="w-full min-h-[72px] bg-surface-container-lowest border border-outline-variant rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-surface-container-low/50 active:scale-[0.99] transition-all duration-150" type="button">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded-lg border border-outline-variant bg-primary-fixed text-on-primary-fixed font-label-xs text-label-xs uppercase">NEW</span>
+<span class="font-title-sm text-title-sm text-on-surface truncate">BCC Floor ← BCC Warehouse</span>
+</div>
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface-variant">TRF-202612-0007</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex flex-col items-end gap-0.5">
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface">4 units</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">10:42 AM</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">chevron_right</span>
+</div>
+</button>
+<!-- Row 2 -->
+<button class="w-full min-h-[72px] bg-surface-container-lowest border border-outline-variant rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-surface-container-low/50 active:scale-[0.99] transition-all duration-150" type="button">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded-lg border border-secondary/30 bg-secondary-fixed text-on-secondary-fixed-variant font-label-xs text-label-xs uppercase">PART SENT</span>
+<span class="font-title-sm text-title-sm text-on-surface truncate">BCH Floor ← BCC Warehouse</span>
+</div>
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface-variant">TRF-202612-0006</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex flex-col items-end gap-0.5">
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface">2 left</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Yesterday</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">chevron_right</span>
+</div>
+</button>
+<!-- Row 3 -->
+<button class="w-full min-h-[72px] bg-surface-container-lowest border border-outline-variant rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-surface-container-low/50 active:scale-[0.99] transition-all duration-150" type="button">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-1.5 py-0.5 rounded-lg border border-secondary/30 bg-secondary-fixed text-on-secondary-fixed-variant font-label-xs text-label-xs uppercase">ON THE WAY</span>
+<span class="font-title-sm text-title-sm text-on-surface truncate">BCC Floor ← BCH Warehouse</span>
+</div>
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface-variant">TRF-202612-0004</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex flex-col items-end gap-0.5">
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface">3 units</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">9:15 AM</span>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[18px]">chevron_right</span>
+</div>
+</button>
+</div>
+</section>
+</main>
+<!-- Sticky Bottom Bar -->
+<footer class="sticky bottom-0 z-20 bg-surface-container-lowest border-t border-outline-variant px-4 pt-3 pb-6">
+<button class="w-full h-[48px] bg-primary text-on-primary rounded-lg font-title-sm text-title-sm flex items-center justify-center hover:bg-primary-container active:scale-[0.98] transition-all duration-150" type="button">
+        Request Stock
+      </button>
+</footer>
+</div>
+</body></html>

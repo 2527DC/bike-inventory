@@ -32,8 +32,9 @@ export interface DeliveredSnapshot {
   totalItems: number;
   totalAmount: number;
   brandName: string;
-  /** Set only by the Zoho bill import. Non-null means this shipment CAME FROM a Books bill. */
+  /** Set only by Zoho import or direct Option-B Zoho push. Non-null means Zoho already has this bill. */
   zohoBillId: string | null;
+  zohoPushStatus: string | null;
   lineItems: Array<{
     productName: string;
     quantity: number;
@@ -74,7 +75,7 @@ export async function finaliseDelivered(
     where: { id: shipmentId },
     select: {
       id: true, shipmentNo: true, billNo: true, billDate: true,
-      totalItems: true, totalAmount: true, zohoBillId: true,
+      totalItems: true, totalAmount: true, zohoBillId: true, zohoPushStatus: true,
       brand: { select: { name: true } },
       lineItems: {
         select: {
@@ -115,6 +116,7 @@ export async function finaliseDelivered(
     totalAmount: shipment.totalAmount,
     brandName: shipment.brand.name,
     zohoBillId: shipment.zohoBillId,
+    zohoPushStatus: shipment.zohoPushStatus,
     lineItems: shipment.lineItems,
   };
 }
@@ -164,15 +166,12 @@ export function scheduleDeliveredSideEffects(
 
     // ── Zoho Books purchase bill ──
     //
-    // SKIPPED when the shipment came FROM a Books bill. `zohoBillId` is set only by the bill
-    // import (zoho/pull-review/approve), so a non-null value means Books already has this
-    // bill — pushing again would duplicate the vendor's invoice in the accounts. Manual
-    // shipments have no zohoBillId and rely on the claim guard above, which is why this
-    // function runs at most once per shipment.
-    if (snapshot.zohoBillId) {
-      log.info("shipment came from a Zoho bill; not pushing a second one", {
+    // SKIPPED when the shipment already has a Zoho bill or was pushed cleanly at invoice entry.
+    if (snapshot.zohoBillId || snapshot.zohoPushStatus === "PUSHED") {
+      log.info("shipment already linked/pushed to Zoho; skipping duplicate bill push", {
         shipmentId: snapshot.id,
         zohoBillId: snapshot.zohoBillId,
+        zohoPushStatus: snapshot.zohoPushStatus,
       });
       return;
     }

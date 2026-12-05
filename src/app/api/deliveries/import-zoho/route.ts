@@ -41,9 +41,10 @@ export async function POST(req: NextRequest) {
       return errorResponse("No Zoho source connected", 400);
     }
 
-    // Books preferred, Zakya as the fallback. Typed `IntegrationClient` rather than `any`:
-    // getInvoice lives on the base class, so both providers satisfy it.
-    const client: IntegrationClient = (zoho ?? zakya)!;
+    // Plan 0312 (R2): Zakya POS preferred first so `line_items[].serial_numbers` scanned at POS
+    // billing are preserved; fall back to Zoho Books when Zakya does not carry the invoice.
+    const primaryClient: IntegrationClient = (zakya ?? zoho)!;
+    const fallbackClient: IntegrationClient | null = zakya && zoho ? zoho : null;
 
     // Active FLOOR warehouses carrying a prefix, loaded once for attribution, not per invoice
     // (plan 1609-deliveries, T1 — the prefix moved from Store to the floor warehouse).
@@ -55,8 +56,11 @@ export async function POST(req: NextRequest) {
 
     for (const invoiceId of invoiceIds) {
       try {
-        // Get invoice detail with line items
-        const detail = await client.getInvoice(invoiceId);
+        // Get invoice detail with line items (Zakya first, fallback to Books)
+        let detail = await primaryClient.getInvoice(invoiceId).catch(() => ({ invoice: undefined }));
+        if (!detail.invoice && fallbackClient) {
+          detail = await fallbackClient.getInvoice(invoiceId);
+        }
         const inv = detail.invoice;
 
         if (!inv) {
@@ -114,6 +118,19 @@ export async function POST(req: NextRequest) {
           },
           select: { id: true },
         });
+
+        // Auto-reserve billed serials on the matched floor warehouse (R2)
+        const billedSerials = fields.lineItems.flatMap((li) => li.serialNumbers ?? []);
+        if (billedSerials.length > 0 && match?.warehouseId) {
+          await prisma.inventoryUnit.updateMany({
+            where: {
+              warehouseId: match.warehouseId,
+              reservedForDeliveryId: null,
+              OR: billedSerials.map((sn) => ({ unitCode: { equals: sn, mode: "insensitive" as const } })),
+            },
+            data: { reservedForDeliveryId: created.id, reservedAt: new Date() },
+          });
+        }
         imported++;
         log.info("invoice imported", {
           deliveryId: created.id, invoiceNo, warehouseId: match?.warehouseId ?? null, dummy: !match,

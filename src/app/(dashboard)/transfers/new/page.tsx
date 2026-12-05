@@ -1,513 +1,474 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { usePermissions } from "@/lib/use-permissions";
-import { Search, Plus, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ArrowLeft, Search, Plus, Minus, X, Loader2 } from "lucide-react";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
-import { WorkbenchHeader } from "@/components/ui/workbench";
-import { useStores } from "@/hooks/use-sites";
+import { SkeletonList } from "@/components/ui/skeleton";
+import { LocationIconBox, LocationPicker, isShowroomLocation, locationKindLabel } from "@/components/ui/location-badge";
 import { apiTry } from "@/lib/api-client";
-import { compressImageFull } from "@/lib/media-compress";
-import { uploadMedia } from "@/lib/media-upload";
 import { createLogger } from "@/lib/logger";
-import type { TransferDocType } from "@prisma/client";
-import { kindsForMode } from "@/lib/transfers/mode";
-import {
-  RoutePicker,
-  DIRECTIONS,
-  DIRECTION_LABEL,
-  KIND_WORD,
-  docLabel,
-  resolveRoute,
-  type DirectionMode,
-  type RoutePicks,
-} from "./_components/route-picker";
-import { DocumentPicker } from "./_components/document-picker";
-import { ItemList, type Product, type TransferItem } from "./_components/item-list";
-import { resolveLineBins, type LineBins } from "../_components/line-bin-pickers";
-import { useTransferBinOptions } from "../_components/use-bin-options";
 
-const log = createLogger("transfers:new");
+const log = createLogger("transfers:request-stock");
 
-/**
- * `-v4` because the draft SHAPE changed, not for a version number's sake.
- *
- * A v3 draft holds a store-based mode ("STORE_TO_STORE") and lines without bins or keys. Read
- * back into this page it would restore a direction that no longer exists. Changing the key
- * orphans those drafts instead — sessionStorage, so at worst somebody re-picks a route once.
- *
- * The file is NOT in the draft. A `File` does not survive JSON, and a draft that claimed to
- * hold a document it could not produce would be worse than one that asks again.
- */
-const STORAGE_KEY = "transfer-order-draft-v4";
-
-interface DraftData extends RoutePicks {
-  items: TransferItem[];
-  notes: string;
+interface WarehouseOption {
+  id: string;
+  name: string;
+  kind: "FLOOR" | "GODOWN";
 }
 
-function newLineKey(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+interface WorkspaceInit {
+  pinnedWarehouseId: string | null;
+  activeWarehouse: WarehouseOption | null;
+  warehouses: WarehouseOption[];
 }
 
-/** Where the document is uploaded before the order (and its number) exists. */
-function newDocumentKey(ext: string): string {
-  return `transfers/new/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+interface ProductHit {
+  id: string;
+  name: string;
+  sku: string;
+  currentStock: number;
 }
 
-function saveDraft(d: DraftData) {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(d));
-  } catch (e) {
-    log.debug("draft not saved", { message: e instanceof Error ? e.message : String(e) });
-  }
+interface RequestedLine {
+  product: ProductHit;
+  quantity: number;
 }
 
-function loadDraft(): DraftData | null {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as DraftData;
-  } catch (e) {
-    log.warn("draft unreadable, starting empty", { message: e instanceof Error ? e.message : String(e) });
-    return null;
-  }
+interface CreatedRequest {
+  id: string;
+  orderNo: string;
+  fromName: string;
+  toName: string;
+  units: number;
 }
 
-function clearDraft() {
-  try {
-    sessionStorage.removeItem(STORAGE_KEY);
-  } catch (e) {
-    log.debug("draft not cleared", { message: e instanceof Error ? e.message : String(e) });
-  }
-}
-
-interface CreatedOrder {
-  id?: string;
-  orderNo?: string;
-  status?: string;
-}
-
-export default function NewTransferOrderPage() {
+export default function RequestStockPage() {
   const router = useRouter();
-  const { data: session } = useSession();
-  const { canApprove } = usePermissions();
-  const isAutoApproved = canApprove("transfers");
 
-  const { stores, loading: storesLoading, error: storesError } = useStores();
+  const [init, setInit] = useState<WorkspaceInit | null>(null);
+  const [loadingInit, setLoadingInit] = useState(true);
 
-  // Plan 0310, Part D and R8: a direction and two warehouses, each picked from one list of every
-  // warehouse of its kind across all stores.
-  const [picks, setPicks] = useState<RoutePicks>({
-    mode: "GODOWN_TO_FLOOR",
-    fromWarehouseId: "",
-    toWarehouseId: "",
-  });
-  const [items, setItems] = useState<TransferItem[]>([]);
-  const [notes, setNotes] = useState("");
-  // The file AND the document it was attached as. A route change can switch the document (Q7):
-  // a challan attached for a same-store move is the wrong paper once the stores differ, so it
-  // stops counting (`docFile` below) instead of being cleared in a handler that might be missed.
-  const [attached, setAttached] = useState<{ file: File; type: TransferDocType } | null>(null);
-  const [docNumber, setDocNumber] = useState("");
-  const [docDate, setDocDate] = useState("");
+  // Only used when the logged-in user has no pinned warehouse (e.g. Admin / Store Manager)
+  const [toWarehouseId, setToWarehouseId] = useState("");
+  const [fromWarehouseId, setFromWarehouseId] = useState("");
+
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<ProductHit[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const [lines, setLines] = useState<RequestedLine[]>([]);
+  const [availability, setAvailability] = useState<Record<string, number>>({});
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<{
-    type: "success" | "warning";
-    title: string;
     referenceId: string;
-    items: Array<{ label: string; value: string }>;
-    details: string;
-    redirectTo: string;
+    fromName: string;
+    toName: string;
+    units: number;
   } | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [searchResults, setSearchResults] = useState<Product[]>([]);
-  const [searching, setSearching] = useState(false);
-
+  // 1. Load user's pinned location + active warehouse list
   useEffect(() => {
-    const draft = loadDraft();
-    if (!draft) return;
-    // Restoring a draft is the one setState-in-an-effect this file keeps. It cannot move into
-    // a useState initialiser: those run during render, including the server render, where
-    // sessionStorage does not exist — and a client that started with the draft while the
-    // server started without it is a hydration mismatch. Mount-only, so it cascades once.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPicks({
-      mode: (DIRECTIONS as readonly string[]).includes(draft.mode) ? draft.mode : "GODOWN_TO_FLOOR",
-      fromWarehouseId: draft.fromWarehouseId ?? "",
-      toWarehouseId: draft.toWarehouseId ?? "",
-    });
-    if (draft.items?.length > 0) setItems(draft.items);
-    if (draft.notes) setNotes(draft.notes);
+    let cancelled = false;
+    (async () => {
+      const res = await apiTry<WorkspaceInit>("/api/transfer-orders/workspace");
+      if (cancelled) return;
+      if (res.data) {
+        setInit(res.data);
+        const defaultTo = res.data.pinnedWarehouseId ?? res.data.activeWarehouse?.id ?? res.data.warehouses[0]?.id ?? "";
+        setToWarehouseId(defaultTo);
+        const firstOther = res.data.warehouses.find((w) => w.id !== defaultTo);
+        if (firstOther) setFromWarehouseId(firstOther.id);
+      } else if (res.error) {
+        setError(res.error);
+      }
+      setLoadingInit(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  // 2. Debounced product search
   useEffect(() => {
-    if (items.length > 0 || notes || picks.fromWarehouseId || picks.toWarehouseId) {
-      saveDraft({ ...picks, items, notes });
-    }
-  }, [picks, items, notes]);
-
-  useEffect(() => {
-    if (search.length < 1) return;
-    // Everything is inside the timeout, so the effect body itself sets no state. The spinner
-    // therefore covers the request rather than the debounce — which also stops it flickering
-    // on every keystroke.
+    if (search.trim().length < 1) return;
     const timer = setTimeout(async () => {
       setSearching(true);
-      const { data, error: err } = await apiTry<Product[]>(
-        `/api/products?search=${encodeURIComponent(search)}&limit=10`
+      const res = await apiTry<ProductHit[]>(
+        `/api/products?search=${encodeURIComponent(search.trim())}&limit=10`
       );
-      if (err) log.warn("product search failed", { message: err });
-      setSearchResults(data ?? []);
+      if (res.error) log.warn("product search failed", { error: res.error });
+      setResults(res.data ?? []);
       setSearching(false);
-    }, 300);
+    }, 250);
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Stale matches are hidden by DERIVING the visible list from the query, rather than clearing
-  // the state in the effect above. Same behaviour, no cascading render.
-  const visibleResults = search.length >= 1 ? searchResults : [];
+  // 3. Fetch live source-warehouse availability whenever Bring From or product list changes
+  const productKey = lines.map((l) => l.product.id).join(",");
+  useEffect(() => {
+    if (!fromWarehouseId || lines.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const productIds = lines.map((l) => l.product.id);
+      const res = await apiTry<Record<string, number>>("/api/transfer-orders/workspace", {
+        method: "POST",
+        json: { action: "availability", fromWarehouseId, productIds },
+      });
+      if (!cancelled && res.data) {
+        setAvailability(res.data);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromWarehouseId, productKey]);
 
-  // The route, derived during render — `resolveRoute` is also what the picker shows, so the two
-  // can never disagree about which warehouse a side resolved to.
-  const route = resolveRoute(stores, picks);
-  const fromWh = route.fromWarehouse;
-  const toWh = route.toWarehouse;
-  const routeChosen = Boolean(fromWh && toWh && fromWh.id !== toWh.id);
-  const sourceLabel = fromWh ? `${fromWh.storeName} · ${fromWh.name}` : null;
-  const destinationLabel = toWh ? `${toWh.storeName} · ${toWh.name}` : null;
-  const docFile = attached && attached.type === route.docType ? attached.file : null;
+  const effectiveToId = init?.pinnedWarehouseId ?? toWarehouseId;
+  const bringFromOptions = (init?.warehouses ?? []).filter((w) => w.id !== effectiveToId);
+  const effectiveFromId = bringFromOptions.some((w) => w.id === fromWarehouseId)
+    ? fromWarehouseId
+    : bringFromOptions[0]?.id ?? "";
+  const selectedFromWh = bringFromOptions.find((w) => w.id === effectiveFromId) ?? null;
 
-  // The bins every line can name (plan 0310, Part C), and what each line will actually send.
-  const { options: binOptions, loading: binsLoading, error: binsError } = useTransferBinOptions(
-    fromWh?.id ?? null,
-    toWh?.id ?? null,
-    items.map((i) => i.product.id)
-  );
-  const resolved = items.map((i) => resolveLineBins(i.product.id, i, binOptions));
-  // A line may take what its from-bin holds less what the OTHER lines on that same bin take.
-  const limits = items.map((item, index) => {
-    const r = resolved[index];
-    if (!r.fromBinId) return item.product.currentStock;
-    const others = items.reduce(
-      (n, o, j) =>
-        j !== index && o.product.id === item.product.id && resolved[j].fromBinId === r.fromBinId ? n + o.quantity : n,
-      0
-    );
-    return Math.max(0, r.fromQty - others);
-  });
-  const binsChosen = resolved.every((r) => r.fromBinId && r.toBinId);
-  const quantitiesValid = items.every((i, index) => i.quantity > 0 && i.quantity <= limits[index]);
-  const isValid = routeChosen && items.length > 0 && binsChosen && quantitiesValid && Boolean(docFile);
+  const visibleResults = search.trim().length >= 1 ? results : [];
+  const totalUnits = lines.reduce((s, l) => s + l.quantity, 0);
+  const canSubmit = Boolean(effectiveToId && effectiveFromId && lines.length > 0 && !submitting);
 
-  function missingHint(): string {
-    const kinds = kindsForMode(picks.mode);
-    if (!fromWh) {
-      return route.fromOptions.length === 0
-        ? `No store has an active ${KIND_WORD[kinds.from]} to send from.`
-        : `Choose the ${KIND_WORD[kinds.from]} the stock leaves from.`;
-    }
-    if (!toWh) {
-      return route.toOptions.length === 0
-        ? `There is no ${KIND_WORD[kinds.to]} to send to.`
-        : `Choose the ${KIND_WORD[kinds.to]} the stock goes to.`;
-    }
-    if (items.length === 0) return "Add at least one item to transfer.";
-    if (binsLoading) return "Loading bins…";
-    if (binsError) return `Bins could not be loaded: ${binsError}`;
-    if (!binsChosen) return "Choose the from-bin and to-bin on every line.";
-    if (!quantitiesValid) return "Set a valid quantity for each line.";
-    if (!docFile) return `Attach the ${route.docType ? docLabel(route.docType).toLowerCase() : "document"} — it is required.`;
-    return "";
-  }
-
-  function switchMode(next: DirectionMode) {
-    if (next === picks.mode) return;
-    log.debug("direction switched", { from: picks.mode, to: next });
-    // The warehouses are re-picked for the new kinds. The items stay, and their bins re-resolve
-    // against the new warehouses (`resolveLineBins` drops what no longer fits).
-    setPicks((p) => ({ ...p, mode: next, fromWarehouseId: "", toWarehouseId: "" }));
-  }
-
-  function addItem(product: Product) {
-    if (items.some((i) => i.product.id === product.id)) {
-      setError(`${product.name} is already in the list — use "+ from another bin" on its line to take more from a different bin`);
-      setTimeout(() => setError(""), 3000);
-      return;
-    }
-    setItems((prev) => [...prev, { key: newLineKey(), product, quantity: 1, fromBinId: "", toBinId: "" }]);
-    setSearch("");
-    setSearchResults([]);
-  }
-
-  function setQuantity(index: number, quantity: number) {
-    setItems((prev) => prev.map((item, i) => (i === index ? { ...item, quantity } : item)));
-  }
-
-  function setLineBins(index: number, patch: Partial<LineBins>) {
-    setItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
-  }
-
-  /** Same product, another bin (2209 Q2a): a new line under this one, its from-bin left to choose. */
-  function splitLine(index: number) {
-    setItems((prev) => {
-      const line = prev[index];
-      const copy: TransferItem = { key: newLineKey(), product: line.product, quantity: 1, fromBinId: "", toBinId: line.toBinId };
-      return [...prev.slice(0, index + 1), copy, ...prev.slice(index + 1)];
+  function addProduct(product: ProductHit) {
+    setLines((prev) => {
+      const existing = prev.find((l) => l.product.id === product.id);
+      if (existing) {
+        return prev.map((l) =>
+          l.product.id === product.id ? { ...l, quantity: l.quantity + 1 } : l
+        );
+      }
+      return [...prev, { product, quantity: 1 }];
     });
+    setSearch("");
+    setResults([]);
   }
 
-  function removeItem(index: number) {
-    setItems((prev) => prev.filter((_, i) => i !== index));
+  function changeQty(productId: string, delta: number) {
+    setLines((prev) =>
+      prev.map((l) =>
+        l.product.id === productId
+          ? { ...l, quantity: Math.max(1, Math.min(999, l.quantity + delta)) }
+          : l
+      )
+    );
   }
 
-  /**
-   * Submit order: the file goes up FIRST, then the order is created with the returned URL.
-   * If the upload fails nothing is created — the document is required, so an order without
-   * one would be a record the server has to refuse anyway. Two steps, each logged.
-   */
-  async function handleSubmit() {
-    if (!isValid || !docFile || !fromWh || !toWh || submitting) return;
+  function removeLine(productId: string) {
+    setLines((prev) => prev.filter((l) => l.product.id !== productId));
+  }
 
+  async function submitRequest() {
+    if (!canSubmit) return;
     setSubmitting(true);
     setError("");
 
-    const itemCount = items.length;
-    const ids = { mode: picks.mode, fromWarehouseId: fromWh.id, toWarehouseId: toWh.id, itemCount };
-
-    let url: string;
-    try {
-      log.debug("submit 1/2: uploading document", { ...ids, bytes: docFile.size, contentType: docFile.type || "unknown" });
-      // Images are downscaled and re-encoded; a PDF comes back untouched with ext "pdf".
-      const { blob, ext, contentType } = await compressImageFull(docFile);
-      const type = contentType || (ext === "pdf" ? "application/pdf" : docFile.type) || "application/octet-stream";
-      const key = newDocumentKey(ext);
-      url = await uploadMedia(blob, key, type);
-      // The key is logged; the URL is not — the presigned form of it is a credential.
-      log.debug("submit 1/2: document uploaded", { key, bytes: blob.size, contentType: type });
-    } catch (e) {
-      const message = e instanceof Error ? e.message : "Upload failed";
-      log.error("document upload failed; no order created", { ...ids, message });
-      setError(message);
-      setSubmitting(false);
-      return;
-    }
-
-    const document = {
-      url,
-      ...(docNumber.trim() ? { number: docNumber.trim() } : {}),
-      ...(docDate ? { date: docDate } : {}),
-    };
-    const lines = items.map((i, index) => ({
-      productId: i.product.id,
-      quantity: i.quantity,
-      fromBinId: resolved[index].fromBinId,
-      toBinId: resolved[index].toBinId,
-    }));
-    const body = {
-      mode: picks.mode,
-      fromWarehouseId: fromWh.id,
-      toWarehouseId: toWh.id,
-      items: lines,
-      notes: notes || undefined,
-      document,
-    };
-
-    log.debug("submit 2/2: creating order", { ...ids, hasNumber: Boolean(document.number), hasDate: Boolean(document.date) });
-    const { data, error: err } = await apiTry<CreatedOrder>("/api/transfer-orders", { method: "POST", json: body });
-
+    const res = await apiTry<CreatedRequest>("/api/transfer-orders/request", {
+      method: "POST",
+      json: {
+        fromWarehouseId: effectiveFromId,
+        ...(!init?.pinnedWarehouseId ? { toWarehouseId: effectiveToId } : {}),
+        items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })),
+      },
+    });
     setSubmitting(false);
 
-    if (!data) {
-      log.error("transfer create failed after the document uploaded", { ...ids, message: err });
-      setError(err ?? "Failed to create transfer order.");
+    if (res.error || !res.data) {
+      setError(res.error ?? "Could not send stock request");
       return;
     }
 
-    clearDraft();
-    const approved = data.status === "APPROVED";
-    log.info("transfer created", { orderId: data.id, orderNo: data.orderNo, mode: picks.mode, itemCount, status: data.status });
+    log.info("stock request sent", { orderNo: res.data.orderNo });
     setReceipt({
-      type: approved ? "success" : "warning",
-      title: approved ? "Transfer Approved" : "Transfer Submitted",
-      referenceId: data.orderNo || "Transfer",
-      redirectTo: data.id ? `/transfers/${data.id}` : "/transfers",
-      items: [
-        { label: "Direction", value: DIRECTION_LABEL[picks.mode] },
-        { label: "Route", value: `${sourceLabel ?? "—"} → ${destinationLabel ?? "—"}` },
-        { label: "Document", value: route.docType ? docLabel(route.docType) : "—" },
-        ...items.map((i) => ({
-          label: i.product.name.length > 28 ? i.product.name.slice(0, 28) + "…" : i.product.name,
-          value: `×${i.quantity}`,
-        })),
-      ],
-      // The copy is explicit that nothing has moved. An approved transfer has NOT moved the
-      // stock, and saying so when it has not is how a shop floor ends up looking for goods
-      // that are still in the other building.
-      details: approved
-        ? "Approved — nothing has moved yet. Dispatch it when the van leaves."
-        : "Pending approval. Screenshot and share on the WhatsApp group for verification.",
+      referenceId: res.data.orderNo,
+      fromName: res.data.fromName,
+      toName: res.data.toName,
+      units: res.data.units,
     });
   }
 
+  if (loadingInit) {
+    return (
+      <div className="max-w-xl mx-auto py-3">
+        <SkeletonList count={3} type="card" />
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4 pb-32">
-      <WorkbenchHeader
-        eyebrow="Warehouse Operations · Inter-Site Logistics"
-        title="New Transfer Order"
-        backHref="/transfers"
-        backLabel="Transfer orders"
-        subtitle={
-          isAutoApproved
-            ? "Approved on creation — dispatch separately when the vehicle leaves"
-            : "Submitted for approval before dispatch"
-        }
-      />
+    <div className="max-w-xl mx-auto space-y-5 pb-40">
+      {/* Top Bar */}
+      <div className="flex items-center gap-3">
+        <Link
+          href="/transfers"
+          aria-label="Back to Stock Transfers"
+          className="h-10 w-10 -ml-2 rounded-lg inline-flex items-center justify-center text-slate-700 hover:bg-slate-100"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        </Link>
+        <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+          Request Stock
+        </h1>
+      </div>
 
-      {/* ONE route for the whole order, not one per line. An order is dispatched and received
-          as a single thing — one van, one document, one e-way bill. */}
-      <RoutePicker
-        stores={stores}
-        loading={storesLoading}
-        error={storesError}
-        picks={picks}
-        route={route}
-        disabled={submitting}
-        onModeChange={switchMode}
-        onFromWarehouseChange={(id) => setPicks((p) => ({ ...p, fromWarehouseId: id }))}
-        onToWarehouseChange={(id) => setPicks((p) => ({ ...p, toWarehouseId: id }))}
-      />
+      {/* Only shown for unpinned Admin / Manager accounts whose login has no fixed location */}
+      {init && !init.pinnedWarehouseId && init.warehouses.length > 0 && (
+        <div className="space-y-1.5">
+          <label
+            htmlFor="request-for-select"
+            className="block text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-500"
+          >
+            Requesting For Location
+          </label>
+          <LocationPicker
+            id="request-for-select"
+            label="Requesting For Location"
+            value={effectiveToId}
+            options={init.warehouses}
+            onChange={(nextTo) => {
+              setToWarehouseId(nextTo);
+              if (fromWarehouseId === nextTo) {
+                const alt = init.warehouses.find((w) => w.id !== nextTo);
+                setFromWarehouseId(alt?.id ?? "");
+              }
+            }}
+          />
+        </div>
+      )}
 
-      {/* Search & Add Items */}
-      <search aria-label="Search products to transfer" className="rounded-lg border border-slate-200 bg-white p-3.5">
-        <label className="block text-xs font-semibold uppercase tracking-[0.04em] text-slate-600 mb-1.5" htmlFor="product-search">
-          Search &amp; Add Items
+      {/* Section 1: BRING FROM (Large 64px Selectable Radio Tiles with Showroom vs Warehouse Icons) */}
+      <section className="space-y-2">
+        <span
+          id="bring-from-heading"
+          className="block text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-500"
+        >
+          Bring From
+        </span>
+
+        <div role="radiogroup" aria-labelledby="bring-from-heading" className="space-y-2">
+          {bringFromOptions.map((wh) => {
+            const selected = wh.id === effectiveFromId;
+            return (
+              <button
+                key={wh.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setFromWarehouseId(wh.id)}
+                className={`w-full min-h-[68px] rounded-xl bg-white px-3.5 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                  selected
+                    ? "border-2 border-slate-900"
+                    : "border border-slate-200 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <LocationIconBox kind={wh.kind} size="md" />
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-semibold text-slate-900 truncate">{wh.name}</p>
+                    <p className={`text-xs font-medium mt-0.5 ${isShowroomLocation(wh.kind) ? "text-[#185ad8]" : "text-amber-700"}`}>
+                      {locationKindLabel(wh.kind)}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={`h-5 w-5 rounded-full flex items-center justify-center shrink-0 ${
+                    selected ? "border-2 border-slate-900" : "border border-slate-300"
+                  }`}
+                >
+                  {selected && <span className="h-2.5 w-2.5 rounded-full bg-slate-900" />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Section 2: PRODUCTS Search + Stepper Cards */}
+      <section className="space-y-3">
+        <label
+          htmlFor="request-product-search"
+          className="block text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-500"
+        >
+          Products
         </label>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" aria-hidden="true" />
-          <Input
-            id="product-search"
-            name="product-search"
+
+        <search aria-label="Search product or SKU" className="relative">
+          <Search
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[18px] w-[18px] text-slate-400 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            id="request-product-search"
             type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="Search product name or SKU…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            disabled={submitting}
-            className="pl-9 min-h-[44px] border-slate-300 bg-white"
+            placeholder="Search product or SKU"
+            className="w-full h-12 pl-10 pr-10 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
           />
-          {searching && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 animate-spin" aria-hidden="true" />}
+          {searching && (
+            <Loader2
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 animate-spin"
+              aria-hidden="true"
+            />
+          )}
 
           {visibleResults.length > 0 && (
-            <div className="absolute top-full left-0 right-0 z-20 mt-1 bg-white border border-slate-300 rounded-lg shadow-lg max-h-56 overflow-y-auto">
+            <div className="absolute top-full left-0 right-0 z-30 mt-1 rounded-xl border border-slate-300 bg-white max-h-64 overflow-y-auto divide-y divide-slate-100 shadow-lg">
               {visibleResults.map((p) => (
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => addItem(p)}
-                  className="w-full min-h-[44px] text-left px-3.5 py-2.5 hover:bg-slate-50 border-b border-slate-100 last:border-0 flex items-center justify-between focus-ring cursor-pointer"
+                  onClick={() => addProduct(p)}
+                  className="w-full min-h-[52px] px-4 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-[#F8FAFC] active:bg-slate-100 cursor-pointer"
                 >
-                  <div className="min-w-0 pr-2">
+                  <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-900 truncate">{p.name}</p>
-                    <p className="text-xs text-slate-500 tabular-nums">
-                      <span className="font-mono text-slate-600">{p.sku}</span> · Stock: {p.currentStock}
-                    </p>
+                    <p className="font-mono text-xs text-slate-500 tabular-nums">{p.sku}</p>
                   </div>
-                  <Plus className="h-4 w-4 text-slate-900 shrink-0" aria-hidden="true" />
+                  <span className="h-8 w-8 rounded-lg bg-[#F1F5F9] flex items-center justify-center text-slate-900 shrink-0">
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </span>
                 </button>
               ))}
             </div>
           )}
-        </div>
-      </search>
+        </search>
 
-      {/* Items — product, quantity and the two bins. The lane lives on the route card above. */}
-      <ItemList
-        items={items}
-        limits={limits}
-        options={binOptions}
-        optionsLoading={binsLoading}
-        routeReady={routeChosen}
-        sourceName={fromWh?.name}
-        destinationName={toWh?.name}
-        disabled={submitting}
-        onQuantityChange={setQuantity}
-        onBinChange={setLineBins}
-        onSplit={splitLine}
-        onRemove={removeItem}
-      />
+        {/* Added Product Cards with 44px Minus/Plus Steppers */}
+        {lines.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-white py-8 px-4 text-center text-xs text-slate-500">
+            Search and tap a product above to add how many you need.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {lines.map(({ product, quantity }) => {
+              const avail = availability[product.id];
+              return (
+                <div
+                  key={product.id}
+                  className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold text-slate-900 break-words">
+                        {product.name}
+                      </p>
+                      <p className="font-mono text-xs text-slate-500 mt-0.5">{product.sku}</p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${product.name}`}
+                      onClick={() => removeLine(product.id)}
+                      className="h-9 w-9 -mr-1.5 -mt-1.5 rounded-lg inline-flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-900 shrink-0 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
 
-      <DocumentPicker
-        docType={route.docType}
-        file={docFile}
-        number={docNumber}
-        date={docDate}
-        disabled={submitting}
-        onFileChange={(file) => setAttached(file && route.docType ? { file, type: route.docType } : null)}
-        onNumberChange={setDocNumber}
-        onDateChange={setDocDate}
-      />
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-slate-600 tabular-nums">
+                      {avail !== undefined && selectedFromWh
+                        ? `${avail} available at ${selectedFromWh.name}`
+                        : `Total stock: ${product.currentStock}`}
+                    </span>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-        <label className="block text-xs font-semibold uppercase tracking-[0.04em] text-slate-600 mb-1.5" htmlFor="transfer-notes">
-          Notes (optional)
-        </label>
-        <textarea
-          id="transfer-notes"
-          placeholder="Reason for transfer…"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={2}
-          disabled={submitting}
-          className="flex w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 disabled:opacity-50"
-        />
-      </div>
+                    <div className="inline-flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`Decrease quantity of ${product.name}`}
+                        disabled={quantity <= 1}
+                        onClick={() => changeQty(product.id, -1)}
+                        className="h-11 w-11 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 inline-flex items-center justify-center text-slate-900 disabled:opacity-40 cursor-pointer"
+                      >
+                        <Minus className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <span className="min-w-[32px] text-center font-mono text-base font-semibold text-slate-900 tabular-nums">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Increase quantity of ${product.name}`}
+                        onClick={() => changeQty(product.id, 1)}
+                        className="h-11 w-11 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 inline-flex items-center justify-center text-slate-900 cursor-pointer"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className="rounded-xl border border-[#FECDD3] bg-[#FFF1F2] p-3 text-xs font-medium text-[#BE123C]"
+        >
           {error}
         </div>
       )}
 
-      <div className="fixed above-nav left-0 right-0 bg-white border-t border-slate-200 p-4 pb-safe z-50">
-        <div className="max-w-3xl mx-auto">
-          {!isValid && !submitting && (
-            <p className="text-xs text-slate-500 mb-2 text-center">{missingHint()}</p>
-          )}
-          <Button
+      {/* Sticky Bottom Summary + Send Request CTA */}
+      <div className="fixed above-nav left-0 right-0 z-40 border-t border-slate-200 bg-white px-4 py-3 pb-safe">
+        <div className="max-w-xl mx-auto space-y-2">
+          <p className="text-xs text-slate-600 tabular-nums">
+            {lines.length} {lines.length === 1 ? "product" : "products"} · {totalUnits}{" "}
+            {totalUnits === 1 ? "unit" : "units"}
+            {selectedFromWh ? ` from ${selectedFromWh.name}` : ""}
+          </p>
+          <button
             type="button"
-            size="lg"
-            variant="primary"
-            disabled={!isValid || submitting}
-            onClick={() => void handleSubmit()}
-            className="w-full min-h-[48px] font-semibold"
+            disabled={!canSubmit}
+            onClick={() => void submitRequest()}
+            className="w-full h-12 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
           >
             {submitting ? (
-              <><Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />Uploading and creating…</>
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>Sending Request...</span>
+              </>
             ) : (
-              `${isAutoApproved ? "Create" : "Submit"} transfer · ${items.length} item${items.length !== 1 ? "s" : ""}`
+              <span>Send Request</span>
             )}
-          </Button>
+          </button>
         </div>
       </div>
 
       <ActionConfirmation
         open={!!receipt}
-        onClose={() => { const to = receipt?.redirectTo ?? "/transfers"; setReceipt(null); router.push(to); }}
-        type={receipt?.type || "success"}
-        title={receipt?.title || ""}
+        onClose={() => {
+          setReceipt(null);
+          router.push("/transfers");
+        }}
+        type="success"
+        title="Stock Request Sent"
         referenceId={receipt?.referenceId || ""}
-        performedBy={(session?.user as { name?: string })?.name}
-        items={receipt?.items}
-        details={receipt?.details}
+        items={
+          receipt
+            ? [
+                { label: "Bring From", value: receipt.fromName },
+                { label: "For", value: receipt.toName },
+                { label: "Requested", value: `${receipt.units} unit(s)` },
+              ]
+            : undefined
+        }
+        details={`${receipt?.fromName ?? "Source"} now sees this request in their To Send queue.`}
       />
     </div>
   );

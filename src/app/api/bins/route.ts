@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
 import { binSchema } from "@/lib/validations";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { canAccessWarehouse, getUserSiteScope } from "@/lib/site-scope";
 import { createLogger } from "@/lib/logger";
 import { getBinUnitCounts, EMPTY_BIN_COUNTS } from "@/lib/bins/unit-counts";
 import { binDeleteBlockers, binDeleteRefusal } from "@/lib/bins/delete-check";
@@ -13,13 +14,21 @@ const log = createLogger("bins:crud");
 
 export async function GET(req: NextRequest) {
   try {
-    await requireFeature("bins", "view");
+    const user = await requireFeature("bins", "view");
+    const scope = getUserSiteScope(user);
     const { searchParams } = new URL(req.url);
     const warehouseId = searchParams.get("warehouseId");
 
     const where: Record<string, unknown> = { isActive: true };
-    if (warehouseId) {
+    if (scope.warehouseId) {
+      where.warehouseId = scope.warehouseId;
+    } else if (warehouseId) {
       where.warehouseId = warehouseId;
+      if (scope.storeId) {
+        where.warehouse = { storeId: scope.storeId };
+      }
+    } else if (scope.storeId) {
+      where.warehouse = { storeId: scope.storeId };
     }
 
     const bins = await prisma.bin.findMany({
@@ -45,9 +54,19 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireFeature("bins", "create");
+    const user = await requireFeature("bins", "create");
+    const scope = getUserSiteScope(user);
     const body = await req.json();
     const data = binSchema.parse(body);
+
+    const wh = await prisma.warehouse.findUnique({
+      where: { id: data.warehouseId },
+      select: { id: true, storeId: true },
+    });
+    if (!wh) return errorResponse("Warehouse not found", 404);
+    if (!canAccessWarehouse(scope, wh)) {
+      return errorResponse("You can only create bins inside your assigned store or warehouse", 403);
+    }
     // Normalised ONCE, before the lookup: rows are stored trimmed and upper-cased, so looking up
     // the raw "a1" missed a deleted "A1" and the create then died on the unique index.
     const code = data.code.trim().toUpperCase();

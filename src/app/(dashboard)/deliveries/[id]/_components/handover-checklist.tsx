@@ -120,10 +120,10 @@ export function HandoverChecklist({
   };
 
   return (
-    <Card className="mb-3 border-green-300 bg-green-50 ring-2 ring-green-300">
-      <CardContent className="p-3 space-y-3">
-        <p className="text-xs font-bold text-green-900">
-          {type === "WALK_OUT" ? "Walk-out Handover Checklist" : "Delivery Handover Checklist"}
+    <Card className="mb-3 border-slate-200 bg-white shadow-none">
+      <CardContent className="p-3.5 space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.04em] text-slate-900">
+          {type === "WALK_OUT" ? "Gate Walk-Out Sign-Off" : "Delivery Handover Sign-Off"}
         </p>
 
         {data.paymentStatus?.hasPending && (

@@ -80,7 +80,14 @@ export interface DeliveryFieldsFromInvoice {
   customerArea: string | null;
   customerPincode: string | null;
   salesPerson: string;
-  lineItems: Array<{ name: string; sku: string; quantity: number; rate: number; itemTotal: number }>;
+  lineItems: Array<{
+    name: string;
+    sku: string;
+    quantity: number;
+    rate: number;
+    itemTotal: number;
+    serialNumbers?: string[];
+  }>;
   /**
    * Zoho's own payment word ("paid", "partially_paid", "overdue", "sent"…) and the balance
    * still owed, as they stood at import (plan 1609-deliveries, A31, T7). A snapshot — never
@@ -97,6 +104,28 @@ function finiteOrNull(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function extractSerialNumbers(li: {
+  serial_numbers?: unknown;
+  serialnumbers?: unknown;
+}): string[] {
+  const raw = Array.isArray(li.serial_numbers)
+    ? li.serial_numbers
+    : Array.isArray(li.serialnumbers)
+      ? li.serialnumbers
+      : [];
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry === "string" && entry.trim()) {
+      out.push(entry.trim());
+    } else if (entry && typeof entry === "object") {
+      const obj = entry as { serialnumber?: unknown; serial_number?: unknown };
+      const sn = obj.serialnumber ?? obj.serial_number;
+      if (typeof sn === "string" && sn.trim()) out.push(sn.trim());
+    }
+  }
+  return [...new Set(out)];
+}
+
 export function deliveryFieldsFromInvoiceDetail(inv: {
   invoice_id?: string;
   invoice_number?: string;
@@ -106,18 +135,30 @@ export function deliveryFieldsFromInvoiceDetail(inv: {
   balance?: number;
   status?: string;
   salesperson_name?: string;
-  line_items?: Array<{ name: string; sku?: string; quantity: number; rate: number; item_total: number }>;
+  line_items?: Array<{
+    name: string;
+    sku?: string;
+    quantity: number;
+    rate: number;
+    item_total: number;
+    serial_numbers?: unknown;
+    serialnumbers?: unknown;
+  }>;
   contact_persons?: Array<{ phone?: string; mobile?: string }>;
   billing_address?: { phone?: string };
   shipping_address?: { address?: string; street2?: string; city?: string; state?: string; zip?: string; phone?: string };
 }): DeliveryFieldsFromInvoice {
-  const lineItems = (inv.line_items || []).map((li) => ({
-    name: li.name,
-    sku: li.sku || "",
-    quantity: li.quantity,
-    rate: li.rate,
-    itemTotal: li.item_total,
-  }));
+  const lineItems = (inv.line_items || []).map((li) => {
+    const serialNumbers = extractSerialNumbers(li);
+    return {
+      name: li.name,
+      sku: li.sku || "",
+      quantity: li.quantity,
+      rate: li.rate,
+      itemTotal: li.item_total,
+      ...(serialNumbers.length > 0 ? { serialNumbers } : {}),
+    };
+  });
 
   // Zoho puts the phone in whichever of three places the record happened to be created from.
   const phone =

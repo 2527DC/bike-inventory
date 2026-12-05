@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { redirect } from "next/navigation";
-import { Store } from "lucide-react";
+import { LogOut, Store } from "lucide-react";
 import { Header } from "@/components/header";
 import { BottomNav } from "@/components/bottom-nav";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -12,9 +12,12 @@ import { useBottomNav } from "@/lib/use-bottom-nav";
 import { ApprovalsBadge } from "@/components/approvals-badge";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { PushPromptCard } from "@/components/push-prompt-card";
-import { usePermissions } from "@/lib/use-permissions";
+import { clearPermissionCache, usePermissions } from "@/lib/use-permissions";
 import { useInboxSync } from "@/stores/inbox";
+import { createLogger } from "@/lib/logger";
 import { cn } from "@/lib/utils";
+
+const log = createLogger("dashboard:layout");
 
 export default function DashboardLayout({
   children,
@@ -50,6 +53,12 @@ export default function DashboardLayout({
     .join("")
     .toUpperCase()
     .slice(0, 2);
+
+  function handleSignOut() {
+    log.info("sign out");
+    clearPermissionCache();
+    void signOut({ callbackUrl: "/login" });
+  }
 
   return (
     <div className={cn("flex min-h-screen bg-[#f5f7fa]", !hasNav && "nav-hidden")}>
@@ -92,6 +101,14 @@ export default function DashboardLayout({
                 {initials}
               </span>
             </Link>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 min-h-[36px] text-xs font-semibold text-red-600 hover:bg-red-50 hover:border-red-300 transition-colors cursor-pointer focus-ring shrink-0"
+            >
+              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Sign out</span>
+            </button>
           </div>
         </div>
 

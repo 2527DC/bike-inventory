@@ -13,7 +13,8 @@ export type Tx = Prisma.TransactionClient;
 
 /**
  * A unit that is physically in its warehouse — what a bin count and a stock count see.
- * Not SOLD / LOST / RESET (gone) and not TRANSFERRED (in a van, belonging to no warehouse).
+ * `EXPECTED` is intentionally excluded (pre-printed before arrival; 0 stock until scanned in),
+ * as are SOLD / LOST / RESET (gone) and TRANSFERRED (in a van, belonging to no warehouse).
  */
 export const LIVE_UNIT_STATUSES: UnitStatus[] = [
   "RECEIVED",

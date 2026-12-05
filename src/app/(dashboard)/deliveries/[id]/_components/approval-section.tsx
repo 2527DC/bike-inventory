@@ -69,58 +69,52 @@ export function ApprovalSection({ data, deliveryId, canApprove, canRequest, onCh
   const canAsk = canRequest && REQUEST_STATUSES.includes(data.status) && state !== "approved";
 
   return (
-    <Card
-      className={`mb-3 border ${
-        state === "approved"
-          ? "border-green-200 bg-green-50"
-          : state === "returned"
-            ? "border-red-200 bg-red-50"
-            : state === "requested"
-              ? "border-amber-200 bg-amber-50"
-              : "border-slate-200"
-      }`}
-    >
-      <CardContent className="p-3 space-y-2">
+    <Card className="mb-3 rounded-xl border-slate-200 bg-white">
+      <CardContent className="p-3.5 space-y-2.5">
         {state === "approved" && (
-          <p className="text-sm font-medium text-green-900 flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            Approved for dispatch
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              Dispatch Approved
+            </span>
             {data.approvedAt && (
-              <span className="text-xs font-normal text-green-700">
-                · {new Date(data.approvedAt).toLocaleString("en-IN")}
+              <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                {new Date(data.approvedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
               </span>
             )}
-          </p>
+          </div>
         )}
 
         {state === "returned" && (
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5">
             <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-red-900">Returned for correction</p>
+              <p className="text-xs font-bold text-red-900">Returned for correction</p>
               {data.approvalNote && <p className="text-xs text-red-800 mt-0.5">{data.approvalNote}</p>}
               <p className="text-[11px] text-red-700 mt-0.5">
-                Fix it and request approval again. Dispatch stays blocked until it is approved.
+                Fix it and request approval again. Dispatch stays blocked until approved.
               </p>
             </div>
           </div>
         )}
 
         {state === "requested" && (
-          <p className="text-sm font-medium text-amber-900 flex items-center gap-1.5">
-            <Clock className="h-4 w-4 shrink-0" />
-            Waiting for approval
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+              <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+              Waiting for approval
+            </span>
             {data.approvalRequestedAt && (
-              <span className="text-xs font-normal text-amber-800">
-                · asked {new Date(data.approvalRequestedAt).toLocaleString("en-IN")}
+              <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                {new Date(data.approvalRequestedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
               </span>
             )}
-          </p>
+          </div>
         )}
 
         {state === "none" && (
-          <p className="text-sm text-slate-700">
-            Not approved. Dispatch and Ship need an approval first; a walk-out does not.
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Not approved yet. Van Dispatch and Ship require approval; Gate Walk-Out does not.
           </p>
         )}
 
@@ -131,31 +125,32 @@ export function ApprovalSection({ data, deliveryId, canApprove, canRequest, onCh
             <button
               onClick={() => post("request")}
               disabled={busy !== null}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg text-sm font-medium bg-[#185ad8] hover:bg-[#1047b3] text-white transition-colors disabled:opacity-50"
+              className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap bg-[#0F172A] hover:bg-slate-800 text-white transition-colors disabled:opacity-50"
             >
-              {busy === "request" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              {state === "returned" ? "Request approval again" : "Request approval"}
+              {busy === "request" ? <Loader2 className="h-4 w-4 animate-spin shrink-0" /> : <Send className="h-4 w-4 shrink-0" />}
+              <span>{state === "returned" ? "Re-request Approval" : "Request Approval"}</span>
             </button>
           )}
 
           {canApprove && state !== "approved" && !["DELIVERED", "WALK_OUT"].includes(data.status) && (
-            <>
+            <div className="flex w-full sm:w-auto flex-1 gap-2">
               <button
                 onClick={() => post("approve")}
                 disabled={busy !== null}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg text-sm font-medium bg-green-600 text-white disabled:opacity-50"
+                className="flex-1 flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
               >
-                {busy === "approve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ThumbsUp className="h-4 w-4" />}
-                Approve
+                {busy === "approve" ? <Loader2 className="h-4 w-4 animate-spin shrink-0" /> : <ThumbsUp className="h-4 w-4 shrink-0" />}
+                <span>Approve</span>
               </button>
               <button
                 onClick={() => setShowReject((v) => !v)}
                 disabled={busy !== null}
-                className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg text-sm font-medium bg-white border border-red-300 text-red-700 disabled:opacity-50"
+                className="flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap bg-white border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50"
               >
-                <Undo2 className="h-4 w-4" /> Return
+                <Undo2 className="h-4 w-4 shrink-0" />
+                <span>Return</span>
               </button>
-            </>
+            </div>
           )}
         </div>
 

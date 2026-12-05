@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import {
-  FileText, RotateCcw, Truck, CheckCircle2, AlertTriangle,
-  Plus, Save, ArrowRight, Layers,
+  FileText, RotateCcw, Truck,
+  Plus, Save, ArrowRight,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -193,25 +193,6 @@ export function OutwardComplianceCard({
     }
   };
 
-  const handleAddMixedClasses = async () => {
-    setBusy(true);
-    setErr(null);
-    setMsg(null);
-    try {
-      const { error } = await apiTry(`/api/deliveries/${delivery.id}/outward-ops`, {
-        method: "POST",
-        json: { action: "add_mixed_class_lines" },
-      });
-      if (error) setErr(error);
-      else {
-        setMsg("Added Accessory + Non-Stock Service + Second-Hand lines to invoice.");
-        onDeliveryRefresh();
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const ewb = ops?.eWayBill;
   const returns = ops?.salesReturns ?? [];
   const rp = ops?.reversePickup;
@@ -219,7 +200,7 @@ export function OutwardComplianceCard({
   return (
     <Card className="mb-3 border-slate-200">
       <CardContent className="p-3 space-y-3">
-        {/* Top Header + Mixed-Class Helper */}
+        {/* Top Header */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <p className="text-xs font-bold text-slate-900">
@@ -229,14 +210,6 @@ export function OutwardComplianceCard({
               E-Way Bill tracking, customer sales returns, and reverse-pickup lifecycle
             </p>
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleAddMixedClasses}
-            className="px-2.5 py-1 rounded-md border border-violet-200 bg-violet-50 text-[11px] font-semibold text-violet-700 hover:bg-violet-100 flex items-center gap-1"
-          >
-            <Layers className="h-3 w-3" /> + Mixed-Class Lines (INV-089)
-          </button>
         </div>
 
         {/* 3-Tab Segmented Switcher */}
@@ -448,7 +421,7 @@ export function OutwardComplianceCard({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="text-[11px] text-slate-500">Return Reason</label>
                   <Input
@@ -456,6 +429,17 @@ export function OutwardComplianceCard({
                     onChange={(e) => setRetReason(e.target.value)}
                     placeholder="Reason for return..."
                     className="text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-500">
+                    Returned Cycle Barcode (Optional)
+                  </label>
+                  <Input
+                    value={retUnitCode}
+                    onChange={(e) => setRetUnitCode(e.target.value)}
+                    placeholder="e.g. C20-2282-1"
+                    className="text-xs font-mono"
                   />
                 </div>
                 <div>

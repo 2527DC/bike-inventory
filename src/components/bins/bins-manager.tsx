@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { CategoryMultiSelect } from "@/components/category-multi-select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { UnitLabelSheet } from "@/components/units/unit-label-sheet";
+import { BinLabelSheet } from "@/components/bins/bin-label-sheet";
 import { DeleteBinDialog } from "@/components/bins/delete-bin-dialog";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -221,6 +222,12 @@ export function BinsManager() {
 
   // The printable sheet (R46), opened with the new codes, a whole bin, or one item.
   const [labelSheet, setLabelSheet] = useState<{ unitIds?: string[]; binId?: string; heading: string } | null>(null);
+  // Printable Bin Rack Barcode Labels (plan 0212, R9)
+  const [binBarcodeSheet, setBinBarcodeSheet] = useState<{
+    warehouseId?: string;
+    binIds?: string[];
+    heading?: string;
+  } | null>(null);
 
   // P6b: clear one unit's no-assembly stamp, with a reason.
   const [markUnit, setMarkUnit] = useState<InventoryUnitDetail | null>(null);
@@ -927,7 +934,18 @@ export function BinsManager() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* The "Bin Tracking" on/off switch was removed: bins are always on (plan 2109, Q27). */}
+          <Button
+            variant="outline"
+            onClick={() =>
+              setBinBarcodeSheet({
+                warehouseId: selectedWarehouseId !== "ALL" ? selectedWarehouseId : undefined,
+              })
+            }
+            className="gap-2 border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+          >
+            <Printer className="h-4 w-4 text-[#185ad8]" />
+            Print Bin Barcodes
+          </Button>
 
           {canEdit("bins") && (
             <Button
@@ -1676,6 +1694,20 @@ export function BinsManager() {
                   <ArrowRightLeft className="h-3.5 w-3.5 text-blue-600" /> Move Out
                 </Button>
 
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setBinBarcodeSheet({
+                      binIds: [selectedBinForDetail.id],
+                      heading: `Rack sticker for Bin ${selectedBinForDetail.code} · ${selectedBinForDetail.warehouse.name}`,
+                    })
+                  }
+                  className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700 hover:bg-slate-100"
+                >
+                  <Printer className="h-3.5 w-3.5 text-[#185ad8]" /> Bin sticker
+                </Button>
+
                 {/* R46: reprint every label on this shelf. */}
                 <Button
                   size="sm"
@@ -1689,7 +1721,7 @@ export function BinsManager() {
                   }
                   className="h-8 gap-1.5 border-slate-200 text-xs text-slate-700 hover:bg-slate-100"
                 >
-                  <Printer className="h-3.5 w-3.5 text-blue-600" /> Print labels
+                  <Printer className="h-3.5 w-3.5 text-blue-600" /> Item labels
                 </Button>
 
                 {/* The bin-level "Generate codes" button was removed (plan 2109, Q24, R31). */}
@@ -2395,6 +2427,16 @@ export function BinsManager() {
           binId={labelSheet.binId}
           heading={labelSheet.heading}
           onClose={() => setLabelSheet(null)}
+        />
+      )}
+
+      {/* ── MODAL 8: PRINTABLE BIN BARCODE LABELS (plan 0212, R9) ── */}
+      {binBarcodeSheet && (
+        <BinLabelSheet
+          warehouseId={binBarcodeSheet.warehouseId}
+          binIds={binBarcodeSheet.binIds}
+          heading={binBarcodeSheet.heading}
+          onClose={() => setBinBarcodeSheet(null)}
         />
       )}
     </div>

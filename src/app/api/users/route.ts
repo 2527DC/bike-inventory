@@ -7,10 +7,12 @@ import { successResponse, errorResponse, paginatedResponse, parseSearchParams } 
 import { userSchema } from "@/lib/validations";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { validateSiteAssignment } from "@/lib/site-assignment";
+import { canAccessStore, getUserSiteScope } from "@/lib/site-scope";
 
 export async function GET(req: NextRequest) {
   try {
-    await requireFeature("team", "view");
+    const actor = await requireFeature("team", "view");
+    const scope = getUserSiteScope(actor);
     const { page, limit, skip, search } = parseSearchParams(req.url);
     // Filtered here rather than in the browser: pagination is server-side, so a client-side
     // filter would leave the page claiming "Showing 1-20 of 47" while rendering three rows.
@@ -18,6 +20,7 @@ export async function GET(req: NextRequest) {
 
     const where = {
       ...(roleId ? { roleId } : {}),
+      ...(scope.storeId ? { storeId: scope.storeId, role: { isSystem: false } } : {}),
       ...(search && {
         OR: [
           { name: { contains: search, mode: "insensitive" as const } },
@@ -61,7 +64,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    await requireFeature("team", "create");
+    const actor = await requireFeature("team", "create");
+    const scope = getUserSiteScope(actor);
     const body = await req.json();
     const data = userSchema.parse(body);
 
@@ -82,15 +86,23 @@ export async function POST(req: NextRequest) {
     // from whatever the role holds, which is what makes access editable after the fact.
     const role = await prisma.role.findUnique({
       where: { id: data.roleId },
-      select: { id: true, isActive: true },
+      select: { id: true, isActive: true, isSystem: true },
     });
     if (!role) return errorResponse("Role not found", 400);
     if (!role.isActive) return errorResponse("That role is deactivated", 400);
+    if (scope.storeId && role.isSystem) {
+      return errorResponse("Store managers cannot assign system administrator roles", 403);
+    }
+
+    const effectiveStoreId = scope.storeId ?? data.storeId ?? null;
+    if (scope.storeId && data.storeId && !canAccessStore(scope, data.storeId)) {
+      return errorResponse("You can only create team members inside your assigned store", 403);
+    }
 
     // The store/warehouse pair must hold. The select on /team/new filters warehouses to the
     // chosen store, but that is cosmetic — a hand-rolled request can send any pair.
     const siteError = await validateSiteAssignment({
-      storeId: data.storeId,
+      storeId: effectiveStoreId,
       warehouseId: data.warehouseId,
     });
     if (siteError) return errorResponse(siteError, 400);
@@ -105,7 +117,7 @@ export async function POST(req: NextRequest) {
         password: hashedPassword,
         roleId: role.id,
         accessCode: data.accessCode.toUpperCase(),
-        storeId: data.storeId ?? null,
+        storeId: effectiveStoreId,
         warehouseId: data.warehouseId ?? null,
       },
       select: {

@@ -6,6 +6,7 @@ export interface LineItem {
   quantity: number;
   rate: number;
   itemTotal?: number;
+  serialNumbers?: string[];
 }
 
 export interface DeliveryData {
@@ -84,6 +85,17 @@ export interface DeliveryData {
   approvalReturnedAt: string | null;
   approvalNote: string | null;
   approved: boolean;
+
+  // ─── Plan 0312 (R3–R6): Scan-First Handover & Box-Piece Tracking ─────────────────────────
+  hasBoxPiece?: boolean;
+  serialVerifiedAt?: string | null;
+  unitScans?: Array<{
+    id: string;
+    scannedSerial: string;
+    billedSerial: string | null;
+    isBoxPiece: boolean;
+    fromBin?: { code: string } | null;
+  }>;
 }
 
 export interface DeliveryPaymentData {

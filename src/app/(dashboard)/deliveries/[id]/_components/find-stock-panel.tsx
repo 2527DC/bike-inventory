@@ -22,7 +22,7 @@ interface Source {
   warehouseName: string;
   kind: "FLOOR" | "GODOWN";
   quantity: number;
-  units: { assembled: number; unassembled: number; noAssembly: number };
+  units: { assembled: number; unassembled: number; noAssembly: number; bins?: string[] };
 }
 
 interface Line {
@@ -200,9 +200,14 @@ export function FindStockPanel({ deliveryId, onRaised }: { deliveryId: string; o
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium text-slate-700 truncate">
                       {s.warehouseName} <span className="text-slate-400">· {s.kind.toLowerCase()}</span>
+                      {s.units.bins && s.units.bins.length > 0 && (
+                        <span className="ml-1.5 rounded bg-slate-900 text-white font-mono text-[10px] px-1.5 py-0.5">
+                          Bin {s.units.bins.join(", ")}
+                        </span>
+                      )}
                     </p>
                     <p className="text-[10px] text-slate-400 tabular-nums">
-                      {s.quantity} usable · {s.units.assembled} built, {s.units.unassembled} unbuilt
+                      {s.quantity} usable · {s.units.assembled} built, {s.units.unassembled} box piece
                       {s.units.noAssembly > 0 ? `, ${s.units.noAssembly} no assembly` : ""}
                     </p>
                   </div>
@@ -239,8 +244,7 @@ export function FindStockPanel({ deliveryId, onRaised }: { deliveryId: string; o
         {saving ? "Raising…" : `Create transfer request (${total})`}
       </button>
       <p className="text-[10px] text-slate-500">
-        One request per source warehouse, sent for approval. The delivery challan or tax invoice is
-        attached before dispatch, not now.
+        Appears immediately in the source Godown&apos;s Transfer Outward queue to scan &amp; send out — no PDF challan needed.
       </p>
 
       {data && data.transfers.length > 0 && (
