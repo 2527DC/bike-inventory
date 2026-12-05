@@ -27,6 +27,7 @@ export interface CurrentUser {
    * permission itself still comes from requireFeature.
    */
   warehouseId: string | null;
+  storeId: string | null;
 }
 
 export async function getServerSession() {
@@ -109,6 +110,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
     roleName: access.roleName,
     isActive: access.user.isActive,
     warehouseId: access.user.warehouseId,
+    storeId: access.user.storeId,
   };
 });
 

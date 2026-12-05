@@ -343,7 +343,7 @@ function InwardScreen() {
     <div className="space-y-3 sm:space-y-3.5 pb-24 sm:pb-10">
       <WorkbenchHeader
         eyebrow="Operations · Stock Management"
-        title="1 Inward"
+        title="Inward"
         subtitle="Vendor invoice entry, Zoho serial push, pre-arrival barcode labels & dock scan putaway"
         actions={
           canIntake ? (

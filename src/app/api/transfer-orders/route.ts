@@ -12,6 +12,7 @@ import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { userCan } from "@/lib/rbac";
 import { z } from "zod";
 import { listWarehouses, type WarehouseRef } from "@/lib/warehouses";
+import { getUserSiteScope } from "@/lib/site-scope";
 import { transferItemSchema, validateTransferItems, isRefusal } from "@/lib/transfers/items";
 import { recordApprovalEvent } from "@/lib/approvals/events";
 import { notifyTransferApprovalRequested } from "@/lib/approvals/actions/transfer";
@@ -108,12 +109,18 @@ export async function GET(req: NextRequest) {
     // `status as "PENDING" | "APPROVED" | "REJECTED"` — a lie once IN_TRANSIT existed, and one
     // that would have handed Prisma an invalid enum value straight from the query string.
     const statusFilter = ALL_STATUSES.find((s) => s === status);
+    const scope = getUserSiteScope(user);
 
     const where = {
       ...(!canSeeAll && { createdById: user.id }),
       ...(statusFilter && { status: statusFilter }),
       // The receiving clerk's "incoming to me" view, served by the [toWarehouseId] index.
       ...(toWarehouseId && { toWarehouseId }),
+      ...(scope.warehouseId
+        ? { OR: [{ fromWarehouseId: scope.warehouseId }, { toWarehouseId: scope.warehouseId }] }
+        : scope.storeId
+          ? { OR: [{ fromStoreId: scope.storeId }, { toStoreId: scope.storeId }] }
+          : {}),
       // IST day bounds, not UTC ones.
       //
       // `new Date("2026-09-07")` is midnight UTC, which is 05:30 IST — so a transfer raised
@@ -228,11 +235,25 @@ export async function POST(req: NextRequest) {
     }
     if (user.warehouseId && fromWh.id !== user.warehouseId && toWh.id !== user.warehouseId) {
       log.warn("transfer refused: locked warehouse mismatch", {
-        userWarehouseId: user.warehouseId,
-        askedFromWarehouseId: fromWh.id,
-        askedToWarehouseId: toWh.id,
+        userId: user.id,
+        warehouseId: user.warehouseId,
+        fromWarehouseId: fromWh.id,
+        toWarehouseId: toWh.id,
       });
-      return errorResponse("You can only raise or send transfers involving your assigned location.", 403);
+      return errorResponse(
+        "Your account is restricted to your assigned warehouse and cannot transfer between other locations",
+        403
+      );
+    }
+    const scope = getUserSiteScope(user);
+    if (scope.storeId && (fromWh.storeId !== scope.storeId || toWh.storeId !== scope.storeId)) {
+      log.warn("transfer refused: cross-store transfer not permitted for store-scoped user", {
+        userId: user.id,
+        storeId: scope.storeId,
+        fromStoreId: fromWh.storeId,
+        toStoreId: toWh.storeId,
+      });
+      return errorResponse("You can only transfer stock within your assigned store", 403);
     }
     const kinds = kindsForMode(mode);
     if (fromWh.kind !== kinds.from || toWh.kind !== kinds.to) {

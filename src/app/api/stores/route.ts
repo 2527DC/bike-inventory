@@ -6,6 +6,7 @@ import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireAuth, requireFeature, AuthError } from "@/lib/auth-helpers";
 import { storeSchema } from "@/lib/validations";
 import { clearStoreCache } from "@/lib/stores";
+import { getUserSiteScope } from "@/lib/site-scope";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("api:stores");
@@ -31,10 +32,14 @@ const log = createLogger("api:stores");
  */
 export async function GET() {
   try {
-    await requireAuth();
+    const user = await requireAuth();
+    const scope = getUserSiteScope(user);
 
     const stores = await prisma.store.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        ...(scope.storeId ? { id: scope.storeId } : {}),
+      },
       select: {
         id: true,
         code: true,
@@ -48,7 +53,10 @@ export async function GET() {
         zohoOrganizationId: true,
         sortOrder: true,
         warehouses: {
-          where: { isActive: true },
+          where: {
+            isActive: true,
+            ...(scope.warehouseId ? { id: scope.warehouseId } : {}),
+          },
           // invoicePrefix + isPrimary live on the FLOOR warehouse since plan 1609 (R30, R33);
           // /stores shows them on the warehouse rows.
           select: {

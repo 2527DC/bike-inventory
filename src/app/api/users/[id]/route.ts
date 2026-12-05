@@ -8,6 +8,7 @@ import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { getAccess } from "@/lib/rbac";
 import { createLogger } from "@/lib/logger";
 import { validateSiteAssignment } from "@/lib/site-assignment";
+import { canAccessStore, getUserSiteScope } from "@/lib/site-scope";
 import { MAX_NAV_TABS } from "@/lib/nav-tabs";
 
 const log = createLogger("api:users:id");
@@ -28,7 +29,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireFeature("team", "view");
+    const actor = await requireFeature("team", "view");
+    const scope = getUserSiteScope(actor);
     const { id } = await params;
 
     const user = await prisma.user.findUnique({
@@ -38,7 +40,7 @@ export async function GET(
         name: true,
         email: true,
         roleId: true,
-        role: { select: { id: true, key: true, name: true } },
+        role: { select: { id: true, key: true, name: true, isSystem: true } },
         storeId: true,
         warehouseId: true,
         store: { select: { id: true, code: true, name: true } },
@@ -53,6 +55,9 @@ export async function GET(
     });
 
     if (!user) return errorResponse("User not found", 404);
+    if (scope.storeId && (!canAccessStore(scope, user.storeId) || user.role?.isSystem)) {
+      return errorResponse("You can only view staff within your assigned store", 403);
+    }
 
     // The modules this person can actually open, so the admin UI offers only bottom-nav tabs
     // they are permitted to reach. Resolved from their role's grants, not from the user row.
@@ -69,12 +74,19 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireFeature("team", "edit");
+    const actor = await requireFeature("team", "edit");
+    const scope = getUserSiteScope(actor);
     const { id } = await params;
     const body = await req.json();
 
-    const existing = await prisma.user.findUnique({ where: { id } });
+    const existing = await prisma.user.findUnique({
+      where: { id },
+      include: { role: { select: { isSystem: true } } },
+    });
     if (!existing) return errorResponse("User not found", 404);
+    if (scope.storeId && (!canAccessStore(scope, existing.storeId) || existing.role?.isSystem)) {
+      return errorResponse("You can only edit staff within your assigned store", 403);
+    }
 
     const updateData: Record<string, unknown> = {};
     if (body.name && typeof body.name === "string") updateData.name = body.name.trim();
@@ -85,10 +97,13 @@ export async function PUT(
     if (body.roleId !== undefined) {
       const role = await prisma.role.findUnique({
         where: { id: String(body.roleId) },
-        select: { id: true, isActive: true },
+        select: { id: true, isActive: true, isSystem: true },
       });
       if (!role) return errorResponse("Role not found", 400);
       if (!role.isActive) return errorResponse("That role is deactivated", 400);
+      if (scope.storeId && role.isSystem) {
+        return errorResponse("Store managers cannot assign system administrator roles", 403);
+      }
       updateData.roleId = role.id;
     }
 
@@ -124,6 +139,10 @@ export async function PUT(
       const nextWarehouseId = warehouseTouched
         ? (body.warehouseId === null ? null : String(body.warehouseId))
         : existing.warehouseId;
+
+      if (scope.storeId && !canAccessStore(scope, nextStoreId)) {
+        return errorResponse("You can only assign staff within your assigned store", 403);
+      }
 
       // Validated as the row will LOOK AFTER the update, not as the body arrived. Changing
       // only the store while an old warehouse stays behind is exactly the case that would
@@ -176,6 +195,7 @@ export async function DELETE(
 ) {
   try {
     const currentUser = await requireFeature("team", "delete");
+    const scope = getUserSiteScope(currentUser);
     const { id } = await params;
 
     if (currentUser.id === id) {
@@ -185,7 +205,8 @@ export async function DELETE(
     const user = await prisma.user.findUnique({
       where: { id },
       select: {
-        id: true, name: true, isActive: true,
+        id: true, name: true, isActive: true, storeId: true,
+        role: { select: { isSystem: true } },
         _count: {
           select: {
             transactions: true,
@@ -195,6 +216,9 @@ export async function DELETE(
       },
     });
     if (!user) return errorResponse("User not found", 404);
+    if (scope.storeId && (!canAccessStore(scope, user.storeId) || user.role?.isSystem)) {
+      return errorResponse("You can only delete staff within your assigned store", 403);
+    }
 
     const hasHistory = user._count.transactions > 0 || user._count.stockCounts > 0;
 

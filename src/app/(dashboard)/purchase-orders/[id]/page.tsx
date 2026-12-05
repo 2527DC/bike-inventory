@@ -380,11 +380,11 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
             <FileCheck2 className="h-4 w-4 text-[#185ad8] shrink-0" />
             <span>
               <strong>PO marked Invoiced.</strong> Upload the supplier tax bill and receive stock separately on{" "}
-              <strong>1 Inward</strong>.
+              <strong>Inward</strong>.
             </span>
           </div>
           <Link href="/inbound" className="font-semibold text-[#185ad8] hover:underline">
-            Go to 1 Inward →
+            Go to Inward →
           </Link>
         </div>
       )}

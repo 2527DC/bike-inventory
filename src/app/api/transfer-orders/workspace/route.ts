@@ -7,6 +7,7 @@ import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { userCan } from "@/lib/rbac";
 import { listWarehouses } from "@/lib/warehouses";
+import { getUserSiteScope } from "@/lib/site-scope";
 import { getWarehouseQtyMap } from "@/lib/stock-location";
 import { createLogger } from "@/lib/logger";
 
@@ -31,15 +32,22 @@ export async function GET(req: NextRequest) {
     const user = await requireFeature("transfers", "view");
     const askedWarehouseId = req.nextUrl.searchParams.get("warehouseId") || null;
 
-    const [canApprove, canEdit, canCreate, warehouses] = await Promise.all([
+    const [canApprove, canEdit, canCreate, allWarehouses] = await Promise.all([
       userCan(user.id, "transfers", "approve"),
       userCan(user.id, "transfers", "edit"),
       userCan(user.id, "transfers", "create"),
       listWarehouses(),
     ]);
 
+    const scope = getUserSiteScope(user);
+    // Keep all active warehouses within the user's assigned store (so a floor clerk can still
+    // choose "Bring From: Warehouse" within the same store), while hiding all other stores.
+    const warehouses = scope.storeId
+      ? allWarehouses.filter((w) => w.storeId === scope.storeId)
+      : allWarehouses;
+
     const effectiveWarehouseId =
-      user.warehouseId ??
+      scope.warehouseId ??
       (askedWarehouseId && warehouses.some((w) => w.id === askedWarehouseId) ? askedWarehouseId : warehouses[0]?.id ?? null);
     const activeWarehouse = effectiveWarehouseId
       ? warehouses.find((w) => w.id === effectiveWarehouseId) ?? null
@@ -107,7 +115,14 @@ export async function GET(req: NextRequest) {
       }),
       canApprove
         ? prisma.transferOrder.findMany({
-            where: { status: { in: [...OPEN, "IN_TRANSIT"] } },
+            where: {
+              status: { in: [...OPEN, "IN_TRANSIT"] },
+              ...(scope.warehouseId
+                ? { OR: [{ fromWarehouseId: scope.warehouseId }, { toWarehouseId: scope.warehouseId }] }
+                : scope.storeId
+                  ? { OR: [{ fromStoreId: scope.storeId }, { toStoreId: scope.storeId }] }
+                  : {}),
+            },
             include: includeShape,
             orderBy: { createdAt: "desc" },
             take: 50,
@@ -115,7 +130,15 @@ export async function GET(req: NextRequest) {
         : Promise.resolve([]),
       canApprove
         ? prisma.transferOrder.findMany({
-            where: { status: "IN_TRANSIT", missingEscalatedAt: { not: null } },
+            where: {
+              status: "IN_TRANSIT",
+              missingEscalatedAt: { not: null },
+              ...(scope.warehouseId
+                ? { OR: [{ fromWarehouseId: scope.warehouseId }, { toWarehouseId: scope.warehouseId }] }
+                : scope.storeId
+                  ? { OR: [{ fromStoreId: scope.storeId }, { toStoreId: scope.storeId }] }
+                  : {}),
+            },
             include: includeShape,
             orderBy: { missingEscalatedAt: "desc" },
             take: 20,

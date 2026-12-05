@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Loader2, Lock, QrCode, UserCheck } from "lucide-react";
@@ -90,16 +90,16 @@ export default function NewStockAuditPage() {
     };
   }, []);
 
-  const selectedStore = stores.find((s) => s.id === storeId) ?? null;
-  const selectedWarehouse = selectedStore?.warehouses.find((w) => w.id === warehouseId) ?? null;
+  const effectiveStoreId = storeId || (stores.length === 1 ? stores[0].id : "");
+  const selectedStore = stores.find((s) => s.id === effectiveStoreId) ?? null;
+  const effectiveWarehouseId =
+    warehouseId || (selectedStore?.warehouses.length === 1 ? selectedStore.warehouses[0].id : "");
+  const selectedWarehouse = selectedStore?.warehouses.find((w) => w.id === effectiveWarehouseId) ?? null;
+  const effectiveTitle = title || (selectedWarehouse ? `Warehouse Audit - ${selectedWarehouse.name}` : "");
 
-  const warehouseBins = useMemo(
-    () =>
-      bins
-        .filter((b) => b.warehouse?.id === warehouseId)
-        .sort((a, b) => a.code.localeCompare(b.code)),
-    [bins, warehouseId]
-  );
+  const warehouseBins = bins
+    .filter((b) => b.warehouse?.id === effectiveWarehouseId)
+    .sort((a, b) => a.code.localeCompare(b.code));
 
   const selectStore = (id: string) => {
     setStoreId(id);
@@ -117,11 +117,11 @@ export default function NewStockAuditPage() {
   };
 
   const handleSubmit = async () => {
-    if (!storeId) {
+    if (!effectiveStoreId) {
       setError("Choose a store");
       return;
     }
-    if (!warehouseId) {
+    if (!effectiveWarehouseId) {
       setError("Choose a warehouse");
       return;
     }
@@ -134,7 +134,7 @@ export default function NewStockAuditPage() {
       setError("Select who will scan this audit");
       return;
     }
-    if (!title.trim() || !dueDate) {
+    if (!effectiveTitle.trim() || !dueDate) {
       setError("Title and due date are required");
       return;
     }
@@ -149,11 +149,11 @@ export default function NewStockAuditPage() {
     }>("/api/stock-counts", {
       method: "POST",
       json: {
-        title: title.trim(),
+        title: effectiveTitle.trim(),
         dueDate,
         notes: notes.trim() || undefined,
-        storeId,
-        warehouseId,
+        storeId: effectiveStoreId,
+        warehouseId: effectiveWarehouseId,
         assignedToId: targetAssignee,
         selfCount: assignMode === "self",
       },
@@ -161,7 +161,7 @@ export default function NewStockAuditPage() {
     setSubmitting(false);
 
     if (err || !data) {
-      log.error("stock count create failed", { status, storeId, warehouseId });
+      log.error("stock count create failed", { status, storeId: effectiveStoreId, warehouseId: effectiveWarehouseId });
       setError(err || "Failed to create stock audit");
       return;
     }
@@ -178,7 +178,7 @@ export default function NewStockAuditPage() {
       title: "Whole-Warehouse Audit Created",
       referenceId: data.countNo || data.id,
       items: [
-        { label: "Title", value: title.trim() },
+        { label: "Title", value: effectiveTitle.trim() },
         { label: "Warehouse", value: `${selectedWarehouse?.name ?? "—"} (${warehouseBins.length} Bins)` },
         { label: "Assigned To", value: assignedUser?.name || "—" },
         { label: "Due Date", value: new Date(dueDate).toLocaleDateString("en-IN") },
@@ -188,10 +188,10 @@ export default function NewStockAuditPage() {
   };
 
   const missing: string[] = [];
-  if (!storeId) missing.push("store");
-  if (!warehouseId) missing.push("warehouse");
+  if (!effectiveStoreId) missing.push("store");
+  if (!effectiveWarehouseId) missing.push("warehouse");
   else if (warehouseBins.length === 0) missing.push("active bins in warehouse");
-  if (!title.trim()) missing.push("title");
+  if (!effectiveTitle.trim()) missing.push("title");
   if (!dueDate) missing.push("due date");
   if (assignMode === "team" && !assignedTo) missing.push("team member");
 
@@ -216,14 +216,14 @@ export default function NewStockAuditPage() {
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading stores…
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
+            <div className={stores.length === 1 ? "grid grid-cols-1 gap-2" : "grid grid-cols-2 gap-2"}>
               {stores.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => selectStore(s.id)}
                   className={`min-h-[46px] rounded-lg text-sm font-semibold border transition-colors focus-ring cursor-pointer ${
-                    storeId === s.id
+                    effectiveStoreId === s.id
                       ? "bg-[#185ad8] text-white border-[#185ad8]"
                       : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                   }`}
@@ -241,9 +241,9 @@ export default function NewStockAuditPage() {
             <label className="block text-xs font-bold uppercase tracking-[0.04em] text-slate-600 mb-2">
               2 · Warehouse (All Active Bins Included) *
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={selectedStore.warehouses.length === 1 ? "grid grid-cols-1 gap-2" : "grid grid-cols-2 gap-2"}>
               {selectedStore.warehouses.map((w) => {
-                const isSelected = warehouseId === w.id;
+                const isSelected = effectiveWarehouseId === w.id;
                 return (
                   <button
                     key={w.id}
@@ -382,7 +382,7 @@ export default function NewStockAuditPage() {
               <Input
                 id="audit-title"
                 placeholder="e.g. Warehouse Audit - BCH Warehouse"
-                value={title}
+                value={effectiveTitle}
                 onChange={(e) => setTitle(e.target.value)}
                 className="min-h-[44px]"
               />

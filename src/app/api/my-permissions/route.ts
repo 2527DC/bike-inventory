@@ -14,7 +14,13 @@ export async function GET() {
     const { user, access } = await requireAccess();
 
     return successResponse({
-      user: { id: user.id, name: user.name, email: user.email },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        storeId: user.storeId,
+        warehouseId: user.warehouseId,
+      },
       role: { key: access.roleKey, name: access.roleName },
       permissions: access.permissions,
       modules: access.modules,

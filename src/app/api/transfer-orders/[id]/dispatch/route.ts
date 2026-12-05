@@ -6,6 +6,7 @@ import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { z } from "zod";
 import { warehouseById } from "@/lib/warehouses";
+import { canAccessWarehouse, getUserSiteScope } from "@/lib/site-scope";
 import { assertTransition, TransitionError } from "@/lib/transfers/transitions";
 import { EWAY_BILL_THRESHOLD } from "@/lib/transfers/policy";
 import { moveOutOfWarehouse, writeTransferLedgerRow } from "@/lib/transfers/stock";
@@ -101,6 +102,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const sourceWh = await warehouseById(sourceId);
     if (!sourceWh) return errorResponse("This transfer's source is no longer an active warehouse.", 400);
+    const scope = getUserSiteScope(user);
+    if (!canAccessWarehouse(scope, { id: sourceWh.id, storeId: sourceWh.storeId })) {
+      return errorResponse("You can only dispatch stock from your assigned store or warehouse.", 403);
+    }
     const destWh = order.toWarehouseId ? await warehouseById(order.toWarehouseId) : null;
 
     const eWayBillNo = input.eWayBillNo?.trim() || order.eWayBillNo || null;
@@ -143,7 +148,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             throw new Error(`Cycle ${u.unitCode} (${u.product.name}) is not in ${sourceWh.name}.`);
           }
           if (u.status === "EXPECTED") {
-            throw new Error(`Cycle ${u.unitCode} is awaiting Inward arrival — receive it on 1 Inward first.`);
+            throw new Error(`Cycle ${u.unitCode} is awaiting Inward arrival — receive it on Inward first.`);
           }
           if (!(LIVE_UNIT_STATUSES as readonly string[]).includes(u.status)) {
             throw new Error(`Cycle ${u.unitCode} is ${u.status.toLowerCase()} and cannot be transferred.`);

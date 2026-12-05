@@ -355,7 +355,7 @@ export async function POST(
 
     if (unit.status === "EXPECTED") {
       return errorResponse(
-        `Cycle ${unit.unitCode} has not arrived into stock yet — scan and receive it on 1 Inward first.`,
+        `Cycle ${unit.unitCode} has not arrived into stock yet — scan and receive it on Inward first.`,
         409
       );
     }

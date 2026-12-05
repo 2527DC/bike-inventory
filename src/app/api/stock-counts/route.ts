@@ -6,6 +6,7 @@ import { successResponse, errorResponse, paginatedResponse, parseSearchParams } 
 import { stockCountSchema } from "@/lib/validations";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { userCan } from "@/lib/rbac";
+import { canAccessStore, canAccessWarehouse, getUserSiteScope } from "@/lib/site-scope";
 import { getBinQtyMap } from "@/lib/units/bin-qty";
 import { productIdsForBinRules } from "@/lib/bins/rule-products";
 import {
@@ -36,10 +37,12 @@ export async function GET(req: NextRequest) {
 
     // Non-admins only see their own assigned stock counts
     const isAdmin = await userCan(user.id, "stock_audit", "approve");
+    const scope = getUserSiteScope(user);
 
     const where = {
       ...(statuses && statuses.length > 0 && { status: { in: statuses } }),
       ...((mine || !isAdmin) && { assignedToId: user.id }),
+      ...(scope.warehouseId ? { warehouseId: scope.warehouseId } : scope.storeId ? { storeId: scope.storeId } : {}),
     };
 
     const [counts, total] = await Promise.all([
@@ -167,6 +170,11 @@ export async function POST(req: NextRequest) {
     if (!scopedWarehouse) {
       log.warn("stock count refused", { reason: "warehouse not in store", storeId: store.id, warehouseId: data.warehouseId });
       return errorResponse(`That warehouse is not an active warehouse of ${store.name}`, 400);
+    }
+
+    const scope = getUserSiteScope(user);
+    if (!canAccessStore(scope, store.id) || !canAccessWarehouse(scope, { id: scopedWarehouse.id, storeId: store.id })) {
+      return errorResponse("You can only create audits inside your assigned store or warehouse", 403);
     }
 
     // ─── WHOLE-WAREHOUSE MULTI-BIN AUDIT (plan 0212, R1, Q2) ─────────────────────────────

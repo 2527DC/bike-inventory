@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { canAccessWarehouse, getUserSiteScope } from "@/lib/site-scope";
 import { loadHomeBinRules, pickHomeBin } from "@/lib/bins/rule-match";
 import { BinMoveRefused, placeUnitsInBin } from "@/lib/units";
 import { assertRuleBin, RuleBinLocked } from "@/lib/inbound/rule-bin";
@@ -129,6 +130,7 @@ export async function POST(
   const { id } = await params;
   try {
     const user = await requireFeature("inbound", "approve");
+    const scope = getUserSiteScope(user);
     const body = await req.json();
     const { items, round = 1, warehouseId } = body;
 
@@ -157,9 +159,12 @@ export async function POST(
 
         const targetBin = await tx.bin.findUnique({
           where: { id: binId },
-          select: { id: true, warehouseId: true, code: true },
+          select: { id: true, warehouseId: true, code: true, warehouse: { select: { id: true, storeId: true } } },
         });
         if (!targetBin) continue;
+        if (!canAccessWarehouse(scope, targetBin.warehouse)) {
+          throw new BinMoveRefused("You can only put stock away inside your assigned store or warehouse");
+        }
 
         const effectiveWarehouseId = warehouseId || targetBin.warehouseId;
 

@@ -143,7 +143,7 @@ export async function POST(
 
     if (unit && unit.status === "EXPECTED") {
       return errorResponse(
-        `Barcode ${unit.unitCode} (${unit.product.name}) is pre-generated for an unreceived Inward shipment — receive it on 1 Inward first.`,
+        `Barcode ${unit.unitCode} (${unit.product.name}) is pre-generated for an unreceived Inward shipment — receive it on Inward first.`,
         409
       );
     }

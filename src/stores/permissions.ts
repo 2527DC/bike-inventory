@@ -58,7 +58,13 @@ type PermissionMap = Record<string, Partial<Record<PermAction, boolean>>>;
 
 interface PermissionState {
   status: "idle" | "loading" | "ready" | "error";
-  user: { id: string; name: string; email: string } | null;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    storeId?: string | null;
+    warehouseId?: string | null;
+  } | null;
   role: { key: string; name: string } | null;
   permissions: PermissionMap;
   modules: GrantedModule[];

@@ -242,6 +242,12 @@ export default function BrandCountPage() {
   const handleSelectBrand = (brand: Brand) => {
     setSelectedBrand(brand);
     loadProducts(brand.id);
+    if (!selectedStoreId && stores.length === 1) {
+      setSelectedStoreId(stores[0].id);
+      if (stores[0].warehouses.length === 1) {
+        setSelectedLocation(stores[0].warehouses[0].id);
+      }
+    }
     // Step 2 is store → warehouse → bin.
     setStep("bin");
   };

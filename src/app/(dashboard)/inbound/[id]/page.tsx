@@ -534,7 +534,7 @@ export default function InwardDetailPage({ params }: { params: Promise<{ id: str
       <div className="p-6 text-center space-y-3">
         <p className="text-sm font-semibold text-slate-700">{actionError || "Inward shipment not found"}</p>
         <Link href="/inbound" className="text-xs font-semibold text-[#185ad8] hover:underline">
-          ← Back to 1 Inward
+          ← Back to Inward
         </Link>
       </div>
     );
@@ -562,8 +562,8 @@ export default function InwardDetailPage({ params }: { params: Promise<{ id: str
     <div className="space-y-3.5 pb-16">
       <WorkbenchHeader
         backHref="/inbound"
-        backLabel="Back to 1 Inward"
-        eyebrow={`1 Inward · ${vendorDisplay}`}
+        backLabel="Back to Inward"
+        eyebrow={`Inward · ${vendorDisplay}`}
         title={`${shipment.shipmentNo} · Bill #${shipment.billNo}`}
         badge={
           <div className="flex flex-wrap items-center gap-1.5">
