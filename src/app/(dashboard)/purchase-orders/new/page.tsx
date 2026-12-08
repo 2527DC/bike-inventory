@@ -20,7 +20,6 @@ import {
 } from "./_components/vendor-section";
 import { SheetImport } from "./_components/sheet-import";
 import { ReorderItemsModal, type PickedReorderLine } from "./_components/reorder-items-modal";
-import { InvoiceReviewModal } from "./_components/invoice-review-modal";
 
 const log = createLogger("purchase-orders:new");
 
@@ -445,15 +444,7 @@ export default function NewPurchaseOrderPage() {
         backLabel="Purchase Orders"
         eyebrow="Procurement"
         title={sections.length > 1 ? `New Purchase Orders (${sections.length})` : "New Purchase Order"}
-        subtitle="Select supplier, import reorder items or sheet lines, or extract a vendor tax invoice with AI."
-        actions={
-          <InvoiceReviewModal
-            vendors={vendors}
-            onSuccess={(result) => {
-              log.info("invoice created successfully", result);
-            }}
-          />
-        }
+        subtitle="Select supplier, import reorder items or sheet lines."
       />
 
       {pageError && (

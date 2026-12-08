@@ -879,8 +879,8 @@ export default function InboundDetailPage({ params }: { params: Promise<{ id: st
             </Card>
           )}
 
-          {/* Print unit labels for completed shipment */}
-          {shipment.status === "DELIVERED" && (
+          {/* Received lines have unit labels even while other lines are still pending. */}
+          {deliveredCount > 0 && (
             <Link
               href={`/units/labels?inboundShipmentId=${shipment.id}`}
               className="flex items-center justify-between gap-2 rounded-lg border border-[#185ad8] bg-[#185ad8] hover:bg-[#1047b3] text-white p-3.5 min-h-[48px] transition-colors focus-ring"

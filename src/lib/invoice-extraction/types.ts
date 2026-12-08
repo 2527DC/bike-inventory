@@ -1,3 +1,5 @@
+export type InvoiceLineMatchStatus = "confirmed" | "uncertain" | "new";
+
 export interface ExtractedInvoiceLineItem {
   id?: string;
   name: string;
@@ -10,6 +12,11 @@ export interface ExtractedInvoiceLineItem {
   matchedProductId?: string | null;
   matchedProductName?: string | null;
   matchedProductSku?: string | null;
+  matchStatus?: InvoiceLineMatchStatus;
+  proposedSku?: string | null;
+  sellingPrice?: number | null;
+  brandId?: string | null;
+  categoryId?: string | null;
 }
 
 export interface ExtractedVendorInvoice {

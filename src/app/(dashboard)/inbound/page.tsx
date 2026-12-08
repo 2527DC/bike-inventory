@@ -404,8 +404,9 @@ function InboundScreen() {
             {canUploadVendorInvoice && (
               <InvoiceReviewModal
                 vendors={vendors}
-                onSuccess={() => {
+                onSuccess={(result) => {
                   fetchData();
+                  router.push(`/inbound/${result.inboundShipmentId}`);
                 }}
               />
             )}

@@ -97,6 +97,14 @@ export const ENDPOINTS = {
   },
 
   // ── Zoho Books only (books.ts) ────────────────────────────────────────────
+  "accounts.list": {
+    key: "accounts.list",
+    method: "GET",
+    path: "/chartofaccounts?page&per_page",
+    providers: BOOKS_ONLY,
+    owner: "BooksClient.listItemAccounts",
+    purpose: "Choose the organization's sales, purchase and inventory accounts for new items",
+  },
   "items.create": {
     key: "items.create",
     method: "POST",

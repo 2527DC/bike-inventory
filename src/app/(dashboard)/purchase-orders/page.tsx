@@ -20,8 +20,6 @@ import { apiTry } from "@/lib/api-client";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { usePermissions } from "@/lib/use-permissions";
 import { ReorderTab } from "./_components/reorder-tab";
-import { InvoiceReviewModal } from "./new/_components/invoice-review-modal";
-import type { VendorOption } from "./new/_components/vendor-section";
 
 const PO_COLUMNS: ExportColumn[] = [
   { header: "PO Number", key: "poNumber" },
@@ -98,14 +96,6 @@ function PurchaseOrdersScreen() {
   const mayOrders = canView("purchase_orders");
   const mayReorder = canView("reorder");
 
-  const [vendors, setVendors] = useState<VendorOption[]>([]);
-
-  useEffect(() => {
-    apiTry<VendorOption[]>("/api/vendors?limit=500").then(({ data }) => {
-      if (data) setVendors(data);
-    });
-  }, []);
-
   const requested: TabKey = searchParams.get("tab") === "reorder" ? "reorder" : "orders";
   const tab: TabKey =
     requested === "reorder"
@@ -125,15 +115,9 @@ function PurchaseOrdersScreen() {
       <WorkbenchHeader
         eyebrow="Procurement"
         title="Purchase Orders"
-        subtitle="Raise supplier purchase orders, extract vendor tax invoices with AI, and manage reorder queues."
+        subtitle="Raise supplier purchase orders and manage reorder queues."
         actions={
           <div className="flex items-center gap-2 flex-wrap">
-            <InvoiceReviewModal
-              vendors={vendors}
-              onSuccess={() => {
-                window.location.reload();
-              }}
-            />
             <Link href="/purchase-orders/new">
               <Button variant="primary" size="md" className="min-h-[44px]">
                 <Plus className="h-4 w-4 mr-1" /> New PO
