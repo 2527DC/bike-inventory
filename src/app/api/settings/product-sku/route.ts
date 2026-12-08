@@ -11,10 +11,16 @@ const KEY = "PRODUCT_SKU_NUMBER";
 const MAX_NUMBER = 2147483647; // counter.current is a PostgreSQL int
 
 async function numericProductMaximum(db: Pick<typeof prisma, "$queryRaw">): Promise<number> {
-  // Numeric-only SKUs may include leading zeroes; compare their numeric value.
+  // Check both bare numeric SKUs ("40005") and category-prefixed SKUs ("C29MS-5082"), capped at 9 digits.
   const rows = await db.$queryRaw<Array<{ maximum: string | null }>>(Prisma.sql`
-    SELECT MAX("sku"::numeric)::text AS maximum FROM "Product"
-    WHERE "sku" ~ '^[0-9]+$'
+    SELECT MAX(
+      CASE
+        WHEN "sku" ~ '^[0-9]{1,9}$' THEN "sku"::numeric
+        WHEN "sku" ~ '^[A-Za-z0-9]+-[0-9]{1,9}$' THEN (substring("sku" FROM '-([0-9]+)$'))::numeric
+        ELSE 0
+      END
+    )::text AS maximum
+    FROM "Product"
   `);
   return Number(rows[0]?.maximum ?? 0);
 }

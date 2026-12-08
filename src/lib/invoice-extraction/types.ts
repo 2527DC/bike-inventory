@@ -17,6 +17,8 @@ export interface ExtractedInvoiceLineItem {
   sellingPrice?: number | null;
   brandId?: string | null;
   categoryId?: string | null;
+  generateSerials?: boolean;
+  serialNumbers?: string[];
 }
 
 export interface ExtractedVendorInvoice {
