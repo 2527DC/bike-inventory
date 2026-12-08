@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Download, Loader2, ListPlus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Loader2, ListPlus, Tags } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,10 @@ import {
 } from "./_components/vendor-section";
 import { SheetImport } from "./_components/sheet-import";
 import { ReorderItemsModal, type PickedReorderLine } from "./_components/reorder-items-modal";
+import {
+  CategoryProductPicker,
+  type PickedCategoryProduct,
+} from "./_components/category-product-picker";
 
 const log = createLogger("purchase-orders:new");
 
@@ -121,6 +125,7 @@ export default function NewPurchaseOrderPage() {
 
   // ─── "Add reorder items" (plan 1509-reorder-inside-purchase-orders, Q6) ───────────────
   const [reorderOpen, setReorderOpen] = useState(false);
+  const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
   const [reorderNote, setReorderNote] = useState<string | null>(null);
 
   // ─── the sheet import ─────────────────────────────────────────────────────────────────
@@ -319,6 +324,40 @@ export default function NewPurchaseOrderPage() {
     log.info("reorder items added", { vendorId: manual.vendorId, added: fresh.length, skipped, zeroQty: zero });
   }
 
+  function addCategoryLines(picked: PickedCategoryProduct[]) {
+    const manual = sections.find((s) => s.key === MANUAL_KEY);
+    if (!manual) return;
+    const haveIds = new Set(manual.items.map((i) => i.productId).filter((id): id is string => !!id));
+    const haveNames = new Set(manual.items.map((i) => normName(i.name)));
+    const fresh: POLineItem[] = [];
+    let skipped = 0;
+    for (const p of picked) {
+      const nameKey = normName(p.name);
+      if (haveIds.has(p.productId) || haveNames.has(nameKey)) {
+        skipped++;
+        continue;
+      }
+      haveIds.add(p.productId);
+      haveNames.add(nameKey);
+      fresh.push({
+        key: p.productId,
+        productId: p.productId,
+        name: p.name,
+        quantity: Math.max(1, p.quantity),
+      });
+    }
+    patch(MANUAL_KEY, { items: [...manual.items, ...fresh], error: null, conflicts: null });
+    setReorderNote(
+      [
+        `Added ${fresh.length} catalog item${fresh.length === 1 ? "" : "s"}.`,
+        skipped > 0 ? `${skipped} skipped — already on this order.` : "",
+      ]
+        .filter(Boolean)
+        .join(" ")
+    );
+    log.info("category products added", { vendorId: manual.vendorId, added: fresh.length, skipped });
+  }
+
   /**
    * The manual section's vendor picker. Reorder lines belong to the vendor they were listed
    * for — PO save refuses a product whose reorder vendor is someone else (create.ts) — so
@@ -438,13 +477,13 @@ export default function NewPurchaseOrderPage() {
   const allDone = sections.length > 0 && created.length === sections.filter((s) => s.items.length > 0).length;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-24 sm:pb-6">
       <WorkbenchHeader
         backHref="/purchase-orders"
         backLabel="Purchase Orders"
-        eyebrow="Procurement"
+        eyebrow="Step 1 · Procurement"
         title={sections.length > 1 ? `New Purchase Orders (${sections.length})` : "New Purchase Order"}
-        subtitle="Select supplier, import reorder items or sheet lines."
+        subtitle="Select supplier, browse active categories, import reorder items, or upload vendor order sheet (items & qty only)."
       />
 
       {pageError && (
@@ -549,18 +588,27 @@ export default function NewPurchaseOrderPage() {
                     {/* Two ways to fill the order (owner, 15 Sep 2026, Q6): the vendor's
                         below-level products from the reorder settings, and the AI sheet upload
                         below — both land in the same list of lines. */}
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                       <Button
                         type="button"
                         variant="outline"
                         onClick={() => setReorderOpen(true)}
                         disabled={runningAll || s.status === "running"}
-                        className="min-h-[44px]"
+                        className="min-h-[44px] w-full sm:w-auto justify-center text-xs sm:text-sm"
                       >
-                        <ListPlus className="h-4 w-4 mr-1.5" /> Add reorder items
+                        <ListPlus className="h-4 w-4 mr-1.5 shrink-0" /> Reorder items
                       </Button>
-                      <span className="text-[11px] text-slate-500 min-w-0 flex-1">
-                        This vendor&apos;s products at or below their reorder level.
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setCategoryPickerOpen(true)}
+                        disabled={runningAll || s.status === "running"}
+                        className="min-h-[44px] w-full sm:w-auto justify-center border-[#d5e4ff] text-[#185ad8] hover:bg-[#edf4ff] text-xs sm:text-sm"
+                      >
+                        <Tags className="h-4 w-4 mr-1.5 shrink-0" /> Browse categories
+                      </Button>
+                      <span className="col-span-2 sm:col-span-1 text-[11px] text-slate-500 min-w-0 sm:flex-1">
+                        Pick active products by category or add below-level reorder items.
                       </span>
                     </div>
                     {reorderNote && <p className="text-[11px] text-slate-600">{reorderNote}</p>}
@@ -673,6 +721,19 @@ export default function NewPurchaseOrderPage() {
           onAdd={(lines) => {
             addReorderLines(lines);
             setReorderOpen(false);
+          }}
+        />
+      )}
+
+      {categoryPickerOpen && manualSection && manualSection.vendorId && (
+        <CategoryProductPicker
+          vendorId={manualSection.vendorId}
+          vendorName={vendors.find((v) => v.id === manualSection.vendorId)?.name ?? "this vendor"}
+          onOrder={new Set(manualSection.items.map((i) => i.productId).filter((id): id is string => !!id))}
+          onClose={() => setCategoryPickerOpen(false)}
+          onAdd={(lines) => {
+            addCategoryLines(lines);
+            setCategoryPickerOpen(false);
           }}
         />
       )}

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { LocationIconBox } from "@/components/ui/location-badge";
 import { Input } from "@/components/ui/input";
 import { WorkbenchHeader } from "@/components/ui/workbench";
 import { useStores } from "@/hooks/use-sites";
@@ -241,6 +242,12 @@ export default function BrandCountPage() {
   const handleSelectBrand = (brand: Brand) => {
     setSelectedBrand(brand);
     loadProducts(brand.id);
+    if (!selectedStoreId && stores.length === 1) {
+      setSelectedStoreId(stores[0].id);
+      if (stores[0].warehouses.length === 1) {
+        setSelectedLocation(stores[0].warehouses[0].id);
+      }
+    }
     // Step 2 is store → warehouse → bin.
     setStep("bin");
   };
@@ -688,15 +695,14 @@ export default function BrandCountPage() {
                         ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900"
                         : "bg-white border-slate-200"
                     }`}>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-amber-500" />
+                    <div className="flex items-center gap-2.5">
+                      <LocationIconBox kind={loc.kind} size="sm" />
                       <div>
                         <p className="text-sm font-medium text-slate-900 flex items-center gap-1.5">
                           <span>{loc.name}</span>
-                          {/* Floor / Godown tag — only once `Warehouse.kind` is on the wire. */}
                           {loc.kind && (
-                            <Badge className="text-[9px] px-1 py-0 bg-slate-100 text-slate-600 font-normal">
-                              {loc.kind === "FLOOR" ? "Floor" : "Godown"}
+                            <Badge className="text-[9px] px-1.5 py-0 bg-slate-100 text-slate-600 font-normal">
+                              {loc.kind === "FLOOR" ? "Showroom" : "Warehouse"}
                             </Badge>
                           )}
                         </p>

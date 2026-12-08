@@ -1,24 +1,25 @@
 "use client";
 
-// Focused walk-out screen (plan 1609 R34, R35, A44, A45). The customer takes the cycle at the
-// counter: invoice, items, payment, the customer card with Save Customer, then the handover
-// checklist. Deliberately absent: the self-fill link, Schedule, Flag, and the zone toggle.
-
 import { useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Warehouse } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Loader2,
+  UserPlus,
+} from "lucide-react";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
-import { Badge } from "@/components/ui/badge";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SkeletonList } from "@/components/ui/skeleton";
+import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
+import { isValidMobile } from "@/lib/phone";
 import { WALKOUT_STATUSES, formatINR } from "../_components/types";
 import { useDelivery } from "../_components/use-delivery";
-import { CustomerInfoCard } from "../_components/customer-info-card";
-import { LineItemsCard } from "../_components/line-items-card";
-import { SummaryCard } from "../_components/summary-card";
-import { HandoverChecklist } from "../_components/handover-checklist";
+import { ScanHandoverCard } from "../../_components/scan-handover-card";
 
 const log = createLogger("deliveries:walkout");
 
@@ -30,128 +31,364 @@ type Confirmation = {
   details?: string;
 };
 
+interface SaveCustomerResult {
+  customerId: string;
+  name: string;
+  phone: string;
+  alreadyExisted: boolean;
+}
+
 export default function DeliveryWalkoutPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { data, loading, error, refetch } = useDelivery(id);
+
+  const [allSerialsVerified, setAllSerialsVerified] = useState(false);
+  const [boxPieceActive, setBoxPieceActive] = useState(false);
+  const [chkAccessories, setChkAccessories] = useState(false);
+  const [chkSalesperson, setChkSalesperson] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [done, setDone] = useState(false);
 
+  const [phoneInput, setPhoneInput] = useState<string | null>(null);
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const [saveCustomerError, setSaveCustomerError] = useState("");
+
   const backHref = `/deliveries/${id}`;
-  const backLink = (
-    <Link href={backHref} className="text-blue-600 text-sm font-medium">
-      Back to delivery
-    </Link>
-  );
 
   if (loading) {
     return (
-      <div className="py-2">
-        <SkeletonList count={4} type="card" />
+      <div className="max-w-xl mx-auto py-3">
+        <SkeletonList count={3} type="card" />
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="text-center py-12 px-4">
-        <p className="text-sm text-slate-500 mb-2">{error || "Delivery not found"}</p>
+      <div className="max-w-xl mx-auto text-center py-12 px-4">
+        <p className="text-sm text-slate-600 mb-3">{error || "Delivery not found"}</p>
         <div className="flex items-center justify-center gap-4">
           {error && (
-            <button onClick={() => void refetch()} className="text-blue-600 text-sm underline">
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="text-xs font-semibold text-slate-900 underline cursor-pointer"
+            >
               Retry
             </button>
           )}
-          {backLink}
+          <Link href="/deliveries" className="text-xs font-semibold text-blue-600 hover:underline">
+            Back to Outward Queue
+          </Link>
         </div>
       </div>
     );
   }
 
   const available = !data.isDummy && WALKOUT_STATUSES.includes(data.status);
-  // Walk-out needs the saved customer — the database link, not a per-device flag (plan 1609 A6).
-  // The server refuses WALK_OUT without it too; this only keeps the checklist out of the way.
-  const needsCustomer = !data.customerId;
+  const customerSaved = !!data.customerId;
+  const effectivePhone = phoneInput ?? data.customerPhone ?? "";
+  const hasPhoneDigits = /\d/.test(effectivePhone);
+  const effectiveBoxPiece = boxPieceActive || Boolean((data as { hasBoxPiece?: boolean }).hasBoxPiece);
+  const canCompleteWalkout =
+    customerSaved && allSerialsVerified && chkAccessories && chkSalesperson && !submitting;
+
+  async function handleSaveCustomer() {
+    if (savingCustomer || !hasPhoneDigits || !data) return;
+    setSavingCustomer(true);
+    setSaveCustomerError("");
+    const res = await apiTry<SaveCustomerResult>(`/api/deliveries/${data.id}/customer`, {
+      method: "POST",
+      json: { phone: effectivePhone.trim() },
+    });
+    setSavingCustomer(false);
+    if (res.error || !res.data) {
+      log.warn("walkout save customer refused", { deliveryId: data.id, status: res.status });
+      setSaveCustomerError(res.error || "Could not save customer record");
+      return;
+    }
+    void refetch();
+  }
+
+  async function handleCompleteWalkout() {
+    if (!canCompleteWalkout || !data) return;
+    setSubmitting(true);
+    setSubmitError("");
+    const res = await apiTry(`/api/deliveries/${id}`, {
+      method: "PUT",
+      json: { status: "WALK_OUT" },
+    });
+    setSubmitting(false);
+
+    if (res.error) {
+      log.warn("walkout refused", { deliveryId: id, httpStatus: res.status });
+      setSubmitError(res.error);
+      return;
+    }
+
+    log.info("walkout completed", { deliveryId: id });
+    setConfirmation({
+      type: "success",
+      title: "Gate Walk-Out Completed",
+      referenceId: data.invoiceNo,
+      items: [
+        { label: "Customer", value: data.customerName },
+        {
+          label: "Fulfillment Mode",
+          value: effectiveBoxPiece ? "Walk-Out · Box-Piece Carton" : "Walk-Out · Assembled",
+        },
+        { label: "Line Items", value: `${data.lineItems?.length || 0} item(s)` },
+      ],
+      details: "Frame barcode verified and floor bin stock deducted.",
+    });
+    setDone(true);
+    void refetch();
+  }
 
   return (
-    <div className="max-w-xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-3">
-        <Link href={backHref} className="p-2 -ml-2 rounded-lg hover:bg-slate-100 focus-ring" aria-label="Back">
-          <ArrowLeft className="h-5 w-5 text-slate-600" />
-        </Link>
-        <div className="flex-1 min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-green-700">Walk-out</p>
-          <h1 className="text-lg font-bold text-slate-900 truncate tabular-nums">{data.invoiceNo}</h1>
-          <p className="text-xs text-slate-500 tabular-nums truncate">
-            {data.customerName} | {formatINR(data.invoiceAmount)}
-          </p>
+    <div className="max-w-xl mx-auto space-y-3.5 pb-40">
+      {/* Compact Screen 2 Mobile Top Bar */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Link
+            href="/deliveries"
+            aria-label="Back to Outward Queue"
+            className="h-10 w-10 -ml-2 rounded-lg inline-flex items-center justify-center text-slate-700 hover:bg-slate-100 shrink-0"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </Link>
+          <h1 className="font-mono text-base font-semibold text-slate-900 tabular-nums truncate">
+            {data.invoiceNo}
+          </h1>
         </div>
-        {data.isDummy ? (
-          <Badge variant="danger">Dummy</Badge>
-        ) : data.warehouse ? (
-          <Badge className="max-w-[9rem] shrink-0" title={data.warehouse.name}>
-            <Warehouse className="h-3 w-3 mr-1 shrink-0" />
-            <span className="truncate">{data.warehouse.name}</span>
-          </Badge>
-        ) : null}
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {data.paymentStatus?.hasPending ? (
+            <span className="inline-flex items-center gap-1 rounded border border-[#FECDD3] bg-[#FFF1F2] px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#BE123C]">
+              Due {formatINR(data.paymentStatus.balance)}
+            </span>
+          ) : (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${
+                allSerialsVerified
+                  ? "border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]"
+                  : "border-slate-300 bg-[#F1F5F9] text-slate-700"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  allSerialsVerified ? "bg-[#059669]" : "bg-slate-500"
+                }`}
+                aria-hidden="true"
+              />
+              {allSerialsVerified ? "Paid · Verified" : "Scan Pending"}
+            </span>
+          )}
+        </div>
       </div>
 
       {error && <ErrorBanner message={error} onRetry={() => void refetch()} />}
 
-      {done ? (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-center space-y-2">
-          <CheckCircle2 className="h-7 w-7 text-green-600 mx-auto" />
-          <p className="text-sm font-semibold text-green-900">Walk-out complete</p>
-          <p className="text-xs text-green-700">Customer took the cycle. Stock deducted.</p>
-          {backLink}
+      {done || data.status === "WALK_OUT" ? (
+        <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-6 text-center space-y-2.5">
+          <CheckCircle2 className="h-8 w-8 text-[#059669] mx-auto" aria-hidden="true" />
+          <p className="text-base font-semibold text-slate-900">Gate Walk-Out Completed</p>
+          <p className="text-xs text-[#047857]">
+            Recorded for <span className="font-mono font-semibold">{data.invoiceNo}</span> and floor bin stock deducted.
+          </p>
+          <div className="pt-2 flex flex-col gap-2">
+            <Link
+              href="/deliveries"
+              className="h-11 rounded-lg bg-slate-900 text-white text-sm font-semibold inline-flex items-center justify-center"
+            >
+              Back to Outward Queue
+            </Link>
+            <Link
+              href={backHref}
+              className="h-10 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 inline-flex items-center justify-center"
+            >
+              View Delivery Detail
+            </Link>
+          </div>
         </div>
       ) : !available ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-center space-y-2">
-          <AlertTriangle className="h-6 w-6 text-amber-600 mx-auto" />
-          <p className="text-sm font-medium text-amber-900">Walk-out is not available for this delivery</p>
+        <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-5 text-center space-y-2">
+          <AlertTriangle className="h-6 w-6 text-[#B45309] mx-auto" aria-hidden="true" />
+          <p className="text-sm font-semibold text-slate-900">
+            Counter Walk-Out unavailable in status {data.status}
+          </p>
           {data.isDummy && (
-            <p className="text-xs text-amber-800">No floor warehouse matched this invoice number.</p>
+            <p className="text-xs text-[#92400E]">
+              No floor warehouse matched this invoice number.
+            </p>
           )}
-          {backLink}
+          <div className="pt-1">
+            <Link href={backHref} className="text-xs font-semibold text-slate-900 underline">
+              Open Delivery Detail
+            </Link>
+          </div>
         </div>
       ) : (
         <>
-          <LineItemsCard lineItems={data.lineItems} />
-          <SummaryCard data={data} paymentOnly />
-          <CustomerInfoCard data={data} onSaved={() => void refetch()} />
+          {/* Compact Customer Summary Strip */}
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-slate-900 truncate">
+                {data.customerName}
+                {data.customerPhone ? ` · ${data.customerPhone}` : ""}
+              </p>
+              {data.invoiceAmount !== null && data.invoiceAmount !== undefined && (
+                <span className="font-mono text-sm font-semibold text-slate-900 tabular-nums shrink-0">
+                  {formatINR(data.invoiceAmount)}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500">
+              {data.warehouse?.name ? `${data.warehouse.name} · ` : ""}
+              Counter Walk-Out ·{" "}
+              {effectiveBoxPiece ? "Box-Piece Carton" : "Ready-to-Ride"}
+            </p>
+          </div>
 
-          {needsCustomer ? (
-            <p className="text-xs text-amber-600 font-medium py-2">Save the customer above to walk out</p>
-          ) : (
-            <HandoverChecklist
-              data={data}
-              type="WALK_OUT"
-              deliveryId={id}
-              onConfirmed={() => {
-                log.info("walk-out screen confirmed", { deliveryId: id });
-                setDone(true);
-                void refetch();
-              }}
-              onCancel={() => router.push(backHref)}
-              onConfirmation={setConfirmation}
-            />
+          {/* Inline Save Customer Phone if not linked yet */}
+          {!customerSaved && (
+            <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3.5 space-y-2">
+              <p className="text-xs font-semibold text-[#1E3A8A]">
+                Save Customer Phone Before Handover
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={effectivePhone}
+                  onChange={(e) => {
+                    setPhoneInput(e.target.value);
+                    if (saveCustomerError) setSaveCustomerError("");
+                  }}
+                  placeholder="+91 98800 11223"
+                  aria-label="Customer phone number"
+                  className="flex-1 h-11 rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900 tabular-nums focus:outline-none focus:border-slate-900"
+                />
+                <button
+                  type="button"
+                  disabled={savingCustomer || !hasPhoneDigits}
+                  onClick={() => void handleSaveCustomer()}
+                  className="h-11 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-40 cursor-pointer"
+                >
+                  {savingCustomer ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>Save</span>
+                </button>
+              </div>
+              {hasPhoneDigits && !isValidMobile(effectivePhone) && (
+                <p className="text-[11px] text-[#B45309]">
+                  Non-standard length — will be saved as typed.
+                </p>
+              )}
+              {saveCustomerError && (
+                <p className="text-xs text-[#BE123C]" role="alert">
+                  {saveCustomerError}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Scan + Box-Piece Switch + Line Item Cards + Exceptions */}
+          <ScanHandoverCard
+            deliveryId={id}
+            onVerifiedChange={setAllSerialsVerified}
+            onBoxPieceChange={setBoxPieceActive}
+            onRefreshParent={() => void refetch()}
+          />
+
+          {/* Two 48px Touch Gate Sign-Off Checkboxes */}
+          <div className="space-y-2">
+            <label className="min-h-[48px] flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={chkAccessories}
+                onChange={(e) => setChkAccessories(e.target.checked)}
+                className="h-5 w-5 rounded border-slate-300 accent-slate-900 shrink-0"
+              />
+              <span className="text-[13px] text-slate-900">
+                Accessories, toolkit &amp; charger verified with customer
+              </span>
+            </label>
+            <label className="min-h-[48px] flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={chkSalesperson}
+                onChange={(e) => setChkSalesperson(e.target.checked)}
+                className="h-5 w-5 rounded border-slate-300 accent-slate-900 shrink-0"
+              />
+              <span className="text-[13px] text-slate-900">
+                Confirmed handover with salesperson
+                {data.salesPerson ? ` (${data.salesPerson})` : ""}
+              </span>
+            </label>
+          </div>
+
+          {submitError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-[#FECDD3] bg-[#FFF1F2] p-3 text-xs font-medium text-[#BE123C]"
+            >
+              {submitError}
+            </div>
           )}
         </>
       )}
 
+      {/* Sticky Safe-Area Bottom CTA */}
+      {available && !done && data.status !== "WALK_OUT" && (
+        <div className="fixed above-nav left-0 right-0 z-40 border-t border-slate-200 bg-white px-4 py-3 pb-safe">
+          <div className="max-w-xl mx-auto space-y-1.5">
+            {!canCompleteWalkout && (
+              <p className="text-center text-xs text-slate-500">
+                {!customerSaved
+                  ? "Save customer phone above first"
+                  : !allSerialsVerified
+                    ? "Scan or verify frame barcode above"
+                    : "Tick both sign-off checks to complete"}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={!canCompleteWalkout}
+              onClick={() => void handleCompleteWalkout()}
+              className="w-full h-12 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <>
+                  <span>Complete Gate Walk-Out</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
       <ActionConfirmation
         open={!!confirmation}
-        onClose={() => setConfirmation(null)}
+        onClose={() => {
+          setConfirmation(null);
+          router.push("/deliveries");
+        }}
         type={confirmation?.type || "success"}
         title={confirmation?.title || ""}
         referenceId={confirmation?.referenceId || ""}
         items={confirmation?.items}
         details={confirmation?.details}
       />
-
-      {/* Bottom padding for nav bar */}
-      <div className="h-20" />
     </div>
   );
 }

@@ -130,11 +130,23 @@ export async function markUnitsInTransit(tx: Tx, unitIds: string[]): Promise<num
 export async function sellUnits(
   tx: Tx,
   unitIds: string[],
-  sale: { invoiceNo?: string | null; customerName?: string | null; customerPhone?: string | null }
+  sale: {
+    invoiceNo?: string | null;
+    customerName?: string | null;
+    customerPhone?: string | null;
+    soldAsBoxPiece?: boolean;
+    movedByUserId?: string | null;
+  }
 ): Promise<number> {
   const ids = [...new Set(unitIds)];
   if (ids.length === 0) return 0;
-  const sourceBins = await binsOf(tx, ids);
+
+  const existingRows = await tx.inventoryUnit.findMany({
+    where: { id: { in: ids }, status: { in: LIVE_UNIT_STATUSES } },
+    select: { id: true, warehouseId: true, productId: true, binId: true },
+  });
+  const sourceBins = [...new Set(existingRows.map((r) => r.binId).filter((b): b is string => Boolean(b)))];
+
   const { count } = await tx.inventoryUnit.updateMany({
     where: { id: { in: ids }, status: { in: LIVE_UNIT_STATUSES } },
     data: {
@@ -143,6 +155,7 @@ export async function sellUnits(
       saleInvoiceNo: sale.invoiceNo ?? null,
       ...(sale.customerName ? { customerName: sale.customerName } : {}),
       ...(sale.customerPhone ? { customerPhone: sale.customerPhone } : {}),
+      ...(sale.soldAsBoxPiece !== undefined ? { soldAsBoxPiece: sale.soldAsBoxPiece } : {}),
       reservedForDeliveryId: null,
       reservedAt: null,
       binId: null,
@@ -152,9 +165,33 @@ export async function sellUnits(
     logSell.error("sale named units that are not in stock", { requested: ids.length, sold: count });
     throw new Error("Some of the picked units are no longer in stock. Try again.");
   }
+
+  if (sale.movedByUserId && existingRows.length > 0) {
+    const reason = sale.soldAsBoxPiece
+      ? `Outward handover (Box Piece)${sale.invoiceNo ? ` ${sale.invoiceNo}` : ""}`
+      : `Outward handover${sale.invoiceNo ? ` ${sale.invoiceNo}` : ""}`;
+    await tx.binMovementLog.createMany({
+      data: existingRows.map((r) => ({
+        warehouseId: r.warehouseId,
+        unitId: r.id,
+        productId: r.productId,
+        quantity: 1,
+        fromBinId: r.binId,
+        toBinId: null,
+        reason,
+        movedById: sale.movedByUserId!,
+      })),
+    });
+  }
+
   await cancelOpenTasks(tx, ids, "sold");
   await syncBinStock(tx, sourceBins);
-  logSell.info("units sold", { units: count, invoiceNo: sale.invoiceNo ?? null, bins: sourceBins.length });
+  logSell.info("units sold", {
+    units: count,
+    invoiceNo: sale.invoiceNo ?? null,
+    soldAsBoxPiece: Boolean(sale.soldAsBoxPiece),
+    bins: sourceBins.length,
+  });
   return count;
 }
 
@@ -230,24 +267,91 @@ export async function sellDeliveryUnits(
     customerName?: string | null;
     customerPhone?: string | null;
   },
-  lines: Array<{ productId: string; quantity: number }>
-): Promise<{ sold: number; released: number }> {
-  if (!delivery.warehouseId) return { sold: 0, released: 0 };
+  lines: Array<{ productId: string; quantity: number }>,
+  movedByUserId?: string | null
+): Promise<{ sold: number; released: number; boxPieceSold: number }> {
+  if (!delivery.warehouseId) return { sold: 0, released: 0, boxPieceSold: 0 };
+
+  // Plan 0312 (R3–R6): Retire exact scanned units from `DeliveryUnitScan` first (preserving
+  // Assembled vs Box-Piece tracking & BinMovementLog), then fall back to `pickUnitsUpTo` for
+  // any remaining un-scanned quantity (e.g. legacy orders).
+  const unitScans = await tx.deliveryUnitScan.findMany({
+    where: { deliveryId: delivery.id, unitId: { not: null } },
+    select: { unitId: true, productId: true, isBoxPiece: true },
+  });
+
+  const scannedByProduct = new Map<string, Array<{ unitId: string; isBoxPiece: boolean }>>();
+  for (const s of unitScans) {
+    if (!s.unitId) continue;
+    const arr = scannedByProduct.get(s.productId) ?? [];
+    arr.push({ unitId: s.unitId, isBoxPiece: s.isBoxPiece });
+    scannedByProduct.set(s.productId, arr);
+  }
+
   let sold = 0;
+  let boxPieceSold = 0;
+  const alreadySoldIds: string[] = [];
+
   for (const line of lines) {
-    const ids = await pickUnitsUpTo(tx, {
-      productId: line.productId,
-      warehouseId: delivery.warehouseId,
-      qty: line.quantity,
-      reservedForDeliveryId: delivery.id,
-      order: "sale",
-    });
-    sold += await sellUnits(tx, ids, {
-      invoiceNo: delivery.invoiceNo,
-      customerName: delivery.customerName,
-      customerPhone: delivery.customerPhone,
+    const scannedList = scannedByProduct.get(line.productId) ?? [];
+    const takeScanned = scannedList.splice(0, line.quantity);
+    const boxIds = takeScanned.filter((x) => x.isBoxPiece).map((x) => x.unitId);
+    const builtIds = takeScanned.filter((x) => !x.isBoxPiece).map((x) => x.unitId);
+
+    if (boxIds.length > 0) {
+      const c = await sellUnits(tx, boxIds, {
+        invoiceNo: delivery.invoiceNo,
+        customerName: delivery.customerName,
+        customerPhone: delivery.customerPhone,
+        soldAsBoxPiece: true,
+        movedByUserId,
+      });
+      sold += c;
+      boxPieceSold += c;
+      alreadySoldIds.push(...boxIds);
+    }
+
+    if (builtIds.length > 0) {
+      sold += await sellUnits(tx, builtIds, {
+        invoiceNo: delivery.invoiceNo,
+        customerName: delivery.customerName,
+        customerPhone: delivery.customerPhone,
+        soldAsBoxPiece: false,
+        movedByUserId,
+      });
+      alreadySoldIds.push(...builtIds);
+    }
+
+    const remaining = Math.max(0, line.quantity - takeScanned.length);
+    if (remaining > 0) {
+      const fallbackIds = await pickUnitsUpTo(tx, {
+        productId: line.productId,
+        warehouseId: delivery.warehouseId,
+        qty: remaining,
+        reservedForDeliveryId: delivery.id,
+        excludeUnitIds: alreadySoldIds,
+        order: "sale",
+      });
+      if (fallbackIds.length > 0) {
+        sold += await sellUnits(tx, fallbackIds, {
+          invoiceNo: delivery.invoiceNo,
+          customerName: delivery.customerName,
+          customerPhone: delivery.customerPhone,
+          soldAsBoxPiece: false,
+          movedByUserId,
+        });
+        alreadySoldIds.push(...fallbackIds);
+      }
+    }
+  }
+
+  if (boxPieceSold > 0) {
+    await tx.delivery.update({
+      where: { id: delivery.id },
+      data: { hasBoxPiece: true },
     });
   }
+
   const { count: released } = await tx.inventoryUnit.updateMany({
     where: { reservedForDeliveryId: delivery.id },
     data: { reservedForDeliveryId: null, reservedAt: null },
@@ -258,6 +362,6 @@ export async function sellDeliveryUnits(
       released,
     });
   }
-  logSell.info("outward units sold", { deliveryId: delivery.id, lines: lines.length, sold });
-  return { sold, released };
+  logSell.info("outward units sold", { deliveryId: delivery.id, lines: lines.length, sold, boxPieceSold });
+  return { sold, released, boxPieceSold };
 }

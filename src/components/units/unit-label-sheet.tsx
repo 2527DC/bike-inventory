@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Printer, QrCode, RefreshCw, X } from "lucide-react";
+import { Download, Printer, QrCode, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
@@ -68,6 +68,7 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const query = buildQuery(props);
   // Bumped by the Reload button. The effect must not set state synchronously (cascading
@@ -170,6 +171,74 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
     }, 300);
   }
 
+  async function handleDownloadPdf() {
+    if (labels.length === 0) return;
+    setDownloadingPdf(true);
+    setWarning(null);
+    try {
+      const { jsPDF } = await import("jspdf");
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const cols = 3;
+      const rowsPerPage = 7;
+      const marginX = 10;
+      const marginY = 12;
+      const gapX = 4;
+      const gapY = 4;
+      const cardW = (210 - marginX * 2 - gapX * (cols - 1)) / cols; // ~60.6mm
+      const cardH = 36;
+
+      labels.forEach((label, idx) => {
+        const indexOnPage = idx % (cols * rowsPerPage);
+        if (idx > 0 && indexOnPage === 0) doc.addPage();
+        const col = indexOnPage % cols;
+        const row = Math.floor(indexOnPage / cols);
+        const x = marginX + col * (cardW + gapX);
+        const y = marginY + row * (cardH + gapY);
+
+        doc.setDrawColor(190, 196, 206);
+        doc.setLineDashPattern([1, 1], 0);
+        doc.roundedRect(x, y, cardW, cardH, 1.5, 1.5);
+        doc.setLineDashPattern([], 0);
+
+        if (label.barcode) {
+          try {
+            doc.addImage(label.barcode, "PNG", x + 3, y + 2.5, cardW - 6, 13, undefined, "FAST");
+          } catch {
+            // Fallback to text-only if PNG embedding fails
+          }
+        }
+
+        doc.setFont("courier", "bold");
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42);
+        doc.text(label.unitCode, x + cardW / 2, y + 20.5, { align: "center", maxWidth: cardW - 4 });
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(51, 65, 85);
+        doc.text(label.productName.slice(0, 34), x + cardW / 2, y + 26, { align: "center", maxWidth: cardW - 4 });
+
+        doc.setFont("courier", "normal");
+        doc.setFontSize(6.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(label.sku || "", x + cardW / 2, y + 31, { align: "center", maxWidth: cardW - 4 });
+      });
+
+      const fileSlug = props.inboundShipmentId
+        ? `inward-labels-${props.inboundShipmentId.slice(-6)}.pdf`
+        : props.binId
+          ? `bin-labels-${props.binId.slice(-6)}.pdf`
+          : `cycle-serial-labels-${labels.length}.pdf`;
+      doc.save(fileSlug);
+      log.info("downloaded unit labels PDF", { count: labels.length, fileSlug });
+    } catch (err) {
+      log.error("PDF label download failed", { message: err instanceof Error ? err.message : String(err) });
+      setWarning("Could not build PDF right now. Use Print → Save as PDF instead.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
   const body = (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -183,9 +252,18 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
             {labels.length > 0 && ` · ${labels.length} label${labels.length === 1 ? "" : "s"}`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={reload} disabled={loading} className="h-9 gap-1.5 text-xs">
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Reload
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void handleDownloadPdf()}
+            disabled={loading || labels.length === 0 || downloadingPdf}
+            className="h-9 gap-1.5 border-[#185ad8]/40 text-xs font-semibold text-[#185ad8] hover:bg-blue-50"
+          >
+            <Download className="h-4 w-4" /> {downloadingPdf ? "Building PDF…" : "Download PDF"}
           </Button>
           <Button
             size="sm"
@@ -246,8 +324,9 @@ export function UnitLabelSheet(props: UnitLabelSheetProps) {
                 {label.productName}
               </div>
               <div className="font-mono text-[10px] text-slate-400">{label.sku}</div>
-              {(label.binCode || label.nonAssemblable) && (
+              {(label.binCode || label.nonAssemblable || label.status === "EXPECTED") && (
                 <div className="mt-1 flex items-center justify-center gap-1 text-[10px] text-slate-400">
+                  {label.status === "EXPECTED" && <span className="text-[#185ad8] font-medium">Awaiting arrival</span>}
                   {label.binCode && <span className="font-mono">{label.binCode}</span>}
                   {label.nonAssemblable && <span className="text-amber-600">No assembly</span>}
                 </div>

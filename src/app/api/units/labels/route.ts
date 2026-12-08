@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { successResponse, errorResponse } from "@/lib/api-utils";
-import { requireFeature, AuthError } from "@/lib/auth-helpers";
+import { requireFeature, requireAnyFeature, AuthError } from "@/lib/auth-helpers";
 import { generateBarcodePng } from "@/lib/barcode";
 import { createLogger } from "@/lib/logger";
 
@@ -30,12 +30,19 @@ const MAX_LABELS = 500;
 
 export async function GET(req: NextRequest) {
   try {
-    await requireFeature("barcode", "create");
-
     const { searchParams } = new URL(req.url);
     const unitIdsParam = searchParams.get("unitIds");
     const binId = searchParams.get("binId");
     const inboundShipmentId = searchParams.get("inboundShipmentId");
+
+    if (inboundShipmentId) {
+      await requireAnyFeature([
+        { module: "barcode", action: "create" },
+        { module: "inbound", action: "view" },
+      ]);
+    } else {
+      await requireFeature("barcode", "create");
+    }
 
     const unitIds = unitIdsParam
       ? [...new Set(unitIdsParam.split(",").map((s) => s.trim()).filter(Boolean))]

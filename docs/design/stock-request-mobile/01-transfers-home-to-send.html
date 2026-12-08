@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Stock Transfers - BCH Warehouse</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#93000a",
+            "on-tertiary": "#ffffff",
+            "outline": "#76777d",
+            "on-secondary": "#ffffff",
+            "surface-tint": "#565e74",
+            "tertiary-container": "#002114",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-fixed-dim": "#68dba9",
+            "surface-dim": "#cbdbf5",
+            "secondary-fixed-dim": "#b4c5ff",
+            "outline-variant": "#c6c6cd",
+            "on-error": "#ffffff",
+            "surface-variant": "#d3e4fe",
+            "on-tertiary-container": "#069669",
+            "on-background": "#0b1c30",
+            "on-primary-fixed-variant": "#3f465c",
+            "on-secondary-fixed-variant": "#003ea8",
+            "surface-bright": "#f8f9ff",
+            "background": "#f8f9ff",
+            "on-primary-container": "#7c839b",
+            "secondary-container": "#316bf3",
+            "secondary": "#0051d5",
+            "inverse-on-surface": "#eaf1ff",
+            "surface-container-low": "#eff4ff",
+            "on-primary-fixed": "#131b2e",
+            "on-surface-variant": "#45464d",
+            "on-secondary-fixed": "#00174b",
+            "surface-container-highest": "#d3e4fe",
+            "primary-fixed": "#dae2fd",
+            "secondary-fixed": "#dbe1ff",
+            "on-primary": "#ffffff",
+            "error": "#ba1a1a",
+            "inverse-primary": "#bec6e0",
+            "surface": "#f8f9ff",
+            "primary-fixed-dim": "#bec6e0",
+            "tertiary": "#000000",
+            "primary-container": "#131b2e",
+            "inverse-surface": "#213145",
+            "tertiary-fixed": "#85f8c4",
+            "on-tertiary-fixed": "#002114",
+            "primary": "#000000",
+            "on-secondary-container": "#fefcff",
+            "surface-container": "#e5eeff",
+            "on-tertiary-fixed-variant": "#005137",
+            "surface-container-high": "#dce9ff",
+            "error-container": "#ffdad6",
+            "on-surface": "#0b1c30"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-2xs": "0.125rem",
+            "space-xl": "1.5rem",
+            "margin-dense": "1rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-2xl": "2rem",
+            "gutter": "1rem",
+            "space-md": "0.75rem",
+            "gutter-dense": "0.5rem",
+            "space-lg": "1rem"
+          },
+          "fontFamily": {
+            "label-xs": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "title-sm": ["Inter"],
+            "title-md": ["Inter"],
+            "data-mono": ["JetBrains Mono"],
+            "body-sm": ["Inter"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "label-xs": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "label-md": ["0.8125rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "headline-lg": ["1.5rem", { "lineHeight": "2rem", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-md": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "400" }],
+            "body-lg": ["0.9375rem", { "lineHeight": "1.375rem", "fontWeight": "400" }],
+            "label-sm": ["0.75rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "headline-sm": ["1.125rem", { "lineHeight": "1.5rem", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "title-sm": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "600" }],
+            "title-md": ["0.9375rem", { "lineHeight": "1.375rem", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "data-mono": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "500" }],
+            "body-sm": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "400" }],
+            "headline-md": ["1.25rem", { "lineHeight": "1.75rem", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface min-h-screen flex justify-center antialiased">
+<div class="w-full max-w-[390px] min-h-screen bg-surface flex flex-col relative border-x border-outline-variant">
+<header class="sticky top-0 z-20 flex justify-between items-center w-full h-[52px] px-4 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded bg-primary text-on-primary flex items-center justify-center font-label-xs text-label-xs font-bold tracking-tight select-none">
+          bch
+        </div>
+<h1 class="text-title-md font-title-md font-semibold text-on-surface">Stock Transfers</h1>
+</div>
+<div class="flex items-center -mr-2">
+<button aria-label="Notifications" class="w-11 h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+</button>
+<button aria-label="Menu" class="w-11 h-11 flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">menu</span>
+</button>
+</div>
+</header>
+<main class="flex-1 px-4 pt-3 pb-24 flex flex-col gap-4">
+<div aria-label="Transfer views" class="w-full h-11 p-1 bg-surface-container-low rounded-xl border border-outline-variant grid grid-cols-3 gap-1" role="tablist">
+<button aria-selected="true" class="tab-btn h-full rounded-lg bg-surface-container-lowest text-on-surface font-label-sm text-label-sm font-semibold flex items-center justify-center gap-1.5 border border-outline-variant transition-all" data-tab="to-send" role="tab" type="button">
+<span>To Send</span>
+<span class="px-1.5 py-0.5 rounded-full bg-primary-container text-on-primary font-data-mono text-label-xs tabular-nums leading-none">2</span>
+</button>
+<button aria-selected="false" class="tab-btn h-full rounded-lg text-on-surface-variant font-label-sm text-label-sm flex items-center justify-center gap-1.5 hover:text-on-surface transition-all" data-tab="take-in" role="tab" type="button">
+<span>Take In</span>
+<span class="px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-data-mono text-label-xs tabular-nums leading-none">1</span>
+</button>
+<button aria-selected="false" class="tab-btn h-full rounded-lg text-on-surface-variant font-label-sm text-label-sm flex items-center justify-center hover:text-on-surface transition-all" data-tab="my-requests" role="tab" type="button">
+<span>My Requests</span>
+</button>
+</div>
+<div class="flex items-center justify-between pt-0.5">
+<h2 class="font-label-xs text-label-xs text-on-surface-variant uppercase tracking-wider">REQUESTS TO SEND</h2>
+</div>
+<section class="flex flex-col gap-3" id="panel-to-send">
+<article class="bg-surface-container-lowest border border-outline-variant border-l-4 border-l-primary-container rounded-xl p-3.5 flex flex-col gap-3">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col gap-0.5">
+<h3 class="font-title-md text-title-md text-on-surface">BCC Floor needs</h3>
+<div class="flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant">
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface">TRF-202612-0007</span>
+<span>·</span>
+<span>10:42 AM · Kiran</span>
+</div>
+</div>
+<span class="shrink-0 px-1.5 py-0.5 rounded border border-error bg-error-container text-on-error-container font-label-xs text-label-xs uppercase">NEW</span>
+</div>
+<div class="border-t border-outline-variant pt-2.5 flex flex-col gap-2">
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-md text-body-md text-on-surface">EMotorad X1 27.5T</span>
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface font-semibold">x3</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-md text-body-md text-on-surface">Hero Sprint Next 26T</span>
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface font-semibold">x1</span>
+</div>
+</div>
+<button class="w-full h-11 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-2 hover:bg-primary active:scale-[0.98] transition-all duration-150" type="button">
+<span>Scan &amp; Send</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</article>
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-3.5 flex flex-col gap-3">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col gap-0.5">
+<h3 class="font-title-md text-title-md text-on-surface">BCH Floor needs</h3>
+<div class="flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant">
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface">TRF-202612-0006</span>
+<span>·</span>
+<span>Yesterday · Suresh</span>
+</div>
+</div>
+<span class="shrink-0 px-1.5 py-0.5 rounded border border-secondary-fixed-dim bg-secondary-fixed text-on-secondary-fixed-variant font-label-xs text-label-xs uppercase">PART SENT 1/3</span>
+</div>
+<div class="border-t border-outline-variant pt-2.5 flex flex-col gap-2">
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-md text-body-md text-on-surface">Trek Marlin 5 29T</span>
+<span class="font-data-mono text-data-mono tabular-nums text-on-surface font-semibold">x2</span>
+</div>
+</div>
+<button class="w-full h-11 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md font-semibold flex items-center justify-center hover:bg-surface-container-low active:scale-[0.98] transition-all duration-150" type="button">
+<span>Continue Scan</span>
+</button>
+</article>
+</section>
+</main>
+<footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-container-lowest border-t border-outline-variant px-4 pt-3 pb-6 z-20">
+<button class="w-full h-12 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-2 hover:bg-primary active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">add</span>
+<span>Request Stock</span>
+</button>
+</footer>
+</div>
+<script>
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tabButtons.forEach((b) => {
+          b.setAttribute('aria-selected', 'false');
+          b.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'font-semibold', 'border', 'border-outline-variant');
+          b.classList.add('text-on-surface-variant');
+        });
+        btn.setAttribute('aria-selected', 'true');
+        btn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'font-semibold', 'border', 'border-outline-variant');
+        btn.classList.remove('text-on-surface-variant');
+      });
+    });
+  </script>
+</body></html>

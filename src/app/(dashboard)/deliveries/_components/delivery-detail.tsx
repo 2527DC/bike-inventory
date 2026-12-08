@@ -26,6 +26,7 @@ import { SelfFillLinkButton } from "../[id]/_components/self-fill-link-button";
 import { DetailActions } from "../[id]/_components/detail-actions";
 import { StockHoldCard } from "../[id]/_components/stock-hold-card";
 import { OutwardComplianceCard } from "../[id]/_components/outward-compliance-card";
+import { ScanHandoverCard } from "./scan-handover-card";
 
 const log = createLogger("deliveries:detail");
 
@@ -143,9 +144,9 @@ export function DeliveryDetail({ id, backHref }: DeliveryDetailProps) {
   const customerSaved = !!data.customerId;
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 max-w-xl mx-auto lg:max-w-6xl space-y-3 pb-10">
       {actionError && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2" role="alert">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 flex items-center justify-between gap-2" role="alert">
           <span>{actionError}</span>
           <button type="button" onClick={() => setActionError("")} className="underline font-semibold shrink-0 cursor-pointer">
             dismiss
@@ -160,7 +161,7 @@ export function DeliveryDetail({ id, backHref }: DeliveryDetailProps) {
       <DetailHeader data={data} backHref={backHref} />
 
       {isDummy && (
-        <div className="flex items-start gap-2.5 bg-red-50 border border-red-300 border-l-4 border-l-red-600 rounded-lg p-3.5" role="alert">
+        <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 rounded-xl p-3.5" role="alert">
           <AlertTriangle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
           <p className="text-sm text-red-900 font-medium">
             Dummy delivery — no floor warehouse matched this invoice number. No actions are available.
@@ -170,9 +171,23 @@ export function DeliveryDetail({ id, backHref }: DeliveryDetailProps) {
 
       <SummaryCard data={data} />
 
-      {/* Two-Column Stitch Workbench Split (S019_W_Deliveries): Left Manifest & Profile + Right Dispatch Execution */}
+      {data.hasBoxPiece && (
+        <div className="flex items-center gap-2 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 py-2.5 text-xs font-semibold text-[#1D4ED8]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB] shrink-0" aria-hidden="true" />
+          <span>Box-Piece Carton Outward (Unassembled)</span>
+          <span className="font-normal text-slate-600 truncate">
+            — {data.invoiceNo}
+          </span>
+        </div>
+      )}
+
+      {/* Two-Column Workbench Split: On mobile (`order-first lg:order-none`), Scan & Dispatch Execution comes FIRST! */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div className={`${isDummy ? "lg:col-span-12" : "lg:col-span-7 xl:col-span-8"} min-w-0`}>
+          {!isDummy && (
+            <ScanHandoverCard deliveryId={id} onRefreshParent={handleRefetch} />
+          )}
+
           <CustomerInfoCard data={data} onSaved={handleRefetch} />
 
           <LineItemsCard lineItems={data.lineItems} />
@@ -196,7 +211,7 @@ export function DeliveryDetail({ id, backHref }: DeliveryDetailProps) {
         </div>
 
         {!isDummy && (
-          <div className="lg:col-span-5 xl:col-span-4 min-w-0 lg:sticky lg:top-20">
+          <div className="order-first lg:order-none lg:col-span-5 xl:col-span-4 min-w-0 lg:sticky lg:top-20">
             {(data.status === "PENDING" || data.status === "VERIFIED") && (
               <SelfFillLinkButton
                 deliveryId={id}

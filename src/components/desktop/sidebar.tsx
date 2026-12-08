@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bike, ChevronRight, LogOut } from "lucide-react";
-import { signOut, useSession } from "next-auth/react";
+import { Bike, ChevronRight } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import { desktopHref } from "@/lib/nav-config";
-import { usePermissions, clearPermissionCache } from "@/lib/use-permissions";
+import { usePermissions } from "@/lib/use-permissions";
 import { moduleIcon } from "@/lib/module-icons";
 import { useScrollShadows } from "@/lib/use-scroll-shadows";
 import { buildNavTree, showDividerBefore } from "@/lib/nav-tree";
@@ -195,7 +195,7 @@ export function Sidebar() {
       </div>
 
       <div className="border-t border-[#2d4668] bg-[#101e33] px-4 py-3">
-        <div className="flex items-center gap-3">
+        <Link href="/profile" className="flex items-center gap-3 rounded-lg -m-1 p-1 hover:bg-[#213652] focus-ring">
           <div className="h-9 w-9 rounded-full bg-[#dbe7ff] text-[#184fb5] flex items-center justify-center shrink-0">
             <span className="text-xs font-bold">{initials}</span>
           </div>
@@ -203,17 +203,7 @@ export function Sidebar() {
             <p className="text-sm font-medium text-white truncate">{userName}</p>
             <p className="text-[11px] text-[#a9b8cb] truncate">{role?.name || ""}</p>
           </div>
-          <button
-            onClick={() => {
-              clearPermissionCache();
-              signOut({ callbackUrl: "/login" });
-            }}
-            className="text-[#92a5bf] hover:text-red-300 transition-colors"
-            title="Sign out"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
+        </Link>
       </div>
     </aside>
   );

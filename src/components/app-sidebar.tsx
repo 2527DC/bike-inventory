@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, LayoutDashboard, ChevronRight } from "lucide-react";
-import { signOut, useSession } from "next-auth/react";
+import { LayoutDashboard, ChevronRight } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
-import { usePermissions, clearPermissionCache } from "@/lib/use-permissions";
+import { usePermissions } from "@/lib/use-permissions";
 import { moduleIcon } from "@/lib/module-icons";
 import { useScrollShadows } from "@/lib/use-scroll-shadows";
 import { buildNavTree, showDividerBefore } from "@/lib/nav-tree";
@@ -275,33 +275,18 @@ export function AppSidebar({ className }: AppSidebarProps) {
       </div>
 
       <div className="border-t border-[#2d4668] bg-[#101e33] px-3.5 py-2.5 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <Link
-            href="/profile"
-            title="Profile and notifications"
-            className="flex flex-1 min-w-0 items-center gap-2.5 rounded-lg -m-1 p-1 hover:bg-[#213652] focus-ring"
-          >
-            <div className="h-8 w-8 rounded-full bg-[#dbe7ff] text-[#184fb5] flex items-center justify-center shrink-0">
-              <span className="text-[11px] font-bold">{initials}</span>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-white truncate">{userName}</p>
-              <p className="text-[11px] text-[#a9b8cb] truncate">{role?.name || "Operator"}</p>
-            </div>
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              clearPermissionCache();
-              signOut({ callbackUrl: "/login" });
-            }}
-            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#92a5bf] hover:text-red-300 hover:bg-red-500/15 transition-colors cursor-pointer focus-ring"
-            title="Sign out"
-            aria-label="Sign out"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
+        <Link
+          href="/profile"
+          className="flex min-w-0 items-center gap-2.5 rounded-lg -m-1 p-1 hover:bg-[#213652] focus-ring"
+        >
+          <div className="h-8 w-8 rounded-full bg-[#dbe7ff] text-[#184fb5] flex items-center justify-center shrink-0">
+            <span className="text-[11px] font-bold">{initials}</span>
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold text-white truncate">{userName}</p>
+            <p className="text-[11px] text-[#a9b8cb] truncate">{role?.name || "Operator"}</p>
+          </div>
+        </Link>
       </div>
     </aside>
   );

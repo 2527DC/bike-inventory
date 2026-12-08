@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, use } from "react";
 import Link from "next/link";
-import { Check, Download, Send, MessageSquare, Undo2, XCircle, SendHorizonal, Mail, FileText, CheckCircle2 } from "lucide-react";
+import { Check, Download, Send, MessageSquare, Undo2, XCircle, SendHorizonal, Mail, FileText, CheckCircle2, FileCheck2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -141,6 +141,9 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
   const markSent = (channel: "WHATSAPP" | "MANUAL") =>
     runAction(() => apiFetch(`/api/purchase-orders/${id}/mark-sent`, { method: "POST", json: { channel } }), "Mark sent");
 
+  const markInvoiced = () =>
+    runAction(() => apiFetch(`/api/purchase-orders/${id}`, { method: "PUT", json: { status: "INVOICED" } }), "Mark invoiced");
+
   const cancel = () =>
     runAction(() => apiFetch(`/api/purchase-orders/${id}`, { method: "PUT", json: { status: "CANCELLED" } }), "Cancel");
 
@@ -187,7 +190,7 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
   const whatsappLink = getWhatsAppLink();
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-24 sm:pb-8">
       {actionError && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-xs text-red-700">
           {actionError}
@@ -201,7 +204,17 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
         eyebrow="Purchase Order"
         title={<span className="tabular-nums">{po.poNumber}</span>}
         badge={
-          <Badge variant={po.status === "RECEIVED" || po.status === "APPROVED" ? "success" : po.status === "CANCELLED" ? "danger" : "warning"}>
+          <Badge
+            variant={
+              po.status === "RECEIVED" || po.status === "APPROVED"
+                ? "success"
+                : po.status === "INVOICED"
+                  ? "info"
+                  : po.status === "CANCELLED"
+                    ? "danger"
+                    : "warning"
+            }
+          >
             {po.status.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())}
           </Badge>
         }
@@ -226,9 +239,9 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
       {/* ─── Actions, by state ────────────────────────────────────────────────────────────
           Every button here matches an edge in PO_TRANSITIONS (src/lib/purchase-orders/status.ts)
           and is gated on the SAME permission the route demands. */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
         {po.status === "DRAFT" && mayEdit && (
-          <Button variant="primary" onClick={submitForApproval} disabled={actionLoading} className="flex-1 min-w-[10rem] min-h-[44px]">
+          <Button variant="primary" onClick={submitForApproval} disabled={actionLoading} className="col-span-2 sm:flex-1 min-h-[46px] sm:min-h-[44px]">
             <SendHorizonal className="h-4 w-4 mr-1.5" /> Submit for approval
           </Button>
         )}
@@ -240,13 +253,13 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
               onClick={approve}
               disabled={actionLoading || !mayApprove}
               title={mayApprove ? undefined : "You do not have permission to approve purchase orders"}
-              className="flex-1 min-w-[10rem] min-h-[44px] disabled:opacity-50"
+              className="col-span-2 sm:flex-1 min-h-[46px] sm:min-h-[44px] disabled:opacity-50"
             >
               <Check className="h-4 w-4 mr-1.5" /> Approve
             </Button>
             {mayEdit && (
-              <Button onClick={sendBackToDraft} disabled={actionLoading} variant="outline" className="flex-1 min-w-[10rem] min-h-[44px]">
-                <Undo2 className="h-4 w-4 mr-1.5" /> Send back to draft
+              <Button onClick={sendBackToDraft} disabled={actionLoading} variant="outline" className="sm:flex-1 min-h-[44px]">
+                <Undo2 className="h-4 w-4 mr-1.5" /> Draft
               </Button>
             )}
           </>
@@ -255,15 +268,22 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
         {po.status === "APPROVED" && mayEdit && (
           <>
             <Button
-              variant="primary"
+              onClick={markInvoiced}
+              disabled={actionLoading}
+              className="col-span-2 sm:flex-1 min-h-[46px] sm:min-h-[44px] bg-[#185ad8] hover:bg-[#134ab5] text-white"
+            >
+              <FileCheck2 className="h-4 w-4 mr-1.5" /> Mark Invoiced
+            </Button>
+            <Button
+              variant="outline"
               onClick={() => setSendOpen(true)}
               disabled={actionLoading || emailReady?.emailReady === false}
               title={emailReady?.emailReady === false ? SMTP_MISSING_TITLE : undefined}
-              className="flex-1 min-w-[10rem] min-h-[44px]"
+              className="sm:flex-1 min-h-[44px]"
             >
-              <Mail className="h-4 w-4 mr-1.5" /> Send to vendor
+              <Mail className="h-4 w-4 mr-1.5" /> Send email
             </Button>
-            <Button onClick={() => markSent("MANUAL")} disabled={actionLoading} variant="outline" className="flex-1 min-w-[10rem] min-h-[44px]">
+            <Button onClick={() => markSent("MANUAL")} disabled={actionLoading} variant="outline" className="sm:flex-1 min-h-[44px]">
               <Send className="h-4 w-4 mr-1.5" /> Mark sent
             </Button>
             {whatsappLink && (
@@ -272,14 +292,14 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => { void markSent("WHATSAPP"); }}
-                className="flex-1 min-w-[10rem]"
+                className="sm:flex-1"
               >
                 <Button variant="outline" className="w-full min-h-[44px] text-green-700 border-green-300 hover:bg-green-50">
-                  <MessageSquare className="h-4 w-4 mr-1.5" /> Send via WA
+                  <MessageSquare className="h-4 w-4 mr-1.5" /> WhatsApp
                 </Button>
               </a>
             )}
-            <Button onClick={sendBackToDraft} disabled={actionLoading} variant="outline" className="flex-1 min-w-[10rem] min-h-[44px]">
+            <Button onClick={sendBackToDraft} disabled={actionLoading} variant="outline" className="sm:flex-1 min-h-[44px]">
               <Undo2 className="h-4 w-4 mr-1.5" /> Re-open
             </Button>
           </>
@@ -288,30 +308,38 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
         {po.status === "SENT_TO_VENDOR" && mayEdit && (
           <>
             <Button
+              onClick={markInvoiced}
+              disabled={actionLoading}
+              variant="primary"
+              className="col-span-2 sm:flex-1 min-h-[46px] sm:min-h-[44px]"
+            >
+              <FileCheck2 className="h-4 w-4 mr-1.5" /> Mark Invoiced
+            </Button>
+            <Button
               onClick={() => setSendOpen(true)}
               disabled={actionLoading || emailReady?.emailReady === false}
               title={emailReady?.emailReady === false ? SMTP_MISSING_TITLE : undefined}
-              className="flex-1 min-w-[10rem] min-h-[44px]"
+              className="sm:flex-1 min-h-[44px]"
               variant="outline"
             >
               <Mail className="h-4 w-4 mr-1.5" /> Resend
             </Button>
             {whatsappLink && (
-              <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="flex-1 min-w-[10rem]">
+              <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="sm:flex-1">
                 <Button variant="outline" className="w-full min-h-[44px] text-green-700 border-green-300 hover:bg-green-50">
-                  <MessageSquare className="h-4 w-4 mr-1.5" /> Send via WA
+                  <MessageSquare className="h-4 w-4 mr-1.5" /> WhatsApp
                 </Button>
               </a>
             )}
           </>
         )}
 
-        {mayEdit && po.status !== "RECEIVED" && po.status !== "CANCELLED" && (
+        {mayEdit && !["RECEIVED", "CANCELLED", "INVOICED"].includes(po.status) && (
           <Button
             onClick={cancel}
             disabled={actionLoading}
             variant="outline"
-            className="flex-1 min-w-[10rem] min-h-[44px] text-red-700 border-red-300 hover:bg-red-50"
+            className="sm:flex-1 min-h-[44px] text-red-700 border-red-300 hover:bg-red-50"
           >
             <XCircle className="h-4 w-4 mr-1.5" /> Cancel PO
           </Button>
@@ -342,8 +370,23 @@ export default function PurchaseOrderDetailPage({ params }: { params: Promise<{ 
 
       {po.status === "APPROVED" && !po.sentAt && emailReady?.emailReady !== false && (
         <p className="text-xs text-slate-500">
-          Approved but not yet sent. Send it to the vendor, or record that you sent it another way.
+          Approved but not yet sent. Send it to the vendor, record that you sent it another way, or mark invoiced once billed.
         </p>
+      )}
+
+      {po.status === "INVOICED" && (
+        <div className="rounded-lg border border-blue-200 bg-[#edf4ff] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-800">
+          <div className="flex items-center gap-2">
+            <FileCheck2 className="h-4 w-4 text-[#185ad8] shrink-0" />
+            <span>
+              <strong>PO marked Invoiced.</strong> Upload the supplier tax bill and receive stock separately on{" "}
+              <strong>Inward</strong>.
+            </span>
+          </div>
+          <Link href="/inbound" className="font-semibold text-[#185ad8] hover:underline">
+            Go to Inward →
+          </Link>
+        </div>
       )}
 
       {sendOpen && (

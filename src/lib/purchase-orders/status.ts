@@ -45,10 +45,11 @@ export const PO_TRANSITIONS: Record<POStatus, POStatus[]> = {
   // APPROVED stays absent from PENDING_APPROVAL's list for the same reason in reverse: there
   // the PUT's explicit refusal AND the table agree, and the approve route does not consult
   // the table at all.
-  APPROVED: ["DRAFT", "SENT_TO_VENDOR", "CANCELLED"],
-  SENT_TO_VENDOR: ["PARTIALLY_RECEIVED", "RECEIVED", "CANCELLED"],
-  PARTIALLY_RECEIVED: ["RECEIVED", "CANCELLED"],
-  RECEIVED: [],
+  APPROVED: ["DRAFT", "SENT_TO_VENDOR", "INVOICED", "CANCELLED"],
+  SENT_TO_VENDOR: ["PARTIALLY_RECEIVED", "RECEIVED", "INVOICED", "CANCELLED"],
+  INVOICED: [],
+  PARTIALLY_RECEIVED: ["RECEIVED", "INVOICED", "CANCELLED"],
+  RECEIVED: ["INVOICED"],
   CANCELLED: [],
 };
 

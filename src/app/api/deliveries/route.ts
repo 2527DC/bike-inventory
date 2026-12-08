@@ -6,6 +6,7 @@ import { successResponse, errorResponse, paginatedResponse, parseSearchParams } 
 import { deliveryCreateSchema } from "@/lib/validations";
 import { requireFeature, AuthError } from "@/lib/auth-helpers";
 import { parseZoneFilter } from "@/lib/deliveries/zone";
+import { istDayBounds } from "@/lib/deliveries/slots";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("deliveries:list");
@@ -23,8 +24,11 @@ export async function GET(req: NextRequest) {
     const sortBy = searchParams.get("sortBy") || undefined;
 
     const dateRange = searchParams.get("dateRange") || undefined;
+    const dateFrom = searchParams.get("dateFrom") || undefined;
+    const dateTo = searchParams.get("dateTo") || undefined;
+    const hasBoxPiece = searchParams.get("hasBoxPiece") === "true";
     const includeService = searchParams.get("includeService") === "true";
-     
+
     const where: Record<string, unknown> = {};
     // By default, exclude service invoices from delivery pages
     // NOTE: Must use OR with null check — Prisma's NOT filter excludes NULL rows in PostgreSQL
@@ -33,10 +37,13 @@ export async function GET(req: NextRequest) {
         { OR: [{ invoiceType: null }, { invoiceType: { not: "SERVICE" } }] },
       ];
     }
+    if (hasBoxPiece) {
+      where.hasBoxPiece = true;
+    }
     if (status) {
       where.status = status;
       // Auto-hide: delivered/walkout items older than current month unless date filter is set
-      if ((status === "DELIVERED" || status === "WALK_OUT") && !date && !dateRange) {
+      if ((status === "DELIVERED" || status === "WALK_OUT") && !date && !dateRange && !dateFrom && !dateTo) {
         const now = new Date();
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
         where.deliveredAt = { gte: startOfMonth };
@@ -78,7 +85,12 @@ export async function GET(req: NextRequest) {
         where.scheduledDate = { gte: startOfDay, lt: rangeEnd };
       }
     }
-    if (date) {
+    if (dateFrom || dateTo) {
+      where.invoiceDate = {
+        ...(dateFrom ? { gte: istDayBounds(dateFrom).start } : {}),
+        ...(dateTo ? { lte: istDayBounds(dateTo).end } : {}),
+      };
+    } else if (date) {
       const d = new Date(date);
       const next = new Date(d);
       next.setDate(next.getDate() + 1);

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><title>BCH OPS — Outward &amp; Dispatch Hub</title><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"secondary-container":"#316bf3","on-surface-variant":"#45464d","on-primary-fixed-variant":"#3f465c","inverse-primary":"#bec6e0","on-surface":"#0b1c30","on-secondary-container":"#fefcff","on-error-container":"#93000a","surface-variant":"#d3e4fe","surface":"#f8f9ff","inverse-surface":"#213145","surface-dim":"#cbdbf5","tertiary-fixed-dim":"#68dba9","surface-container-highest":"#d3e4fe","outline":"#76777d","on-secondary-fixed-variant":"#003ea8","surface-container":"#e5eeff","secondary-fixed":"#dbe1ff","error-container":"#ffdad6","on-tertiary-fixed":"#002114","tertiary-container":"#002114","background":"#f8f9ff","on-tertiary-container":"#069669","primary":"#000000","surface-tint":"#565e74","on-primary-fixed":"#131b2e","primary-fixed-dim":"#bec6e0","on-background":"#0b1c30","secondary-fixed-dim":"#b4c5ff","secondary":"#0051d5","tertiary-fixed":"#85f8c4","on-tertiary":"#ffffff","inverse-on-surface":"#eaf1ff","surface-container-lowest":"#ffffff","on-primary":"#ffffff","on-secondary-fixed":"#00174b","error":"#ba1a1a","surface-container-high":"#dce9ff","on-secondary":"#ffffff","surface-bright":"#f8f9ff","tertiary":"#000000","primary-fixed":"#dae2fd","on-tertiary-fixed-variant":"#005137","on-error":"#ffffff","primary-container":"#131b2e","surface-container-low":"#eff4ff","outline-variant":"#c6c6cd","on-primary-container":"#7c839b"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-sm":"0.5rem","space-lg":"1rem","space-md":"0.75rem","space-xs":"0.25rem","space-xl":"1.5rem","gutter-dense":"0.5rem","gutter":"1rem","space-2xl":"2rem","space-2xs":"0.125rem","margin":"1.5rem","margin-dense":"1rem"},"fontFamily":{"headline-sm":["Inter"],"headline-lg":["Inter"],"label-xs":["Inter"],"label-sm":["Inter"],"title-sm":["Inter"],"title-md":["Inter"],"data-mono":["JetBrains Mono"],"headline-md":["Inter"],"body-md":["Inter"],"label-md":["Inter"],"body-sm":["Inter"],"body-lg":["Inter"]},"fontSize":{"headline-sm":["1.125rem",{"lineHeight":"1.5rem","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-lg":["1.5rem",{"lineHeight":"2rem","letterSpacing":"-0.02em","fontWeight":"600"}],"label-xs":["0.6875rem",{"lineHeight":"0.875rem","letterSpacing":"0.04em","fontWeight":"600"}],"label-sm":["0.75rem",{"lineHeight":"1rem","fontWeight":"500"}],"title-sm":["0.875rem",{"lineHeight":"1.25rem","fontWeight":"600"}],"title-md":["0.9375rem",{"lineHeight":"1.375rem","letterSpacing":"-0.005em","fontWeight":"600"}],"data-mono":["0.8125rem",{"lineHeight":"1.125rem","fontWeight":"500"}],"headline-md":["1.25rem",{"lineHeight":"1.75rem","letterSpacing":"-0.015em","fontWeight":"600"}],"body-md":["0.875rem",{"lineHeight":"1.25rem","fontWeight":"400"}],"label-md":["0.8125rem",{"lineHeight":"1rem","fontWeight":"500"}],"body-sm":["0.8125rem",{"lineHeight":"1.125rem","fontWeight":"400"}],"body-lg":["0.9375rem",{"lineHeight":"1.375rem","fontWeight":"400"}]}}}};</script></head><body class="bg-surface font-body-md text-body-md text-on-surface"><aside class="fixed left-0 top-0 h-full w-60 bg-surface-container-lowest border-r border-outline-variant z-50 flex flex-col"><div class="h-16 px-space-lg flex items-center gap-space-sm border-b border-outline-variant"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[16px]">precision_manufacturing</span></div><div class="flex flex-col"><span class="font-title-sm text-title-sm tracking-tight text-on-surface">BCH OPS</span><span class="font-label-xs text-label-xs text-on-surface-variant uppercase">Fulfillment</span></div></div><nav class="flex-1 px-space-md py-space-lg flex flex-col gap-space-2xs" data-active-classes="bg-primary text-on-primary font-semibold rounded-lg"><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="overview" href="#"><span class="material-symbols-outlined text-[18px]">grid_view</span><span>Overview</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="stock" href="#"><span class="material-symbols-outlined text-[18px]">inventory_2</span><span>Stock</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="inbound" href="#"><span class="material-symbols-outlined text-[18px]">move_to_inbox</span><span>Inbound</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="outward-deliveries" href="#"><span class="material-symbols-outlined text-[18px]">local_shipping</span><span>Outward &amp; Deliveries</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="stock-transfers" href="#"><span class="material-symbols-outlined text-[18px]">swap_horiz</span><span>Stock Transfers</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="stock-audit" href="#"><span class="material-symbols-outlined text-[18px]">fact_check</span><span>Stock Audit</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" data-path="complaints" href="#"><span class="material-symbols-outlined text-[18px]">report_problem</span><span>Complaints</span></a></nav><div class="p-space-md border-t border-outline-variant flex items-center justify-between"><span class="font-label-xs text-label-xs text-on-surface-variant uppercase">Terminal 04</span><span class="inline-flex items-center gap-space-xs font-label-xs text-label-xs text-on-surface-variant"><span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>Online</span></div></aside><div class="pl-60"><header class="fixed top-0 left-60 right-0 h-16 bg-surface-container-lowest border-b border-outline-variant z-40 px-margin flex items-center justify-between"><div class="flex items-center gap-space-md"><span class="font-label-xs text-label-xs text-on-surface-variant uppercase">OPERATIONS / OUTWARD FULFILLMENT</span><span class="px-space-sm py-space-2xs rounded bg-surface-container text-on-surface font-label-xs text-label-xs border border-outline-variant">Manager Dispatch Console</span></div><div class="flex items-center gap-space-sm"><button class="h-8 px-space-md rounded-lg bg-surface-container-lowest border border-outline-variant font-label-sm text-label-sm text-on-surface hover:bg-surface-container-low transition-colors" type="button">Import Zoho Invoices</button><button class="h-8 px-space-md rounded-lg bg-surface-container-lowest border border-outline-variant font-label-sm text-label-sm text-on-surface hover:bg-surface-container-low transition-colors" type="button">Stock Transfers</button><button class="h-8 px-space-md rounded-lg bg-primary font-label-sm text-label-sm text-on-primary hover:bg-primary-container transition-colors" type="button">Batch Van Dispatch</button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><main class="pt-16 w-full px-margin py-space-xl bg-surface"><div class="flex flex-col w-full gap-space-lg">
+<!-- Top Workbench Header -->
+<div class="flex flex-col gap-space-md">
+<div class="flex items-center justify-between gap-space-md">
+<div class="flex flex-col gap-space-2xs">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase">WAREHOUSE LOGISTICS / INTERNAL CUSTODY</span>
+<div class="flex items-center gap-space-md">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Stock Transfers</h1>
+<div class="inline-flex items-center gap-space-xs px-space-sm py-space-2xs rounded-lg bg-surface-container-low text-on-surface-variant">
+<span class="material-symbols-outlined text-[14px] text-on-surface">lock</span>
+<span class="font-label-xs text-label-xs text-on-surface">Active Site: BCC Warehouse (Godown)</span>
+<span class="text-outline-variant">·</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase">LOCKED</span>
+</div>
+</div>
+</div>
+<!-- 3-Segment Tab Bar -->
+<div class="inline-flex items-center p-space-xs rounded-lg bg-surface-container-low gap-space-2xs" role="tablist">
+<button class="tab-btn inline-flex items-center gap-space-xs px-space-md h-8 rounded-lg bg-surface-container-lowest text-on-surface shadow-sm font-label-sm text-label-sm transition-colors" data-tab="outward" type="button">
+<span class="material-symbols-outlined text-[16px]">north_east</span>
+<span>Transfer Outward (2)</span>
+</button>
+<button class="tab-btn inline-flex items-center gap-space-xs px-space-md h-8 rounded-lg text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-colors" data-tab="inward" type="button">
+<span class="material-symbols-outlined text-[16px]">south_west</span>
+<span>Transfer Inward · Take In (1)</span>
+</button>
+<button class="tab-btn inline-flex items-center gap-space-xs px-space-md h-8 rounded-lg text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-colors" data-tab="history" type="button">
+<span class="material-symbols-outlined text-[16px]">history</span>
+<span>Recent History</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Two-Column Operational Layout -->
+<div class="grid grid-cols-12 gap-space-lg items-start" id="workstation-grid">
+<!-- LEFT PANE: 6 Cols — Transfer Outward · Send Stock Out -->
+<section class="col-span-6 bg-surface-container-lowest rounded-lg p-space-lg flex flex-col gap-space-lg">
+<!-- Card Header -->
+<div class="flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-container"></span>
+<h2 class="font-title-md text-title-md text-on-surface">Send Transfer Outward (Direct — No Challan Required)</h2>
+</div>
+<span class="px-space-sm py-space-2xs rounded bg-surface-container-low font-label-xs text-label-xs text-on-surface-variant uppercase">DIRECT DISPATCH</span>
+</div>
+<!-- 2-Column Route Grid -->
+<div class="grid grid-cols-2 gap-space-md">
+<!-- Left Field: FROM LOCATION (LOCKED) -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-xs text-label-xs text-on-surface-variant uppercase">FROM LOCATION (LOCKED TO LOGIN)</label>
+<div class="h-9 px-space-md rounded-lg bg-surface-container-low flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-xs min-w-0">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">lock</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">BCC Warehouse · Godown</span>
+</div>
+<span class="px-space-xs py-space-2xs rounded bg-surface-container text-on-surface-variant font-label-xs text-label-xs uppercase shrink-0">LOCKED</span>
+</div>
+</div>
+<!-- Right Field: SEND TO LOCATION (REQUIRED) -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-xs text-label-xs text-on-surface-variant uppercase" for="destination-select">SEND TO LOCATION (REQUIRED)</label>
+<div class="relative">
+<select class="w-full h-9 px-space-md rounded-lg bg-surface-container-low text-on-surface font-body-sm text-body-sm appearance-none focus:outline-none focus:bg-surface-container" id="destination-select">
+<option selected="" value="bcc-floor">BCC Floor · Hub Showroom</option>
+<option value="indiranagar-hub">Indiranagar · Service Hub</option>
+<option value="koramangala-store">Koramangala · Flagship</option>
+</select>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute right-2.5 top-2 pointer-events-none">expand_more</span>
+</div>
+</div>
+</div>
+<!-- Barcode Scan Row -->
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-xs text-label-xs text-on-surface-variant uppercase">BARCODE SCAN &amp; VEHICLE ASSIGNMENT</label>
+<div class="grid grid-cols-12 gap-space-sm">
+<div class="col-span-6 relative">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-2.5 top-2.5">qr_code_scanner</span>
+<input class="w-full h-9 pl-8 pr-space-sm rounded-lg bg-surface-container-low text-on-surface placeholder:text-on-surface-variant font-data-mono text-data-mono focus:outline-none focus:bg-surface-container" id="outward-barcode-input" placeholder="Scan cycle barcode leaving Godown..." type="text"/>
+</div>
+<div class="col-span-2">
+<button class="w-full h-9 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm transition-colors" id="outward-verify-btn" type="button">Verify</button>
+</div>
+<div class="col-span-4">
+<input class="w-full h-9 px-space-sm rounded-lg bg-surface-container-low text-on-surface placeholder:text-on-surface-variant font-data-mono text-data-mono focus:outline-none focus:bg-surface-container" id="vehicle-no-input" placeholder="Vehicle No (KA 01 AB 1234)" type="text"/>
+</div>
+</div>
+</div>
+<!-- Scanned Units Manifest -->
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase">SCANNED UNITS MANIFEST</span>
+<span class="font-data-mono text-data-mono text-on-surface-variant" id="manifest-count-label">2 UNITS READY</span>
+</div>
+<div class="flex flex-col gap-space-xs" id="outward-manifest-list">
+<!-- Row 1 -->
+<div class="manifest-row flex items-center justify-between px-space-md py-space-sm rounded-lg bg-surface-container-low relative overflow-hidden" data-barcode="C20-DEMO-G1">
+<span class="absolute left-0 top-0 bottom-0 w-0.5 bg-on-tertiary-container"></span>
+<div class="flex items-center gap-space-md min-w-0">
+<span class="font-data-mono text-data-mono text-on-surface font-semibold">C20-DEMO-G1</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">EMotorad X1 27.5T</span>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<span class="px-space-xs py-space-2xs rounded bg-surface-container text-on-surface font-data-mono text-data-mono">BIN G1</span>
+<span class="px-space-xs py-space-2xs rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-xs text-label-xs uppercase">ASSEMBLED</span>
+<button aria-label="Remove unit" class="remove-manifest-btn w-6 h-6 rounded flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="manifest-row flex items-center justify-between px-space-md py-space-sm rounded-lg bg-surface-container-low relative overflow-hidden" data-barcode="C20-DEMO-G2">
+<span class="absolute left-0 top-0 bottom-0 w-0.5 bg-on-tertiary-container"></span>
+<div class="flex items-center gap-space-md min-w-0">
+<span class="font-data-mono text-data-mono text-on-surface font-semibold">C20-DEMO-G2</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">EMotorad X1 27.5T</span>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<span class="px-space-xs py-space-2xs rounded bg-surface-container text-on-surface font-data-mono text-data-mono">BIN G1</span>
+<span class="px-space-xs py-space-2xs rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-xs text-label-xs uppercase">ASSEMBLED</span>
+<button aria-label="Remove unit" class="remove-manifest-btn w-6 h-6 rounded flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Primary Footer CTA -->
+<div class="pt-space-xs flex items-center justify-between gap-space-md">
+<span class="font-label-xs text-label-xs text-on-surface-variant">Custody transfers immediately upon dispatch</span>
+<button class="h-9 px-space-lg rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md inline-flex items-center gap-space-xs transition-colors" id="send-outward-cta" type="button">
+<span>Send Transfer Outward (2 Units)</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</section>
+<!-- RIGHT PANE: 6 Cols — Hub Take-In Scan Verification View -->
+<section class="col-span-6 bg-surface-container-lowest rounded-lg p-space-lg flex flex-col gap-space-lg">
+<!-- Card Header -->
+<div class="flex items-center justify-between gap-space-md">
+<div class="flex flex-col gap-space-2xs">
+<div class="flex items-center gap-space-sm">
+<span class="font-data-mono text-data-mono text-on-surface font-semibold">TRF-202612-0004</span>
+<span class="text-outline-variant">·</span>
+<span class="font-title-md text-title-md text-on-surface">From BCC Warehouse (2 Units)</span>
+</div>
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase">HUB TAKE-IN SCAN VERIFICATION VIEW</span>
+</div>
+<span class="px-space-sm py-space-2xs rounded bg-surface-container-low text-on-surface font-data-mono text-data-mono" id="takein-progress-badge">1 / 2 VERIFIED</span>
+</div>
+<!-- Scanner Input + Destination Bin Selector -->
+<div class="grid grid-cols-12 gap-space-sm">
+<div class="col-span-6 relative">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-2.5 top-2.5">barcode_reader</span>
+<input class="w-full h-9 pl-8 pr-space-sm rounded-lg bg-surface-container-low text-on-surface placeholder:text-on-surface-variant font-data-mono text-data-mono focus:outline-none focus:bg-surface-container" id="takein-barcode-input" placeholder="Scan arriving cycle barcode to verify..." type="text"/>
+</div>
+<div class="col-span-4 relative">
+<select class="w-full h-9 px-space-sm rounded-lg bg-surface-container-low text-on-surface font-body-sm text-body-sm appearance-none focus:outline-none focus:bg-surface-container" id="dest-bin-select">
+<option value="BIN H1">Dest Bin: BIN H1 (Floor)</option>
+<option value="BIN H2">Dest Bin: BIN H2 (Display)</option>
+<option value="BIN H3">Dest Bin: BIN H3 (Staging)</option>
+</select>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute right-2 top-2 pointer-events-none">expand_more</span>
+</div>
+<div class="col-span-2">
+<button class="w-full h-9 rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-sm text-label-sm transition-colors" id="takein-verify-btn" type="button">Verify</button>
+</div>
+</div>
+<!-- Dispatched Cycle IDs List -->
+<div class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase">DISPATCHED CYCLE IDS</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant">Click Verify or scan <span class="font-data-mono text-on-surface">C20-DEMO-G2</span></span>
+</div>
+<div class="flex flex-col gap-space-xs" id="takein-cycle-list">
+<!-- Row 1: Matched -->
+<div class="takein-row flex items-center justify-between px-space-md py-space-sm rounded-lg bg-tertiary-fixed/30" data-barcode="C20-DEMO-G1" data-status="matched">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="material-symbols-outlined text-[18px] text-on-tertiary-container" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="font-data-mono text-data-mono text-on-surface font-semibold">C20-DEMO-G1</span>
+<span class="text-outline-variant">·</span>
+<span class="font-body-sm text-body-sm text-on-surface truncate">EMotorad X1 27.5T</span>
+</div>
+<span class="inline-flex items-center gap-space-xs px-space-sm py-space-2xs rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-xs text-label-xs uppercase shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
+<span>MATCHED</span>
+</span>
+</div>
+<!-- Row 2: Unscanned -->
+<div class="takein-row flex items-center justify-between px-space-md py-space-sm rounded-lg bg-surface-container-low" data-barcode="C20-DEMO-G2" data-status="awaiting" id="takein-row-g2">
+<div class="flex items-center gap-space-sm min-w-0">
+<span class="row-icon material-symbols-outlined text-[18px] text-on-surface-variant">radio_button_unchecked</span>
+<span class="font-data-mono text-data-mono text-on-surface font-semibold">C20-DEMO-G2</span>
+<span class="text-outline-variant">·</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">EMotorad X1 27.5T</span>
+</div>
+<span class="row-badge inline-flex items-center gap-space-xs px-space-sm py-space-2xs rounded bg-surface-container text-on-surface-variant font-label-xs text-label-xs uppercase shrink-0">AWAITING SCAN</span>
+</div>
+</div>
+</div>
+<!-- Bottom Missing-Cycle Governance Strip -->
+<div class="p-space-md rounded-lg bg-error-container/35 flex flex-col gap-space-sm" id="governance-strip">
+<div class="flex items-start gap-space-sm">
+<span class="material-symbols-outlined text-[18px] text-error shrink-0 mt-0.5">warning</span>
+<p class="font-body-sm text-body-sm text-on-surface" id="governance-text">
+            1 of 2 units awaiting scan. Floor staff cannot write off missing units —
+          </p>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm pl-6">
+<button class="h-7 px-space-sm rounded bg-surface-container-lowest text-on-error-container font-label-xs text-label-xs hover:bg-error-container transition-colors" type="button">
+            Escalate Missing Unit to Manager
+          </button>
+<span class="text-outline-variant font-label-xs text-label-xs">|</span>
+<span class="font-label-xs text-label-xs text-on-surface-variant">Manager Action:</span>
+<button class="h-7 px-space-sm rounded bg-primary text-on-primary font-label-xs text-label-xs hover:bg-primary-container transition-colors" type="button">
+            Process 1 Arrived Unit &amp; Log 1 Shortfall
+          </button>
+</div>
+</div>
+</section>
+</div>
+<!-- Recent History Panel (Hidden by default, toggled via Tab Bar) -->
+<section class="hidden bg-surface-container-lowest rounded-lg p-space-lg flex-col gap-space-md" id="history-panel">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">Recent Internal Custody Transfers</h2>
+<span class="font-label-xs text-label-xs text-on-surface-variant uppercase">LAST 24 HOURS</span>
+</div>
+<div class="flex flex-col gap-space-xs">
+<div class="flex items-center justify-between px-space-md py-space-sm rounded-lg bg-surface-container-low">
+<div class="flex items-center gap-space-md">
+<span class="font-data-mono text-data-mono text-on-surface font-semibold">TRF-202612-0003</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">BCC Warehouse → BCC Floor · 4 Units</span>
+</div>
+<span class="px-space-sm py-space-2xs rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-xs text-label-xs uppercase">COMPLETED</span>
+</div>
+<div class="flex items-center justify-between px-space-md py-space-sm rounded-lg bg-surface-container-low">
+<div class="flex items-center gap-space-md">
+<span class="font-data-mono text-data-mono text-on-surface font-semibold">TRF-202612-0002</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">BCC Warehouse → Indiranagar Hub · 2 Units</span>
+</div>
+<span class="px-space-sm py-space-2xs rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-xs text-label-xs uppercase">COMPLETED</span>
+</div>
+</div>
+</section>
+</div>
+<script>
+  (function () {
+    // Tab switching
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const workstationGrid = document.getElementById('workstation-grid');
+    const historyPanel = document.getElementById('history-panel');
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach((b) => {
+          b.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+          b.classList.add('text-on-surface-variant');
+        });
+        btn.classList.add('bg-surface-container-lowest', 'text-on-surface', 'shadow-sm');
+        btn.classList.remove('text-on-surface-variant');
+
+        const tab = btn.getAttribute('data-tab');
+        if (tab === 'history') {
+          workstationGrid.classList.add('hidden');
+          historyPanel.classList.remove('hidden');
+          historyPanel.classList.add('flex');
+        } else {
+          workstationGrid.classList.remove('hidden');
+          historyPanel.classList.add('hidden');
+          historyPanel.classList.remove('flex');
+        }
+      });
+    });
+
+    // Remove manifest unit
+    const manifestList = document.getElementById('outward-manifest-list');
+    const manifestCountLabel = document.getElementById('manifest-count-label');
+    const sendOutwardCta = document.getElementById('send-outward-cta');
+
+    function updateManifestCount() {
+      const count = manifestList.querySelectorAll('.manifest-row').length;
+      manifestCountLabel.textContent = count + (count === 1 ? ' UNIT READY' : ' UNITS READY');
+      sendOutwardCta.querySelector('span').textContent = 'Send Transfer Outward (' + count + (count === 1 ? ' Unit)' : ' Units)');
+    }
+
+    manifestList.addEventListener('click', (e) => {
+      const removeBtn = e.target.closest('.remove-manifest-btn');
+      if (removeBtn) {
+        const row = removeBtn.closest('.manifest-row');
+        if (row) {
+          row.remove();
+          updateManifestCount();
+        }
+      }
+    });
+
+    // Hub Take-In Verification
+    const takeinInput = document.getElementById('takein-barcode-input');
+    const takeinVerifyBtn = document.getElementById('takein-verify-btn');
+    const takeinRowG2 = document.getElementById('takein-row-g2');
+    const takeinProgressBadge = document.getElementById('takein-progress-badge');
+    const governanceStrip = document.getElementById('governance-strip');
+
+    function verifyTakeInUnit() {
+      const val = (takeinInput.value || '').trim().toUpperCase();
+      if (!val || val === 'C20-DEMO-G2') {
+        takeinRowG2.classList.remove('bg-surface-container-low');
+        takeinRowG2.classList.add('bg-tertiary-fixed/30');
+        const icon = takeinRowG2.querySelector('.row-icon');
+        icon.textContent = 'check_circle';
+        icon.classList.remove('text-on-surface-variant');
+        icon.classList.add('text-on-tertiary-container');
+        icon.style.fontVariationSettings = "'FILL' 1";
+
+        const badge = takeinRowG2.querySelector('.row-badge');
+        badge.className = 'row-badge inline-flex items-center gap-space-xs px-space-sm py-space-2xs rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-xs text-label-xs uppercase shrink-0';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span><span>MATCHED</span>';
+
+        takeinProgressBadge.textContent = '2 / 2 VERIFIED';
+        takeinProgressBadge.classList.remove('bg-surface-container-low', 'text-on-surface');
+        takeinProgressBadge.classList.add('bg-tertiary-fixed', 'text-on-tertiary-fixed');
+
+        governanceStrip.classList.remove('bg-error-container/35');
+        governanceStrip.classList.add('bg-tertiary-fixed/30');
+        governanceStrip.innerHTML = '<div class="flex items-center justify-between"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[18px] text-on-tertiary-container" style="font-variation-settings: \'FILL\' 1;">verified</span><span class="font-body-sm text-body-sm text-on-surface">All 2 dispatched units verified at Hub. Ready to complete custody handoff.</span></div><button type="button" class="h-7 px-space-md rounded bg-primary text-on-primary font-label-xs text-label-xs">Complete Take-In</button></div>';
+        takeinInput.value = '';
+      }
+    }
+
+    takeinVerifyBtn.addEventListener('click', verifyTakeInUnit);
+    takeinInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') verifyTakeInUnit();
+    });
+  })();
+</script></main></div></body></html>

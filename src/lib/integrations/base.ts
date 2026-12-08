@@ -483,6 +483,266 @@ export abstract class IntegrationClient {
     }
     return all;
   }
+
+  // ─── Shared Bill & Contact Writes (Zoho Books, Zoho Inventory, Zakya POS) ───
+
+  async searchBills(params: { billNumber: string; vendorId?: string }) {
+    const q = new URLSearchParams({ bill_number: params.billNumber });
+    if (params.vendorId) q.set("vendor_id", params.vendorId);
+    return this.apiCall<{
+      bills?: Array<{
+        bill_id: string;
+        bill_number: string;
+        vendor_id?: string;
+        total?: number;
+      }>;
+    }>("GET", `/bills?${q.toString()}`, undefined, "bills.list");
+  }
+
+  async searchContacts(searchText: string, contactType?: string) {
+    const typeParam = contactType ? `&contact_type=${contactType}` : "";
+    return this.apiCall<{
+      contacts: Array<{
+        contact_id: string;
+        contact_name: string;
+        contact_type: string;
+        gst_no?: string;
+        email?: string;
+        phone?: string;
+        mobile?: string;
+        billing_address?: { city?: string; state?: string; address?: string };
+      }>;
+    }>(
+      "GET",
+      `/contacts?search_text=${encodeURIComponent(searchText)}${typeParam}&per_page=10`,
+      undefined,
+      "contacts.search"
+    );
+  }
+
+  async createContact(vendor: {
+    name: string;
+    gstin?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    city?: string | null;
+    state?: string | null;
+  }) {
+    const payload = {
+      contact_name: vendor.name,
+      contact_type: "vendor",
+      gst_no: vendor.gstin || undefined,
+      email: vendor.email || undefined,
+      phone: vendor.phone || undefined,
+      billing_address: {
+        city: vendor.city || undefined,
+        state: vendor.state || undefined,
+      },
+    };
+    const body =
+      this.provider === "ZOHO_BOOKS"
+        ? { JSONString: JSON.stringify(payload) }
+        : payload;
+    return this.apiCall<{ contact?: { contact_id: string; contact_name: string } }>(
+      "POST",
+      "/contacts",
+      body,
+      "contacts.create"
+    );
+  }
+
+  /** Find active Zoho items by exact SKU / search text (compatible across Books, Inventory, Zakya). */
+  async searchItemBySku(params: { sku?: string; searchText?: string }) {
+    type ZohoItemRow = {
+      item_id: string;
+      sku?: string;
+      name: string;
+      rate?: number;
+      purchase_rate?: number;
+      hsn_or_sac?: string;
+      status?: string;
+      track_serial_number?: boolean;
+    };
+    const sku = params.sku?.trim();
+    const searchText = params.searchText?.trim() || sku || "";
+    if (!sku && !searchText) return [] as ZohoItemRow[];
+
+    const [bySku, byText] = await Promise.all([
+      sku
+        ? this.apiCall<{ items?: ZohoItemRow[] }>(
+            "GET",
+            `/items?sku=${encodeURIComponent(sku)}&status=active&per_page=10`,
+            undefined,
+            "items.search"
+          ).catch(() => ({ items: [] as ZohoItemRow[] }))
+        : Promise.resolve({ items: [] as ZohoItemRow[] }),
+      searchText
+        ? this.apiCall<{ items?: ZohoItemRow[] }>(
+            "GET",
+            `/items?search_text=${encodeURIComponent(searchText)}&status=active&per_page=10`,
+            undefined,
+            "items.search"
+          ).catch(() => ({ items: [] as ZohoItemRow[] }))
+        : Promise.resolve({ items: [] as ZohoItemRow[] }),
+    ]);
+
+    const seen = new Map<string, ZohoItemRow>();
+    for (const row of [...(bySku.items || []), ...(byText.items || [])]) {
+      const isActive = !row.status || row.status.toLowerCase() === "active";
+      if (row.item_id && isActive && !seen.has(row.item_id)) {
+        seen.set(row.item_id, row);
+      }
+    }
+    return Array.from(seen.values());
+  }
+
+  async createBill(data: {
+    vendorName?: string;
+    vendorId?: string;
+    billNo: string;
+    billDate: string;
+    dueDate?: string;
+    referenceNumber?: string;
+    amount?: number;
+    gstNo?: string;
+    taxType?: "IGST" | "CGST_SGST";
+    isDraft?: boolean;
+    lineItems: Array<{
+      name: string;
+      quantity: number;
+      rate: number;
+      gstPercent?: number;
+      hsn?: string;
+      accountId?: string;
+      itemId?: string;
+      serialNumbers?: string[];
+    }>;
+  }) {
+    const INTRA_TAX_MAP: Record<number, string> = {
+      0: "1593656000000022480",
+      5: "1593656000000022486",
+      18: "1593656000000022498",
+    };
+    const INTER_TAX_MAP: Record<number, string> = {
+      0: "1593656000000022390",
+      5: "1593656000000022392",
+      18: "1593656000000022396",
+    };
+
+    let isInterstate = false;
+    if (data.taxType === "IGST") {
+      isInterstate = true;
+    } else if (data.gstNo) {
+      const cleanGst = data.gstNo.trim().toUpperCase();
+      if (/^\d{2}/.test(cleanGst) && !cleanGst.startsWith("29")) {
+        isInterstate = true;
+      }
+    }
+
+    const supportsSerials = this.provider !== "ZOHO_BOOKS";
+
+    const buildPayload = (interstate: boolean): Record<string, unknown> => {
+      const taxMap = interstate ? INTER_TAX_MAP : INTRA_TAX_MAP;
+      const defaultTax = interstate ? "1593656000000022392" : "1593656000000022486";
+      const zeroTax = interstate ? "1593656000000022390" : "1593656000000022480";
+
+      const payload: Record<string, unknown> = {
+        bill_number: data.billNo,
+        date: data.billDate,
+        due_date: data.dueDate || data.billDate,
+        is_inclusive_tax: false,
+        gst_treatment: "business_gst",
+        is_draft: data.isDraft ?? true,
+        line_items: data.lineItems.map((item) => {
+          const gst = item.gstPercent ?? 0;
+          const taxId = taxMap[gst] || (gst === 0 ? zeroTax : defaultTax);
+          const line: Record<string, unknown> = {
+            name: item.name,
+            quantity: item.quantity,
+            rate: item.rate,
+            hsn_or_sac: item.hsn || "",
+          };
+          if (this.provider === "ZOHO_BOOKS") {
+            line.tax_id = taxId;
+            line.account_id = item.accountId || "1593656000000000567";
+          } else if (item.accountId) {
+            line.account_id = item.accountId;
+          }
+          if (item.itemId) line.item_id = item.itemId;
+          if (supportsSerials && item.serialNumbers && item.serialNumbers.length > 0) {
+            line.serial_numbers = item.serialNumbers;
+          }
+          return line;
+        }),
+      };
+
+      if (data.vendorId) payload.vendor_id = data.vendorId;
+      if (data.vendorName) payload.vendor_name = data.vendorName;
+      if (data.referenceNumber) payload.reference_number = data.referenceNumber;
+      if (data.gstNo) payload.gst_no = data.gstNo;
+
+      return payload;
+    };
+
+    try {
+      return await this.apiCall<{ bill?: { bill_id: string; bill_number: string; total: number } }>(
+        "POST",
+        "/bills",
+        buildPayload(isInterstate),
+        "bills.create"
+      );
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      if (errMsg.includes("IGST has to be applied") && !isInterstate) {
+        return this.apiCall<{ bill?: { bill_id: string; bill_number: string; total: number } }>(
+          "POST",
+          "/bills",
+          buildPayload(true),
+          "bills.create"
+        );
+      }
+      if (errMsg.includes("IGST cannot be applied") && isInterstate) {
+        return this.apiCall<{ bill?: { bill_id: string; bill_number: string; total: number } }>(
+          "POST",
+          "/bills",
+          buildPayload(false),
+          "bills.create"
+        );
+      }
+      throw err;
+    }
+  }
+
+  async attachFileToBill(
+    billId: string,
+    fileName: string,
+    fileBytes: ArrayBuffer | Buffer | Uint8Array,
+    mimeType = "application/pdf"
+  ) {
+    if (!this.accessToken || !this.organizationId) {
+      throw new Error(`${this.label} client not initialized`);
+    }
+
+    const url = `${this.apiBase}/bills/${billId}/attachment?organization_id=${this.organizationId}`;
+    const formData = new FormData();
+    const blob = new Blob([fileBytes as unknown as BlobPart], { type: mimeType });
+    formData.append("attachment", blob, fileName);
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Zoho-oauthtoken ${this.accessToken}`,
+      },
+      body: formData,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Zoho attachment upload failed (${res.status}): ${errText}`);
+    }
+
+    return await res.json().catch(() => ({}));
+  }
 }
 
 /**

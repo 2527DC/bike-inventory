@@ -221,7 +221,74 @@ export function DeliveryListView({
           <p className="text-sm font-medium text-slate-500">{emptyMessage}</p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <>
+          {/* Desktop Responsive Table (lg+) */}
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label={`${title} table`}
+            className="hidden lg:block overflow-x-auto rounded-lg border border-slate-200 bg-white"
+          >
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wide text-slate-600 sticky top-0 z-10">
+                <tr>
+                  <th className="py-2.5 px-3.5">Invoice / Customer</th>
+                  <th className="py-2.5 px-3.5">Items</th>
+                  <th className="py-2.5 px-3.5">Area / Courier</th>
+                  <th className="py-2.5 px-3.5">Status</th>
+                  <th className="py-2.5 px-3.5 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {deliveries.map((d) => {
+                  const aging = showAging ? getAging(d.invoiceDate) : null;
+                  const firstItem = d.lineItems?.[0]?.name;
+                  const extraCount = (d.lineItems?.length ?? 0) - 1;
+                  return (
+                    <tr
+                      key={d.id}
+                      onClick={() => router.push(detailHref(d.id))}
+                      className="cursor-pointer hover:bg-slate-50 transition-colors"
+                    >
+                      <td className="py-2.5 px-3.5">
+                        <p className="font-mono font-bold text-slate-900 tabular-nums">{d.invoiceNo}</p>
+                        <p className="text-slate-600 font-medium">{d.customerName}</p>
+                      </td>
+                      <td className="py-2.5 px-3.5 max-w-[260px]">
+                        <p className="text-slate-800 truncate">
+                          {firstItem || "—"}
+                          {extraCount > 0 ? ` +${extraCount} more` : ""}
+                        </p>
+                      </td>
+                      <td className="py-2.5 px-3.5 text-slate-600">
+                        {showCourier
+                          ? [d.courierName, d.trackingNo].filter(Boolean).join(" · ") || d.customerArea || "—"
+                          : d.customerArea || "—"}
+                      </td>
+                      <td className="py-2.5 px-3.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge className={`text-xs ${getStatusColor(d.status)}`}>
+                            {getStatusLabel(d.status)}
+                          </Badge>
+                          {aging && (
+                            <Badge className={`text-xs tabular-nums ${AGING_COLORS[aging.level] || ""}`}>
+                              {aging.text}
+                            </Badge>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3.5 text-right font-semibold text-slate-900 tabular-nums">
+                        {formatINR(d.invoiceAmount)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Cards (< lg) */}
+          <div className="lg:hidden space-y-2">
           {deliveries.map((d) => {
             const aging = showAging ? getAging(d.invoiceDate) : null;
             const firstItem = d.lineItems?.[0]?.name;
@@ -318,7 +385,8 @@ export function DeliveryListView({
               </Card>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

@@ -22,6 +22,7 @@ const log = createLogger("stock-audit:review");
 
 interface StockCountItem {
   id: string;
+  binId?: string | null;
   systemQty: number;
   countedQty: number | null;
   variance: number | null;
@@ -29,6 +30,7 @@ interface StockCountItem {
   liveQty?: number;
   notes: string | null;
   countedAt: string | null;
+  bin?: { id: string; code: string; name: string } | null;
   product: {
     name: string;
     sku: string;
@@ -37,6 +39,18 @@ interface StockCountItem {
     brand: { name: string } | null;
     bin: { code: string; location: string } | null;
   };
+}
+
+interface MisplacedReviewItem {
+  id: string;
+  scannedCode: string;
+  quantity: number;
+  status: "QUEUED" | "MOVED" | "CANCELLED";
+  mismatchReason: string;
+  product: { name: string; sku: string };
+  foundInBin: { code: string };
+  homeBin: { code: string } | null;
+  movedBy?: { name: string } | null;
 }
 
 interface StockCountData {
@@ -51,8 +65,14 @@ interface StockCountData {
   assignedTo: { name: string };
   storeId: string | null;
   warehouseId: string | null;
+  warehouse?: { id: string; name: string } | null;
   scopeLabel: string;
-  /** True only for a bin audit (plan 2109, R36). */
+  isMultiBin?: boolean;
+  totalBins?: number;
+  savedBins?: number;
+  queuedMisplacedCount?: number;
+  misplacedItems?: MisplacedReviewItem[];
+  /** True for both single-bin and whole-warehouse multi-bin audits. */
   canCorrectStock: boolean;
   bin: { id: string; code: string; name: string; location: string | null; directions: string | null; floor: string | null; zone: string | null; nonAssemblable?: boolean } | null;
   totalItems: number;
@@ -69,7 +89,7 @@ interface AppliedSummary {
   zeroLines: number;
   writtenOff: number;
   warehouse: string;
-  scope: "bin";
+  scope: "bin" | "warehouse_bins";
   bin: string;
   binId: string;
   units: {
@@ -190,9 +210,12 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
   }
 
   const isAssignee = currentUserId !== undefined && data.assignedToId === currentUserId;
-  // Where "set system stock" writes: the bin, and the warehouse by its difference (plan 2109,
-  // R33). The whole-store choice of a surplus warehouse went with the whole-store apply (R36).
-  const binScopeLabel = data.bin ? `bin ${data.bin.code} at ${data.scopeLabel}` : data.scopeLabel;
+  const binScopeLabel = data.isMultiBin
+    ? `all ${data.totalBins ?? 0} bins at ${data.warehouse?.name ?? data.scopeLabel}`
+    : data.bin
+      ? `bin ${data.bin.code} at ${data.scopeLabel}`
+      : data.scopeLabel;
+  const queuedMisplaced = data.queuedMisplacedCount ?? 0;
   // Self-approval is strictly blocked (Q3): an assignee cannot sign off their own audit.
   const mayApproveHere = data.status === "COMPLETED" && canApprove && !isAssignee;
 
@@ -226,10 +249,10 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
     liveQty: liveOf(i),
     countedQty: i.countedQty ?? "—",
     variance: i.variance ?? "—",
-    bin: i.product.bin?.code || "—",
+    bin: i.bin?.code || i.product.bin?.code || "—",
   }));
 
-  const applyReady = mode === "verify" || data.canCorrectStock;
+  const applyReady = mode === "verify" || (data.canCorrectStock && queuedMisplaced === 0);
 
   const handleApprove = async () => {
     setActionLoading(true);
@@ -404,6 +427,50 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
         </Card>
       )}
 
+      {/* Misplaced Items & Post-Audit Move Status */}
+      {(data.misplacedItems?.length ?? 0) > 0 && (
+        <Card className="border-amber-200 rounded-xl shadow-none bg-amber-50/40">
+          <CardContent className="p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-slate-900">
+                Misplaced Items Found During Scan ({data.misplacedItems!.length})
+              </p>
+              {queuedMisplaced > 0 ? (
+                <Badge variant="warning">{queuedMisplaced} Pending Move</Badge>
+              ) : (
+                <Badge variant="success">All Relocated ✓</Badge>
+              )}
+            </div>
+            {queuedMisplaced > 0 && (
+              <p className="text-xs text-amber-900">
+                Complete the {queuedMisplaced} pending Post-Audit Move Task{queuedMisplaced === 1 ? "" : "s"} on the{" "}
+                <Link href={`/stock-audit/${id}`} className="underline font-bold">
+                  Audit Screen
+                </Link>{" "}
+                before choosing &ldquo;Set system stock to the counts&rdquo; so misplaced items are never written off as lost.
+              </p>
+            )}
+            <div className="space-y-1.5 pt-1">
+              {data.misplacedItems!.map((m) => (
+                <div
+                  key={m.id}
+                  className="rounded-lg bg-white border border-amber-200/80 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <span className="truncate font-medium text-slate-800">
+                    {m.product.name} (<span className="font-mono">{m.scannedCode}</span>):{" "}
+                    <strong>{m.foundInBin.code}</strong> →{" "}
+                    <strong>{m.homeBin?.code ?? "Home Bin"}</strong>
+                  </span>
+                  <Badge variant={m.status === "MOVED" ? "success" : "warning"}>
+                    {m.status === "MOVED" ? "Moved ✓" : "Queued"}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Filter Tabs */}
       <div role="tablist" aria-label="Review line filters" className="inline-flex max-w-full overflow-x-auto bg-slate-100 border border-slate-200/80 rounded-lg p-1 gap-1">
         {(["counted", "zero", "variance", "all"] as const).map((t) => {
@@ -524,9 +591,9 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
                       </p>
                     </td>
                     <td className="px-3 py-2.5">
-                      {item.product.bin ? (
+                      {item.bin?.code || item.product.bin?.code ? (
                         <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
-                          {item.product.bin.code}
+                          {item.bin?.code || item.product.bin?.code}
                         </span>
                       ) : (
                         <span className="text-slate-400">—</span>
@@ -563,9 +630,9 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
                 <p className="text-sm font-medium text-slate-900 leading-tight">{item.product.name}</p>
                 <p className="text-[10px] text-slate-400 mt-0.5">{item.product.sku}</p>
               </div>
-              {item.product.bin && (
-                <span className="shrink-0 px-1.5 py-0.5 bg-slate-100 rounded text-[10px] text-slate-600">
-                  {item.product.bin.code}
+              {(item.bin?.code || item.product.bin?.code) && (
+                <span className="shrink-0 px-1.5 py-0.5 bg-slate-100 rounded font-mono text-[10px] font-semibold text-slate-700">
+                  {item.bin?.code || item.product.bin?.code}
                 </span>
               )}
             </div>
@@ -682,7 +749,13 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
           items={
             approved.applied
               ? [
-                  { label: "Where", value: `Bin ${approved.applied.bin} · ${approved.applied.warehouse}` },
+                  {
+                    label: "Where",
+                    value:
+                      approved.applied.scope === "warehouse_bins"
+                        ? `${approved.applied.bin} · ${approved.applied.warehouse}`
+                        : `Bin ${approved.applied.bin} · ${approved.applied.warehouse}`,
+                  },
                   { label: "Lines applied", value: `${approved.applied.lines}` },
                   { label: "Lines changed", value: `${approved.applied.changed}` },
                   { label: "Net units", value: signed(approved.applied.netUnits) },
@@ -690,7 +763,13 @@ export default function StockCountReviewPage({ params }: { params: Promise<{ id:
                     ? [{ label: "Written off", value: `${approved.applied.writtenOff} units across ${approved.applied.zeroLines} line${approved.applied.zeroLines === 1 ? "" : "s"}` }]
                     : []),
                   // R31: the codes this count created — stick their labels on before leaving.
-                  { label: "Codes created", value: `${approved.applied.units.created} in bin ${approved.applied.bin}` },
+                  {
+                    label: "Codes created",
+                    value:
+                      approved.applied.scope === "warehouse_bins"
+                        ? `${approved.applied.units.created} across ${approved.applied.bin}`
+                        : `${approved.applied.units.created} in bin ${approved.applied.bin}`,
+                  },
                   ...(approved.applied.units.retiredCodes.length > 0
                     ? [{ label: "Codes written off (LOST)", value: approved.applied.units.retiredCodes.join(", ") }]
                     : []),

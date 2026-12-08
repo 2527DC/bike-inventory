@@ -36,8 +36,10 @@ interface ItemSetupData {
 
 interface Props {
   vendors: VendorOption[];
+  mode?: "po" | "inward";
   onSuccess: (result: {
-    inboundShipmentId: string;
+    inboundShipmentId?: string;
+    shipmentId?: string;
     shipmentNo: string;
     vendorBillId: string;
     zohoBillId: string | null;
@@ -45,7 +47,8 @@ interface Props {
   }) => void;
 }
 
-export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
+export function InvoiceReviewModal({ vendors, mode = "po", onSuccess }: Props) {
+  const isInward = mode === "inward";
   const [isOpen, setIsOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -151,7 +154,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
       const json = await res.json();
       if (json.data && Array.isArray(json.data)) {
         setSearchResults(
-          json.data.map((p: any) => ({
+          json.data.map((p: { id: string; name: string; sku: string }) => ({
             id: p.id,
             name: p.name,
             sku: p.sku,
@@ -401,7 +404,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
         notice: data.notice,
       });
 
-      onSuccess(data);
+      onSuccess({ ...data, shipmentId: data.inboundShipmentId });
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       log.error(`saving invoice error: ${errMsg}`, { error: errMsg });
@@ -419,7 +422,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 w-full sm:w-auto">
         <Button
           type="button"
           variant="outline"
@@ -429,10 +432,10 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
             setError(null);
             setSuccessInfo(null);
           }}
-          className="min-h-[44px] gap-2 border-blue-200 bg-blue-50/70 text-blue-950 hover:bg-blue-100/70 hover:border-blue-300"
+          className="w-full sm:w-auto justify-center min-h-[44px] sm:min-h-[38px] gap-1.5 border-blue-200 bg-blue-50/70 text-blue-950 hover:bg-blue-100/70 hover:border-blue-300 text-xs font-semibold"
         >
           <Sparkles className="h-4 w-4 text-blue-600" />
-          <span>Upload Vendor Invoice (AI)</span>
+          <span>{isInward ? "Upload Bill PDF (AI)" : "Upload Vendor Invoice (AI)"}</span>
         </Button>
       </div>
 
@@ -507,7 +510,7 @@ export function InvoiceReviewModal({ vendors, onSuccess }: Props) {
                         window.location.href = `/inbound/${successInfo.inboundShipmentId}`;
                       }}
                       variant="default"
-                      className="min-h-[44px] gap-2"
+                      className="min-h-[44px] gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white"
                     >
                       Open Inbound Record
                       <ExternalLink className="h-4 w-4" />

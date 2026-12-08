@@ -6,7 +6,7 @@ import { User, LogOut, ChevronRight, ChevronDown, RefreshCw } from "lucide-react
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { usePermissions } from "@/lib/use-permissions";
+import { clearPermissionCache, usePermissions } from "@/lib/use-permissions";
 import { moduleIcon } from "@/lib/module-icons";
 import { buildNavTree, showDividerBefore, type NavGroup } from "@/lib/nav-tree";
 import { apiFetch } from "@/lib/api-client";
@@ -229,10 +229,15 @@ export default function MorePage() {
 
       {/* Sign Out — destructive, set apart */}
       <button
-        onClick={() => signOut({ callbackUrl: "/login" })}
+        type="button"
+        onClick={() => {
+          log.info("sign out");
+          clearPermissionCache();
+          void signOut({ callbackUrl: "/login" });
+        }}
         className="flex items-center gap-3 px-4 py-3 min-h-[44px] rounded-xl border border-red-200 bg-white hover:bg-red-50 transition-colors w-full mt-4 focus-ring"
       >
-        <LogOut className="h-5 w-5 text-red-500 shrink-0" />
+        <LogOut className="h-5 w-5 text-red-500 shrink-0" aria-hidden="true" />
         <span className="text-sm font-semibold text-red-600">Sign Out</span>
       </button>
 

@@ -52,38 +52,36 @@ export async function POST(req: NextRequest) {
     // For phone search, we use customer_phone parameter
     const isPhone = /^\d{10,}$/.test(searchTerm);
 
-    if (zoho) {
-      source = "books";
-      if (isPhone) {
-        // Search by phone — use contact search first, then get invoices
-        const data = await zoho.listInvoices(1, undefined, undefined, searchTerm);
-        invoices = data.invoices || [];
-        // If no results with search_text, try as customer phone
-        if (invoices.length === 0) {
-          const contactData = await zoho.listInvoices(1);
-          // Filter client-side by phone
-          invoices = (contactData.invoices || []).filter(
-            (inv: { phone?: string }) => inv.phone && inv.phone.includes(searchTerm)
-          );
-        }
-      } else {
-        // Search by invoice number — Zoho's search_text matches invoice_number
-        // Zoho Books format: INV/25/017616 — search with the number part works
-        const data = await zoho.listInvoices(1, undefined, undefined, searchTerm);
-        invoices = data.invoices || [];
-      }
-    } else if (zakya) {
+    // Plan 0312 (R2): Try Zakya POS first so POS-billed serial numbers & recent counter invoices
+    // are prioritized; fall back to Zoho Books when Zakya has no match or is unavailable.
+    if (zakya) {
       source = "pos";
-      // Zakya doesn't support search_text, so fetch recent and filter
       const today = new Date().toISOString().slice(0, 10);
       const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       const data = await zakya.listInvoices(1, thirtyDaysAgo, today);
       invoices = (data.invoices || []).filter(
         (inv: { invoice_number: string; customer_name: string; phone?: string }) =>
-          inv.invoice_number.includes(searchTerm) ||
+          inv.invoice_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
           inv.customer_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
           (isPhone && inv.phone && inv.phone.includes(searchTerm))
       );
+    }
+
+    if (invoices.length === 0 && zoho) {
+      source = "books";
+      if (isPhone) {
+        const data = await zoho.listInvoices(1, undefined, undefined, searchTerm);
+        invoices = data.invoices || [];
+        if (invoices.length === 0) {
+          const contactData = await zoho.listInvoices(1);
+          invoices = (contactData.invoices || []).filter(
+            (inv: { phone?: string }) => inv.phone && inv.phone.includes(searchTerm)
+          );
+        }
+      } else {
+        const data = await zoho.listInvoices(1, undefined, undefined, searchTerm);
+        invoices = data.invoices || [];
+      }
     }
 
     // Void only. The `!inv.invoice_number.startsWith("BCC/")` that used to sit here is GONE

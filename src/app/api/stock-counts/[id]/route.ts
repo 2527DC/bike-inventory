@@ -49,10 +49,11 @@ interface AppliedSummary {
   zeroLines: number;
   writtenOff: number;
   warehouse: string;
-  scope: "bin";
-  /** The bin corrected, by code. */
+  scope: "bin" | "warehouse_bins";
+  /** The bin corrected, by code (or "All N bins" for a whole-warehouse multi-bin audit). */
   bin: string;
   binId: string;
+  binsCorrected?: number;
   /** Products that had no home bin and were given this bin by the approval (plan 2209, R1). */
   productsGivenBin: number;
   /** Unit records brought in line with the counts (plan 1709, Part B, Q42). */
@@ -89,8 +90,37 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         // `nonAssemblable` decides the count screen (R32): Assembled / Unassembled in an
         // assemblable bin, a single count in a non-assemblable one.
         bin: { select: { id: true, code: true, name: true, location: true, directions: true, floor: true, zone: true, nonAssemblable: true } },
+        stockCountBins: {
+          include: {
+            bin: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                floor: true,
+                zone: true,
+                directions: true,
+                nonAssemblable: true,
+              },
+            },
+            savedBy: { select: { name: true } },
+          },
+          orderBy: { bin: { code: "asc" } },
+        },
+        misplacedItems: {
+          where: { status: { not: "CANCELLED" } },
+          include: {
+            product: { select: { id: true, name: true, sku: true, brand: { select: { name: true } } } },
+            unit: { select: { id: true, unitCode: true } },
+            foundInBin: { select: { id: true, code: true, name: true, floor: true, zone: true } },
+            homeBin: { select: { id: true, code: true, name: true, floor: true, zone: true } },
+            movedBy: { select: { name: true } },
+          },
+          orderBy: { createdAt: "desc" },
+        },
         items: {
           include: {
+            bin: { select: { id: true, code: true, name: true, nonAssemblable: true } },
             product: {
               select: { name: true, sku: true, currentStock: true, category: { select: { name: true } }, brand: { select: { name: true } }, bin: { select: { code: true, location: true } } },
             },
@@ -109,17 +139,49 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const totalVariance = stockCount.items.reduce((sum, i) => sum + (i.variance || 0), 0);
     const itemsWithVariance = stockCount.items.filter((i) => i.variance !== null && i.variance !== 0).length;
 
-    // `correctionWarehouses` (the list a whole-store audit's approver picked a surplus warehouse
-    // from) was removed in plan 2109 (R36): only a bin audit can be applied to stock now.
+    const totalBins = stockCount.stockCountBins.length;
+    const savedBins = stockCount.stockCountBins.filter((b) => b.status === "SAVED").length;
+    const isMultiBin = totalBins > 0;
+    const queuedMisplacedCount = stockCount.misplacedItems.filter((m) => m.status === "QUEUED").length;
+    const movedMisplacedCount = stockCount.misplacedItems.filter((m) => m.status === "MOVED").length;
+
+    // Per-bin item & found counts so the Whole Audit summary screen renders every bin cleanly
+    const binCountsById = new Map<string, { totalLines: number; countedLines: number; foundUnits: number }>();
+    if (isMultiBin) {
+      for (const item of stockCount.items) {
+        if (!item.binId) continue;
+        const cur = binCountsById.get(item.binId) ?? { totalLines: 0, countedLines: 0, foundUnits: 0 };
+        cur.totalLines += 1;
+        if (item.countedQty !== null) cur.countedLines += 1;
+        cur.foundUnits += item.countedQty ?? 0;
+        binCountsById.set(item.binId, cur);
+      }
+    }
+
+    const enrichedBins = stockCount.stockCountBins.map((b) => {
+      const stats = binCountsById.get(b.binId) ?? { totalLines: 0, countedLines: 0, foundUnits: 0 };
+      return {
+        ...b,
+        ...stats,
+      };
+    });
+
     return successResponse({
       ...stockCount,
-      // The scope in one string, so every screen renders it the same way (§5.1 three states).
-      scopeLabel:
-        stockCount.warehouse?.name ??
-        (stockCount.store ? `${stockCount.store.name} — whole store` : "Legacy audit — no location"),
-      // Only a bin audit corrects stock (plan 2109, R33, R36): it knows which bin a difference
-      // belongs to. Audits saved without a bin approve as verify-only.
-      canCorrectStock: Boolean(stockCount.binId && stockCount.warehouseId),
+      stockCountBins: enrichedBins,
+      isMultiBin,
+      totalBins,
+      savedBins,
+      queuedMisplacedCount,
+      movedMisplacedCount,
+      scopeLabel: isMultiBin
+        ? `${stockCount.warehouse?.name ?? "Warehouse"} · ${totalBins} Bin${totalBins === 1 ? "" : "s"} (${savedBins}/${totalBins} scanned)`
+        : stockCount.bin && stockCount.warehouse
+          ? `${stockCount.warehouse.name} · Bin ${stockCount.bin.code}`
+          : stockCount.warehouse?.name ??
+            (stockCount.store ? `${stockCount.store.name} — whole store` : "Legacy audit — no location"),
+      // Both single-bin audits and whole-warehouse multi-bin audits know exact per-bin differences.
+      canCorrectStock: Boolean(stockCount.warehouseId && (stockCount.binId || isMultiBin)),
       countedItems,
       positiveItems,
       zeroItems,
@@ -153,8 +215,27 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const body = await req.json();
     const data = stockCountUpdateSchema.parse(body);
 
-    const existing = await prisma.stockCount.findUnique({ where: { id } });
+    const existing = await prisma.stockCount.findUnique({
+      where: { id },
+      include: {
+        stockCountBins: {
+          include: {
+            bin: {
+              select: {
+                id: true,
+                code: true,
+                warehouseId: true,
+                isActive: true,
+                nonAssemblable: true,
+              },
+            },
+          },
+          orderBy: { bin: { code: "asc" } },
+        },
+      },
+    });
     if (!existing) return errorResponse("Stock count not found", 404);
+    const isMultiBin = existing.stockCountBins.length > 0;
 
     // ─── WHO MAY DO WHAT (R2) ─────────────────────────────────────────────────────────────
     //
@@ -269,7 +350,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // (`setWarehouseQty`) and the whole-store branch (`correctionWarehouseId` + `deductFromStore`)
     // were removed: neither can say which bin a difference belongs to, and the warehouse one
     // overwrote every other bin's stock with this bin's count.
-    let correctionTarget: CorrectionTarget | null = null;
+    let correctionTargets: CorrectionTarget[] = [];
     if (applyToStock) {
       const adjustmentReason = (data.notes ?? existing.notes ?? "").trim();
       if (!adjustmentReason) {
@@ -278,14 +359,25 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           400
         );
       }
-      if (!existing.binId || !existing.warehouseId) {
+
+      const queuedMisplaced = await prisma.stockCountMisplacedItem.count({
+        where: { stockCountId: id, status: "QUEUED" },
+      });
+      if (queuedMisplaced > 0) {
+        return errorResponse(
+          `${queuedMisplaced} misplaced item${queuedMisplaced === 1 ? "" : "s"} in Post-Audit Move Tasks have not been moved to their Home Bin yet. Complete their bin moves first (or approve as Verify-Only) so misplaced stock is never written off as lost.`,
+          400
+        );
+      }
+
+      if (!existing.warehouseId || (!existing.binId && !isMultiBin)) {
         log.warn("apply to stock refused: audit has no bin", {
           stockCountId: id,
           warehouseId: existing.warehouseId,
           storeId: existing.storeId,
         });
         return errorResponse(
-          "This audit was saved without a bin, so it cannot say which bin a difference belongs to. Approve it as verify-only, then count each bin.",
+          "This audit was saved without bins, so it cannot say which bin a difference belongs to. Approve it as verify-only.",
           400
         );
       }
@@ -297,27 +389,46 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       if (!w.isActive) {
         return errorResponse(`${w.name} is no longer active — stock cannot be corrected there`, 400);
       }
-      const bin = await prisma.bin.findUnique({
-        where: { id: existing.binId },
-        select: { id: true, code: true, warehouseId: true, isActive: true, nonAssemblable: true },
-      });
-      if (!bin || bin.warehouseId !== w.id) {
-        log.warn("apply to stock refused: bin missing or moved", { stockCountId: id, binId: existing.binId });
-        return errorResponse("The bin this audit counted no longer exists in its warehouse. Approve it as verify-only.", 400);
+
+      if (isMultiBin) {
+        const activeTargets = existing.stockCountBins
+          .filter((scb) => scb.bin.isActive && scb.bin.warehouseId === w.id)
+          .map((scb) => ({
+            warehouseId: w.id,
+            name: w.name,
+            binId: scb.bin.id,
+            binCode: scb.bin.code,
+            nonAssemblable: scb.bin.nonAssemblable,
+          }));
+        if (activeTargets.length === 0) {
+          return errorResponse("None of the bins in this audit are still active. Approve as verify-only.", 400);
+        }
+        correctionTargets = activeTargets;
+      } else {
+        const bin = await prisma.bin.findUnique({
+          where: { id: existing.binId! },
+          select: { id: true, code: true, warehouseId: true, isActive: true, nonAssemblable: true },
+        });
+        if (!bin || bin.warehouseId !== w.id) {
+          log.warn("apply to stock refused: bin missing or moved", { stockCountId: id, binId: existing.binId });
+          return errorResponse("The bin this audit counted no longer exists in its warehouse. Approve it as verify-only.", 400);
+        }
+        if (!bin.isActive) {
+          return errorResponse(`Bin ${bin.code} is no longer active — stock cannot be corrected there. Approve as verify-only.`, 400);
+        }
+        correctionTargets = [
+          {
+            warehouseId: w.id,
+            name: w.name,
+            binId: bin.id,
+            binCode: bin.code,
+            nonAssemblable: bin.nonAssemblable,
+          },
+        ];
       }
-      if (!bin.isActive) {
-        return errorResponse(`Bin ${bin.code} is no longer active — stock cannot be corrected there. Approve as verify-only.`, 400);
-      }
-      correctionTarget = {
-        warehouseId: w.id,
-        name: w.name,
-        binId: bin.id,
-        binCode: bin.code,
-        nonAssemblable: bin.nonAssemblable,
-      };
     }
 
-    // Filled inside the transaction when `correctionTarget` is set; null for verify-only.
+    // Filled inside the transaction when `correctionTargets.length > 0`; null for verify-only.
     let applied: AppliedSummary | null = null;
 
     const result = await prisma.$transaction(async (tx) => {
@@ -365,15 +476,25 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       if (data.status === "COMPLETED") {
         updateData.completedAt = new Date();
 
-        // Every line must carry a number before the count can be signed off. "I looked and
-        // there were none" is a 0, recorded per line or by the Uncounted tab's bulk action
-        // (`POST /api/stock-counts/[id]/zero-uncounted`) — never silently assumed here. The
-        // pre-go-live branch that zeroed the rest at Complete ended 31 Jul 2026 and is gone.
+        // Plan 0212 (R1, R6, Q2): Whole-Warehouse Multi-Bin Audit requires EVERY active bin
+        // in the warehouse to be scanned and saved before the whole audit can be submitted!
+        if (isMultiBin) {
+          const unsavedBins = await tx.stockCountBin.count({
+            where: { stockCountId: id, status: { not: "SAVED" } },
+          });
+          if (unsavedBins > 0) {
+            throw new Error(
+              `${unsavedBins} of ${existing.stockCountBins.length} bin${existing.stockCountBins.length === 1 ? "" : "s"} in this warehouse have not been scanned & saved yet. Complete every bin before submitting the whole audit.`
+            );
+          }
+        }
+
+        // Every line must carry a number before the count can be signed off.
         const uncountedItems = await tx.stockCountItem.count({
           where: { stockCountId: id, countedQty: null },
         });
         if (uncountedItems > 0) {
-          throw new Error(`${uncountedItems} item${uncountedItems > 1 ? "s" : ""} not yet counted. Count all items, or record 0 for the rest from the Uncounted tab, before completing.`);
+          throw new Error(`${uncountedItems} item${uncountedItems > 1 ? "s" : ""} not yet counted. Count all items, or record 0 for the rest, before completing.`);
         }
       }
       if (data.status === "APPROVED") {
@@ -386,166 +507,138 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
       // Apply counted quantities to stock ONLY on an explicit correction (applyToStock).
       // A plain approval is verify-only and leaves inventory untouched.
-      if (correctionTarget) {
-        const target = correctionTarget;
-
-        // Every counted line, INCLUDING 0. A shelf counted as empty is the line that matters
-        // most here — it is the one that removes phantom stock. Until 8 Sep 2026 the loop
-        // below opened with `if (!item.countedQty) continue`, and `!0` is true, so every
-        // zero line was silently skipped and "correct stock" left the phantom units in place.
-        const countedItems = await tx.stockCountItem.findMany({
-          where: { stockCountId: id, countedQty: { not: null } },
-          include: {
-            product: { select: { id: true, name: true, sku: true } },
-          },
-        });
-
-        // LIVE stock, read now, inside the transaction — not the snapshot the audit was
-        // raised with. Stock moves between raising and approving; the ledger row must say
-        // what the books held at the moment they were corrected, or it lies. The snapshot
-        // still decides `StockCountItem.variance` (what the counter saw), and a line whose
-        // two figures differ is warned about below so the drift is visible in the log.
-        //
-        // R33: "live" is what THIS BIN holds — the same figure the counter was shown when the
-        // audit was raised. It used to be the whole warehouse's quantity, so a bin holding 5 of
-        // a warehouse's 9, counted as 5, applied as −4 and wrote off another bin's stock.
-        const productIds = countedItems.map((i) => i.productId);
-        const liveMap = await getBinQtyMap(target.binId, productIds, tx);
-
+      if (correctionTargets.length > 0) {
+        const firstTarget = correctionTargets[0]!;
         const summary: AppliedSummary = {
-          lines: 0, changed: 0, netUnits: 0, zeroLines: 0, writtenOff: 0,
-          warehouse: target.name, scope: "bin", bin: target.binCode, binId: target.binId,
+          lines: 0,
+          changed: 0,
+          netUnits: 0,
+          zeroLines: 0,
+          writtenOff: 0,
+          warehouse: firstTarget.name,
+          scope: isMultiBin ? "warehouse_bins" : "bin",
+          bin: isMultiBin
+            ? `All ${correctionTargets.length} bins`
+            : firstTarget.binCode,
+          binId: isMultiBin ? "" : firstTarget.binId,
+          binsCorrected: correctionTargets.length,
           productsGivenBin: 0,
-          units: { created: 0, createdUnitIds: [], markedAssembled: 0, markedUnassembled: 0, retiredCodes: [] },
+          units: {
+            created: 0,
+            createdUnitIds: [],
+            markedAssembled: 0,
+            markedUnassembled: 0,
+            retiredCodes: [],
+          },
         };
 
-        for (const item of countedItems) {
-          // Narrowing only — the query already excludes uncounted lines. `=== null`, never
-          // `!item.countedQty`: zero is a counted line and is applied like any other.
-          if (item.countedQty === null) continue;
-          const counted = item.countedQty;
-          const product = item.product;
-          const live = liveMap.get(item.productId) ?? 0;
-          const delta = counted - live;
+        for (const target of correctionTargets) {
+          const countedItems = await tx.stockCountItem.findMany({
+            where: {
+              stockCountId: id,
+              ...(isMultiBin ? { binId: target.binId } : {}),
+              countedQty: { not: null },
+            },
+            include: {
+              product: { select: { id: true, name: true, sku: true } },
+            },
+          });
 
-          summary.lines += 1;
-          if (counted === 0) {
-            summary.zeroLines += 1;
-            summary.writtenOff += live;
-          }
-          if (live !== item.systemQty) {
-            log.warn("stale line applied against live stock", {
-              stockCountId: id, productId: product.id, snapshot: item.systemQty, live, counted,
+          const productIds = countedItems.map((i) => i.productId);
+          const liveMap = await getBinQtyMap(target.binId, productIds, tx);
+
+          for (const item of countedItems) {
+            if (item.countedQty === null) continue;
+            const counted = item.countedQty;
+            const product = item.product;
+            const live = liveMap.get(item.productId) ?? 0;
+            const delta = counted - live;
+
+            summary.lines += 1;
+            if (counted === 0) {
+              summary.zeroLines += 1;
+              summary.writtenOff += live;
+            }
+            if (live !== item.systemQty) {
+              log.warn("stale line applied against live stock", {
+                stockCountId: id,
+                binId: target.binId,
+                productId: product.id,
+                snapshot: item.systemQty,
+                live,
+                counted,
+              });
+            }
+
+            const lineResult = await applyBinCountLine(tx, {
+              productId: product.id,
+              warehouseId: target.warehouseId,
+              binId: target.binId,
+              nonAssemblable: target.nonAssemblable,
+              counted,
+              live,
+              assembledQty: item.assembledQty,
+              unassembledQty: item.unassembledQty,
+            });
+            const { synced, warehouseBefore, warehouseAfter } = lineResult;
+            summary.units.created += synced.createdAssembled + synced.createdUnassembled;
+            summary.units.createdUnitIds.push(...synced.createdUnitIds);
+            summary.units.markedAssembled += synced.markedAssembled;
+            summary.units.markedUnassembled += synced.markedUnassembled;
+            summary.units.retiredCodes.push(...synced.retired.map((r) => r.unitCode));
+
+            if (delta === 0) continue;
+            summary.changed += 1;
+            summary.netUnits += delta;
+
+            await recordApprovalEvent(tx, {
+              activity: "STOCK_AUDIT",
+              event: "CORRECTED",
+              recordId: id,
+              recordRef: existing.countNo ?? existing.title,
+              actorId: user.id,
+              approverId: null,
+              productId: product.id,
+              warehouseId: target.warehouseId,
+              quantity: delta,
+              note: `counted ${counted} in bin ${target.binCode}, bin held ${live}`,
+            });
+
+            await tx.binMovementLog.create({
+              data: {
+                warehouseId: target.warehouseId,
+                productId: product.id,
+                quantity: Math.abs(delta),
+                fromBinId: delta < 0 ? target.binId : null,
+                toBinId: delta > 0 ? target.binId : null,
+                reason: `Stock Count Audit Correction (${existing.countNo || existing.title})`,
+                movedById: user.id,
+              },
+            });
+
+            await tx.inventoryTransaction.create({
+              data: {
+                type: "ADJUSTMENT",
+                productId: product.id,
+                quantity: Math.abs(delta),
+                previousStock: warehouseBefore,
+                newStock: warehouseAfter,
+                referenceNo: existing.title,
+                notes: `[STOCK_COUNT] [VERIFICATION] ${delta > 0 ? "Surplus" : "Shortage"} of ${Math.abs(delta)} (snapshot ${item.systemQty}, bin held ${live}, counted ${counted}) in bin ${target.binCode} at ${target.name} during "${existing.title}"`,
+                userId: user.id,
+              },
             });
           }
-          // ── UNITS AND STOCK FOLLOW THE COUNT (plan 1709, Part B, R7, R11, Q42; plan 2109,
-          //    R31–R33) — `applyBinCountLine` ──
-          //
-          // Every counted line makes THIS BIN hold exactly the counted units, keeping existing
-          // codes (P9) and creating `U-` codes in the bin for items that have none (R31). It
-          // runs even when the total matches, because the condition may not.
-          //   - non-assemblable bin (R32): no condition is counted — all of it is unassembled,
-          //     and `createUnits` stamps new units non-assemblable from the bin;
-          //   - assemblable bin with the split: exactly the counter's two numbers;
-          //   - assemblable bin without the split (an older client): the total, keeping what
-          //     is already built.
-          // The warehouse then moves by the bin's difference. Before plan 2109 the sync ran over
-          // the whole warehouse, a line without the split retired a shortage from ANY bin
-          // (`adjustWarehouseUnits`), and `setWarehouseQty(counted)` set the whole warehouse to
-          // one bin's count — R33.
-          const lineResult = await applyBinCountLine(tx, {
-            productId: product.id,
-            warehouseId: target.warehouseId,
-            binId: target.binId,
-            nonAssemblable: target.nonAssemblable,
-            counted,
-            live,
-            assembledQty: item.assembledQty,
-            unassembledQty: item.unassembledQty,
-          });
-          const { synced, warehouseBefore, warehouseAfter } = lineResult;
-          summary.units.created += synced.createdAssembled + synced.createdUnassembled;
-          summary.units.createdUnitIds.push(...synced.createdUnitIds);
-          summary.units.markedAssembled += synced.markedAssembled;
-          summary.units.markedUnassembled += synced.markedUnassembled;
-          summary.units.retiredCodes.push(...synced.retired.map((r) => r.unitCode));
 
-          if (delta === 0) continue;
-          summary.changed += 1;
-          summary.netUnits += delta;
-
-          // ── EVERY CORRECTION IS EVIDENCE (plan 1709, R26) ──────────────────────────────
-          //
-          // One CORRECTED event per line the count actually moved. This is the raw material of
-          // the approver-error rate: `api/approvals/error-rate` matches each of these back to
-          // the most recent APPROVED inbound or transfer for the same product (and place, when
-          // one is recorded) inside the rule's window, and counts it against THAT approver.
-          //
-          // `approverId` is deliberately NULL here. The person to blame is not known at this
-          // moment and must not be guessed at — it is certainly not the auditor, who found the
-          // mistake. Leaving the match to read time is also what makes `windowDays` a setting
-          // that can be changed and re-applied to history; had it been resolved here, changing
-          // 7 days to 1 would only affect corrections made after the change.
-          await recordApprovalEvent(tx, {
-            activity: "STOCK_AUDIT",
-            event: "CORRECTED",
-            recordId: id,
-            recordRef: existing.countNo ?? existing.title,
-            actorId: user.id,
-            approverId: null,
-            productId: product.id,
-            warehouseId: target.warehouseId,
-            quantity: delta,
-            note: `counted ${counted} in bin ${target.binCode}, bin held ${live}`,
-          });
-
-          await tx.binMovementLog.create({
-            data: {
-              warehouseId: target.warehouseId,
-              productId: product.id,
-              quantity: Math.abs(delta),
-              fromBinId: delta < 0 ? target.binId : null,
-              toBinId: delta > 0 ? target.binId : null,
-              reason: `Stock Count Audit Correction (${existing.countNo || existing.title})`,
-              movedById: user.id,
-            },
-          });
-
-          // Keep the `[STOCK_COUNT]` prefix: DELETE of a completed count reverses by it.
-          // previous/new are the WAREHOUSE's figures; the bin's are in the note.
-          await tx.inventoryTransaction.create({
-            data: {
-              type: "ADJUSTMENT",
-              productId: product.id,
-              quantity: Math.abs(delta),
-              previousStock: warehouseBefore,
-              newStock: warehouseAfter,
-              referenceNo: existing.title,
-              notes: `[STOCK_COUNT] [VERIFICATION] ${delta > 0 ? "Surplus" : "Shortage"} of ${Math.abs(delta)} (snapshot ${item.systemQty}, bin held ${live}, counted ${counted}) in bin ${target.binCode} at ${target.name} during "${existing.title}"`,
-              userId: user.id,
-            },
-          });
+          await syncBinStock(tx, [target.binId]);
+          summary.productsGivenBin += await assignBinToCountedProducts(tx, target.binId, countedItems);
         }
-
-        // One recount of the bin from its units at the end (P11), so a line whose total matched
-        // but whose BinStock row had drifted is left consistent too.
-        await syncBinStock(tx, [target.binId]);
-
-        // The counted products get this bin as their home bin when they have none (plan
-        // 2209-audit-assigns-product-bin, Part A). Without it a product that entered the
-        // building through an audit kept `Product.binId = null` for good: invisible to the
-        // /stock bin filter and stuck under "Needs details". Only here — on approval WITH
-        // "apply to stock" — never on Complete, reject or a record-only approval (Q3a).
-        summary.productsGivenBin = await assignBinToCountedProducts(tx, target.binId, countedItems);
-        log.info("audit gave products their bin", {
-          stockCountId: id, binId: target.binId, productsGivenBin: summary.productsGivenBin,
-        });
 
         applied = summary;
         log.info("stock corrected", {
           stockCountId: id,
           scope: summary.scope,
-          binId: summary.binId,
+          binsCorrected: summary.binsCorrected,
           lines: summary.lines,
           changed: summary.changed,
           netUnits: summary.netUnits,
@@ -567,9 +660,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           : data.status === "REJECTED" ? "rejected"
           : "status_changed";
 
-        // The approval itself, as an event (R22, R26). `approverId` is the actor on APPROVED —
-        // this is the row a later correction of THIS audit's own numbers would be counted
-        // against — and null on REJECTED, where nothing was approved (see events.ts).
+        const appliedTargetLabel =
+          correctionTargets.length > 0
+            ? isMultiBin
+              ? `applied to stock across ${correctionTargets.length} bins at ${correctionTargets[0]!.name}`
+              : `applied to stock in bin ${correctionTargets[0]!.binCode} at ${correctionTargets[0]!.name}`
+            : null;
+
         if (data.status === "APPROVED" || data.status === "REJECTED") {
           await recordApprovalEvent(tx, {
             activity: "STOCK_AUDIT",
@@ -582,9 +679,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
             note:
               data.status === "REJECTED"
                 ? data.rejectionReason || null
-                : correctionTarget
-                  ? `applied to stock in bin ${correctionTarget.binCode} at ${correctionTarget.name}`
-                  : "verify only",
+                : appliedTargetLabel ?? "verify only",
           });
         }
         await logActivity(tx, {
@@ -597,9 +692,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           toValue: data.status,
           details:
             data.status === "APPROVED"
-              ? correctionTarget
-                ? `stock corrected in bin ${correctionTarget.binCode} at ${correctionTarget.name}`
-                : "verify only"
+              ? appliedTargetLabel ?? "verify only"
               : data.status === "REJECTED"
                 ? (data.rejectionReason || "no reason given")
                 : undefined,
@@ -708,6 +801,8 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     //
     // Every delete now removes the count and its lines, and nothing else.
     await prisma.$transaction(async (tx) => {
+      await tx.stockCountMisplacedItem.deleteMany({ where: { stockCountId: id } });
+      await tx.stockCountBin.deleteMany({ where: { stockCountId: id } });
       await tx.stockCountItem.deleteMany({ where: { stockCountId: id } });
       // The status read above is the precondition: a count approved between that read and this
       // write may have moved stock, so it is not deleted.

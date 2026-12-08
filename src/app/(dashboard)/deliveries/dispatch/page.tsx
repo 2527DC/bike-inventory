@@ -1,11 +1,11 @@
 "use client";
 
 import { Suspense, useState, useEffect } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Truck, CheckCircle2, Loader2, MapPin, Navigation, AlertTriangle, CheckSquare } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { ArrowLeft, ArrowRight, Truck, CheckCircle2, Loader2, MapPin, Navigation, AlertTriangle } from "lucide-react";
 import { ActionConfirmation } from "@/components/ui/action-confirmation";
-import { WorkbenchHeader, KpiTile } from "@/components/ui/workbench";
+import { KpiTile } from "@/components/ui/workbench";
 import { apiTry } from "@/lib/api-client";
 import { createLogger } from "@/lib/logger";
 
@@ -304,10 +304,12 @@ function DispatchPageContent() {
     return <div className="flex items-center justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>;
   }
 
+  const activeCount = tab === "dispatch" ? deliveries.length : outDeliveries.length;
+
   return (
-    <div className="space-y-3.5 pb-36">
+    <div className="max-w-xl mx-auto lg:max-w-4xl space-y-3.5 pb-40">
       {actionError && (
-        <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-3 text-xs text-red-700 flex items-center justify-between gap-2">
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 flex items-center justify-between gap-2">
           <span>{actionError}</span>
           <button type="button" onClick={() => setActionError("")} className="underline font-semibold shrink-0 cursor-pointer">
             dismiss
@@ -315,52 +317,65 @@ function DispatchPageContent() {
         </div>
       )}
 
-      <WorkbenchHeader
-        eyebrow="Outbound & Deliveries · Route Execution"
-        title="Batch Dispatch"
-        subtitle="Select scheduled Bangalore deliveries, optimize stop order, and record handover"
-        backHref="/deliveries"
-        backLabel="Deliveries"
-      />
+      {/* Stitch Screen 5 compact mobile header */}
+      <div className="flex items-center justify-between gap-2 min-h-[44px]">
+        <div className="flex items-center gap-2 min-w-0">
+          <Link
+            href="/deliveries"
+            className="inline-flex h-11 w-11 -ml-2 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 active:bg-slate-200 focus-ring shrink-0"
+            aria-label="Back to Outward & Dispatch"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold tracking-tight text-slate-900 truncate">
+              BLR Van Dispatch
+            </h1>
+            <p className="text-[11px] font-medium text-slate-500 truncate">
+              Nearest-first route from Yelahanka (560064)
+            </p>
+          </div>
+        </div>
+        <span className="shrink-0 rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-700 tabular-nums">
+          {activeCount} {activeCount === 1 ? "STOP" : "STOPS"}
+        </span>
+      </div>
 
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-3 gap-2.5">
+      {/* KPI Summary Strip — 3 clean Stitch tiles */}
+      <div className="grid grid-cols-3 gap-2">
         <KpiTile
           label="Scheduled"
           value={deliveries.length.toLocaleString("en-IN")}
           hint="Ready for van"
-          icon={<Truck className="h-4 w-4" />}
           active={tab === "dispatch"}
           onClick={() => setTab("dispatch")}
         />
         <KpiTile
-          label="Out for Delivery"
+          label="Out on Van"
           value={outDeliveries.length.toLocaleString("en-IN")}
           hint="In transit"
           tone="info"
-          icon={<Navigation className="h-4 w-4" />}
           active={tab === "return"}
           onClick={() => setTab("return")}
         />
         <KpiTile
           label="Selected"
           value={(tab === "dispatch" ? selected.size : selectedOut.size).toLocaleString("en-IN")}
-          hint={tab === "dispatch" ? "To dispatch" : "To complete"}
+          hint={tab === "dispatch" ? "To load" : "To mark done"}
           tone={(tab === "dispatch" ? selected.size : selectedOut.size) > 0 ? "success" : "neutral"}
-          icon={<CheckSquare className="h-4 w-4" />}
         />
       </div>
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Dispatch views" className="flex bg-slate-100 border border-slate-200/80 rounded-lg p-1 gap-1">
+      <div role="tablist" aria-label="Dispatch views" className="flex bg-slate-100 border border-slate-200 rounded-xl p-1 gap-1">
         <button
           type="button"
           role="tab"
           aria-selected={tab === "dispatch"}
           onClick={() => setTab("dispatch")}
-          className={`relative flex-1 min-h-[44px] sm:min-h-[38px] px-3 rounded-md text-xs font-semibold tabular-nums transition-colors focus-ring cursor-pointer ${
+          className={`flex-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold tabular-nums transition-colors focus-ring cursor-pointer ${
             tab === "dispatch"
-              ? "bg-white text-slate-900 shadow-2xs ring-1 ring-slate-300/80 after:absolute after:inset-x-4 after:bottom-1 after:border-b-2 after:border-slate-900"
+              ? "bg-white text-slate-900 border border-slate-200"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
@@ -371,9 +386,9 @@ function DispatchPageContent() {
           role="tab"
           aria-selected={tab === "return"}
           onClick={() => setTab("return")}
-          className={`relative flex-1 min-h-[44px] sm:min-h-[38px] px-3 rounded-md text-xs font-semibold tabular-nums transition-colors focus-ring cursor-pointer ${
+          className={`flex-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold tabular-nums transition-colors focus-ring cursor-pointer ${
             tab === "return"
-              ? "bg-white text-slate-900 shadow-2xs ring-1 ring-slate-300/80 after:absolute after:inset-x-4 after:bottom-1 after:border-b-2 after:border-slate-900"
+              ? "bg-white text-slate-900 border border-slate-200"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
@@ -387,178 +402,154 @@ function DispatchPageContent() {
           type="button"
           aria-pressed={routeMode}
           onClick={() => setRouteMode((v) => !v)}
-          className={`w-full min-h-[44px] flex items-center justify-center gap-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer focus-ring ${
+          className={`w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer focus-ring ${
             routeMode
-              ? "bg-[#185ad8] text-white border-[#185ad8]"
-              : "bg-white text-[#18283e] border-[#cbd6e5] hover:bg-[#f0f4fa]"
+              ? "bg-[#0F172A] text-white border-[#0F172A]"
+              : "bg-white text-slate-900 border-slate-200 hover:bg-slate-50"
           }`}
         >
-          <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{routeMode ? "Route Mode ON — select deliveries to plan" : "Enable Route Planning"}</span>
+          <Navigation className="h-4 w-4" aria-hidden="true" />
+          <span>{routeMode ? "Route Optimization Active — Stop Sequence Shown" : "Optimize Stop Order from Yelahanka"}</span>
         </button>
       )}
 
-      {/* Route summary panel (shown when deliveries are selected in route mode) */}
+      {/* Route summary panel */}
       {tab === "dispatch" && routeMode && selected.size > 0 && (
-        <div className="bg-white border border-slate-300 border-l-4 border-l-blue-600 rounded-lg p-3.5 space-y-2.5">
-          <p className="text-xs font-semibold text-slate-900">
-            Route: BCH → {routeSorted.map((d, i) => `#${i + 1} ${d.customerArea || d.customerPincode || d.customerName}`).join(" → ")}
-          </p>
-          <p className="text-[11px] text-slate-500 tabular-nums">
-            ~{totalRouteKm(routeSorted)} km straight-line total distance
-          </p>
+        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-bold text-slate-900 leading-relaxed">
+              Route: BCH → {routeSorted.map((d, i) => `#${i + 1} ${d.customerArea || d.customerPincode || d.customerName}`).join(" → ")}
+            </p>
+            <span className="shrink-0 font-mono text-[11px] font-bold text-slate-600 tabular-nums">
+              ~{totalRouteKm(routeSorted)} km
+            </span>
+          </div>
 
-          {/* Missing data warnings */}
           {missingPincode.length > 0 && (
-            <div className="flex items-start gap-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+            <div className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
               <span><b>Missing pincode:</b> {missingPincode.map((d) => d.customerName).join(", ")}</span>
             </div>
           )}
           {missingMaps.length > 0 && (
-            <div className="flex items-start gap-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
-              <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
-              <span><b>Missing Maps link:</b> {missingMaps.map((d) => d.customerName).join(", ")}<br />
-              Ask customer to share Google Maps location before dispatch.</span>
-            </div>
-          )}
-
-          {/* Generate route button */}
-          {canGenerateRoute ? (
-            <a
-              href={buildMapsUrl(routeSorted)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full min-h-[44px] bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-xs font-semibold transition-colors focus-ring"
-            >
-              <Navigation className="h-3.5 w-3.5" aria-hidden="true" /> Open Route in Google Maps
-            </a>
-          ) : (
-            <button
-              type="button"
-              disabled
-              className="flex items-center justify-center gap-2 w-full min-h-[44px] bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-xs font-semibold cursor-not-allowed"
-            >
-              <Navigation className="h-3.5 w-3.5" aria-hidden="true" /> Route unavailable — fix warnings above
-            </button>
-          )}
-
-          {/* Individual Maps pins with per-stop distance */}
-          {routeSorted.length > 0 && (
-            <div className="space-y-1.5 pt-1 border-t border-slate-100">
-              {routeSorted.map((d, idx) => {
-                const prevCoords = idx === 0 ? BCH_COORDS : getPincodeCoords(routeSorted[idx - 1].customerPincode);
-                const currCoords = getPincodeCoords(d.customerPincode);
-                const legKm = prevCoords && currCoords ? Math.round(haversineKm(prevCoords, currCoords) * 10) / 10 : null;
-                return (
-                  <div key={d.id} className="flex items-center gap-2">
-                    <span className="text-[11px] font-mono text-slate-500 w-14 shrink-0 tabular-nums">
-                      {legKm !== null ? `~${legKm}km` : "?km"}
-                    </span>
-                    {d.mapsLink ? (
-                      <a href={d.mapsLink} target="_blank" rel="noopener noreferrer"
-                        className="text-xs font-medium text-blue-700 underline flex items-center gap-1">
-                        <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        #{routeSequence[d.id]} {d.customerName}
-                      </a>
-                    ) : (
-                      <span className="text-xs text-slate-500 flex items-center gap-1">
-                        <MapPin className="h-3 w-3 shrink-0 text-amber-500" aria-hidden="true" />
-                        #{routeSequence[d.id]} {d.customerName}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
+            <div className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+              <MapPin className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" aria-hidden="true" />
+              <span><b>Missing Maps pin:</b> {missingMaps.map((d) => d.customerName).join(", ")}</span>
             </div>
           )}
         </div>
       )}
 
-      {/* Delivery list */}
+      {/* Stop Cards */}
       {Object.keys(areaGroups).length === 0 ? (
-        <div className="rounded-lg border border-slate-200 bg-white text-center py-12 px-4">
+        <div className="rounded-xl border border-slate-200 bg-white text-center py-12 px-4">
           <Truck className="h-8 w-8 text-slate-300 mx-auto mb-2" aria-hidden="true" />
-          <p className="text-sm font-medium text-slate-500">{tab === "dispatch" ? "No scheduled deliveries" : "No deliveries out"}</p>
+          <p className="text-sm font-medium text-slate-500">
+            {tab === "dispatch" ? "No scheduled Bangalore deliveries" : "No deliveries out on van"}
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
           {Object.entries(areaGroups).map(([area, items]) => (
-            <section key={area} aria-label={area}>
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 mb-1.5 tabular-nums">
-                {area} ({items.length})
-              </h2>
-              <div className="space-y-2">
+            <section key={area} aria-label={area} className="space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+                  {area}
+                </h2>
+                <span className="font-mono text-[11px] font-semibold text-slate-500 tabular-nums">
+                  {items.length}
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
                 {items.map((d) => {
                   const isSelected = tab === "dispatch" ? selected.has(d.id) : selectedOut.has(d.id);
                   const toggle = tab === "dispatch" ? toggleSelect : toggleSelectOut;
                   const seqNum = routeMode && tab === "dispatch" && isSelected ? routeSequence[d.id] : null;
                   const hasMaps = !!d.mapsLink;
-                  const hasPincode = !!d.customerPincode;
+                  const coords = getPincodeCoords(d.customerPincode);
+                  const distKm = coords ? Math.round(haversineKm(BCH_COORDS, coords) * 10) / 10 : null;
+                  const firstItem = d.lineItems?.[0]
+                    ? `${d.lineItems[0].name}${d.lineItems.length > 1 ? ` +${d.lineItems.length - 1}` : ""}`
+                    : "Cycle order";
 
                   return (
-                    <Card
+                    <div
                       key={d.id}
-                      className={`rounded-lg shadow-none border-l-4 transition-colors ${
+                      className={`rounded-xl border p-3.5 transition-colors flex items-center gap-3 ${
                         isSelected
-                          ? "border-slate-900 border-l-blue-600 bg-blue-50/40"
-                          : "border-slate-200 border-l-slate-300 bg-white hover:border-slate-300"
+                          ? "border-slate-900 bg-slate-50/70"
+                          : "border-slate-200 bg-white hover:border-slate-300"
                       }`}
                     >
-                      <CardContent className="p-3 flex items-center gap-3">
-                        <label className="relative shrink-0 min-h-[44px] min-w-[36px] flex items-center justify-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${d.invoiceNo} for ${d.customerName}`}
-                            checked={isSelected}
-                            onChange={() => toggle(d.id)}
-                            className="h-4.5 w-4.5 rounded border-slate-300 accent-slate-900"
-                          />
-                          {seqNum && (
-                            <span className="absolute -top-0.5 -right-0.5 bg-blue-600 text-white text-[10px] font-bold rounded-full h-4 w-4 flex items-center justify-center tabular-nums">
-                              {seqNum}
-                            </span>
-                          )}
-                        </label>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">{d.invoiceNo}</span>
-                            <span className="text-slate-300" aria-hidden="true">·</span>
-                            <span className="text-xs font-semibold text-slate-900 truncate">{d.customerName}</span>
-                          </div>
-                          <p className="text-[11px] text-slate-600 mt-0.5">
-                            {d.lineItems?.slice(0, 1).map((it) => `${it.name} ×${it.quantity}`).join(", ")}
-                            {d.lineItems && d.lineItems.length > 1 ? ` +${d.lineItems.length - 1}` : ""}
-                          </p>
-                          {d.customerAddress && (
-                            <p className="text-[11px] text-slate-500 truncate">{d.customerAddress}</p>
-                          )}
-                          <div className="flex items-center gap-2 mt-1 flex-wrap">
-                            {d.customerPincode && (
-                              <span className="text-[11px] font-mono text-slate-600 tabular-nums">{d.customerPincode}</span>
-                            )}
-                            {hasMaps ? (
-                              <a
-                                href={d.mapsLink!}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[11px] font-medium text-green-700 inline-flex items-center gap-0.5"
-                              >
-                                <MapPin className="h-3 w-3" aria-hidden="true" /> Maps ✓
-                              </a>
-                            ) : (
-                              <span className="text-[11px] font-medium text-amber-700 inline-flex items-center gap-0.5">
-                                <MapPin className="h-3 w-3" aria-hidden="true" /> No Maps
-                              </span>
-                            )}
-                            {!hasPincode && (
-                              <span className="text-[11px] font-medium text-red-600">No pincode</span>
-                            )}
-                          </div>
+                      <label className="relative shrink-0 min-h-[44px] min-w-[36px] flex items-center justify-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${d.invoiceNo} for ${d.customerName}`}
+                          checked={isSelected}
+                          onChange={() => toggle(d.id)}
+                          className="h-5 w-5 rounded border-slate-300 accent-[#0F172A]"
+                        />
+                      </label>
+
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-700 tabular-nums">
+                            {seqNum ? `STOP ${seqNum}` : d.customerArea || "BLR STOP"}
+                          </span>
+                          <span className="font-mono text-xs font-bold text-slate-900 tabular-nums shrink-0">
+                            {formatINR(d.invoiceAmount)}
+                          </span>
                         </div>
-                        <p className="text-xs font-bold text-slate-900 tabular-nums shrink-0">{formatINR(d.invoiceAmount)}</p>
-                      </CardContent>
-                    </Card>
+
+                        <p className="text-sm text-slate-900 truncate">
+                          <span className="font-mono font-bold tabular-nums">{d.invoiceNo}</span>
+                          <span className="text-slate-300 mx-1.5" aria-hidden="true">·</span>
+                          <span className="font-semibold">{d.customerName}</span>
+                        </p>
+
+                        <p className="text-xs text-slate-500 truncate tabular-nums">
+                          {[d.customerArea, d.customerPincode, distKm !== null ? `${distKm} km` : null]
+                            .filter(Boolean)
+                            .join(" · ") || d.customerAddress || "Bangalore"}
+                        </p>
+
+                        <div className="pt-0.5">
+                          <span
+                            className={`inline-flex max-w-full items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold truncate ${
+                              hasMaps
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : "border-amber-200 bg-amber-50 text-amber-800"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full shrink-0 ${hasMaps ? "bg-emerald-600" : "bg-amber-600"}`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{firstItem}</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {hasMaps ? (
+                        <a
+                          href={d.mapsLink!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open Google Maps pin for ${d.customerName}`}
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 focus-ring"
+                        >
+                          <MapPin className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                        </a>
+                      ) : (
+                        <span
+                          title="Customer Google Maps pin not saved"
+                          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-slate-50 text-slate-300"
+                        >
+                          <MapPin className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -567,37 +558,70 @@ function DispatchPageContent() {
         </div>
       )}
 
-      {/* Action Bar */}
+      {/* Sticky Bottom Action Bar (Screen 5 Mobile PWA) */}
       {tab === "dispatch" && selected.size > 0 && (
-        <div className="fixed above-nav left-0 right-0 px-4 space-y-2 z-40">
-          {selected.size > 5 && (
-            <div className="w-full max-w-lg mx-auto bg-amber-50 border border-amber-300 rounded-lg px-3 py-2 text-xs font-medium text-amber-800 text-center tabular-nums">
-              ⚠ {selected.size} deliveries selected — recommended max is 5 per vehicle
+        <div className="fixed above-nav left-0 right-0 z-40 border-t border-slate-200 bg-white px-4 py-3 pb-safe">
+          <div className="max-w-xl mx-auto lg:max-w-4xl space-y-2">
+            {selected.size > 5 && (
+              <div className="flex items-center justify-center gap-1.5 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 text-xs font-medium text-amber-900 tabular-nums">
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                <span>{selected.size} stops selected — recommended max is 5 per van</span>
+              </div>
+            )}
+            <div className="grid grid-cols-[auto_1fr] gap-2.5">
+              {canGenerateRoute ? (
+                <a
+                  href={buildMapsUrl(routeSorted)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 active:bg-slate-100 whitespace-nowrap"
+                >
+                  <Navigation className="h-4 w-4 text-slate-600 shrink-0" aria-hidden="true" />
+                  <span>Open Maps</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  title="All selected stops need pincode & Maps link"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-semibold text-slate-400 cursor-not-allowed whitespace-nowrap"
+                >
+                  <Navigation className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Open Maps</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void handleDispatch()}
+                disabled={dispatching}
+                className="min-h-[48px] flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-slate-800 text-white rounded-xl px-4 text-sm font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                <span>
+                  {dispatching
+                    ? "Dispatching…"
+                    : `Dispatch ${selected.size} ${selected.size === 1 ? "Stop" : "Stops"} Out`}
+                </span>
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
             </div>
-          )}
-          <button
-            type="button"
-            onClick={() => void handleDispatch()}
-            disabled={dispatching}
-            className="w-full max-w-lg mx-auto min-h-[48px] flex items-center justify-center gap-2 bg-[#185ad8] hover:bg-[#1047b3] text-white rounded-lg text-sm font-semibold shadow-lg disabled:opacity-50 cursor-pointer"
-          >
-            <Truck className="h-4 w-4" aria-hidden="true" />
-            {dispatching ? "Dispatching…" : `Dispatch ${selected.size} Selected`}
-          </button>
+          </div>
         </div>
       )}
 
       {tab === "return" && selectedOut.size > 0 && (
-        <div className="fixed above-nav left-0 right-0 px-4 z-40">
-          <button
-            type="button"
-            onClick={() => void handleDelivered()}
-            disabled={delivering}
-            className="w-full max-w-lg mx-auto min-h-[48px] flex items-center justify-center gap-2 bg-[#11633e] hover:bg-[#0d4f31] text-white rounded-lg text-sm font-semibold shadow-lg disabled:opacity-50 cursor-pointer"
-          >
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            {delivering ? "Updating…" : `Mark ${selectedOut.size} Delivered`}
-          </button>
+        <div className="fixed above-nav left-0 right-0 z-40 border-t border-slate-200 bg-white px-4 py-3 pb-safe">
+          <div className="max-w-xl mx-auto lg:max-w-4xl">
+            <button
+              type="button"
+              onClick={() => void handleDelivered()}
+              disabled={delivering}
+              className="w-full min-h-[48px] flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-4 text-sm font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{delivering ? "Updating…" : `Mark ${selectedOut.size} Delivered`}</span>
+            </button>
+          </div>
         </div>
       )}
 

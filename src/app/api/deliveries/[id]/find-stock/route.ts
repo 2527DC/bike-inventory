@@ -80,7 +80,7 @@ class FindStockRefusal extends Error {
   }
 }
 
-/** Condition counts for the units that could actually be sent from one warehouse. */
+/** Condition counts + source Bin codes for the units that could actually be sent from one warehouse. */
 async function unitBreakdown(db: Prisma.TransactionClient | typeof prisma, productId: string, warehouseId: string) {
   const rows = await db.inventoryUnit.findMany({
     where: {
@@ -89,17 +89,19 @@ async function unitBreakdown(db: Prisma.TransactionClient | typeof prisma, produ
       status: { in: AVAILABLE_UNIT_STATUSES },
       reservedForDeliveryId: null,
     },
-    select: { assembledAt: true, nonAssemblable: true },
+    select: { assembledAt: true, nonAssemblable: true, bin: { select: { code: true } } },
   });
   let assembled = 0;
   let unassembled = 0;
   let noAssembly = 0;
+  const binSet = new Set<string>();
   for (const u of rows) {
     if (u.nonAssemblable) noAssembly++;
     else if (u.assembledAt) assembled++;
     else unassembled++;
+    if (u.bin?.code) binSet.add(u.bin.code);
   }
-  return { assembled, unassembled, noAssembly };
+  return { assembled, unassembled, noAssembly, bins: [...binSet] };
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

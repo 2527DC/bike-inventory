@@ -13,6 +13,7 @@ import type { Prisma } from "@prisma/client";
 
 export const INBOUND_QUICK_FILTERS = [
   "not_approved",
+  "labels_ready",
   "returned",
   "approved_not_received",
   "partial",
@@ -47,6 +48,11 @@ export function inboundQuickFilterWhere(
   switch (filter) {
     case "not_approved":
       return INBOUND_NOT_APPROVED_WHERE;
+    case "labels_ready":
+      return {
+        status: { in: ["IN_TRANSIT", "PARTIALLY_DELIVERED"] },
+        inventoryUnits: { some: { status: "EXPECTED" } },
+      };
     case "returned":
       return { rejectedAt: { not: null }, approvedAt: null };
     case "approved_not_received":

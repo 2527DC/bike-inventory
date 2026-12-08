@@ -29,7 +29,9 @@ export const TRANSFER_TRANSITIONS: Record<TransferOrderStatus, TransferOrderStat
   // who raised it, with a note, and they fix the same record rather than typing it again.
   // REJECTED stays reachable in the table only because rows written before R25 hold it — no
   // route produces it any more.
-  PENDING: ["APPROVED", "RETURNED", "REJECTED", "CANCELLED"],
+  // Plan 0312 (R10): Direct Transfer Outward allows source warehouse staff to scan & dispatch
+  // directly from PENDING -> IN_TRANSIT without waiting for a separate APPROVED gate.
+  PENDING: ["IN_TRANSIT", "APPROVED", "RETURNED", "REJECTED", "CANCELLED"],
   // IN_TRANSIT is reachable only through POST /[id]/dispatch, and it IS listed here — P9's
   // hard-won lesson. Leaving SENT_TO_VENDOR out of the PO table on the reasoning that "the
   // transition belongs to the route" made every press of that button return 409, because the

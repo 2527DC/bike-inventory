@@ -59,7 +59,7 @@ export function WorkbenchHeader({
       </div>
 
       {actions && (
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
+        <div className="flex items-center gap-2 flex-wrap sm:shrink-0 w-full sm:w-auto">
           {actions}
         </div>
       )}
@@ -121,21 +121,21 @@ export function KpiTile({
   const inner = (
     <div
       className={cn(
-        "rounded-[10px] border p-3.5 h-full flex flex-col justify-between gap-2 transition-colors",
+        "rounded-[10px] border p-2.5 sm:p-3.5 h-full flex flex-col justify-between gap-1.5 sm:gap-2 transition-colors",
         KPI_TONE_BORDER[tone],
         active && "ring-2 ring-[#185ad8] border-[#185ad8]",
         (href || onClick) && "hover:border-[#9cbeff] cursor-pointer",
         className
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500 leading-tight">
+      <div className="flex items-start justify-between gap-1.5">
+        <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-500 leading-tight">
           {label}
         </span>
         {icon && (
           <span
             className={cn(
-              "h-7 w-7 rounded-md inline-flex items-center justify-center shrink-0",
+              "h-6 w-6 sm:h-7 sm:w-7 rounded-md inline-flex items-center justify-center shrink-0",
               KPI_TONE_ICON[tone]
             )}
             aria-hidden="true"
@@ -145,7 +145,7 @@ export function KpiTile({
         )}
       </div>
       <div>
-        <p className={cn("text-xl sm:text-2xl font-bold tabular-nums tracking-tight leading-none", KPI_TONE_VALUE[tone])}>
+        <p className={cn("text-lg sm:text-2xl font-bold tabular-nums tracking-tight leading-none", KPI_TONE_VALUE[tone])}>
           {value}
         </p>
         {(hint || badge) && (

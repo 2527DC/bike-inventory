@@ -685,7 +685,7 @@ export async function POST(req: NextRequest) {
 
           // The detail supplies the rich fields; the PREVIEW wins on the four it already knows
           // authoritatively, because those came from the listing this import is approving.
-          await prisma.delivery.create({
+          const createdDelivery = await prisma.delivery.create({
             data: {
               ...(fields ?? {}),
               invoiceNo,
@@ -715,7 +715,20 @@ export async function POST(req: NextRequest) {
                     ? previewLineItems
                     : undefined,
             },
+            select: { id: true },
           });
+
+          const billedSerials = (fields?.lineItems ?? []).flatMap((li) => li.serialNumbers ?? []);
+          if (billedSerials.length > 0 && match?.warehouseId) {
+            await prisma.inventoryUnit.updateMany({
+              where: {
+                warehouseId: match.warehouseId,
+                reservedForDeliveryId: null,
+                OR: billedSerials.map((sn) => ({ unitCode: { equals: sn, mode: "insensitive" as const } })),
+              },
+              data: { reservedForDeliveryId: createdDelivery.id, reservedAt: new Date() },
+            });
+          }
           results.invoices++;
         }
 

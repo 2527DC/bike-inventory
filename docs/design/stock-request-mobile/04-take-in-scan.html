@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
+<title>Take In — BCH OPS</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container": "#e5eeff",
+            "secondary-fixed-dim": "#b4c5ff",
+            "surface-bright": "#f8f9ff",
+            "surface-container-low": "#eff4ff",
+            "surface-variant": "#d3e4fe",
+            "on-tertiary-container": "#069669",
+            "inverse-surface": "#213145",
+            "background": "#f8f9ff",
+            "on-secondary-fixed": "#00174b",
+            "on-error-container": "#93000a",
+            "on-secondary": "#ffffff",
+            "surface-dim": "#cbdbf5",
+            "tertiary": "#000000",
+            "tertiary-fixed": "#85f8c4",
+            "primary": "#000000",
+            "surface": "#f8f9ff",
+            "outline": "#76777d",
+            "on-error": "#ffffff",
+            "inverse-primary": "#bec6e0",
+            "on-surface": "#0b1c30",
+            "surface-tint": "#565e74",
+            "on-surface-variant": "#45464d",
+            "primary-fixed": "#dae2fd",
+            "on-background": "#0b1c30",
+            "inverse-on-surface": "#eaf1ff",
+            "tertiary-fixed-dim": "#68dba9",
+            "on-tertiary-fixed": "#002114",
+            "secondary-container": "#316bf3",
+            "on-primary-container": "#7c839b",
+            "on-primary-fixed": "#131b2e",
+            "primary-fixed-dim": "#bec6e0",
+            "on-primary": "#ffffff",
+            "on-secondary-container": "#fefcff",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed-variant": "#3f465c",
+            "secondary-fixed": "#dbe1ff",
+            "on-tertiary-fixed-variant": "#005137",
+            "primary-container": "#131b2e",
+            "on-tertiary": "#ffffff",
+            "error": "#ba1a1a",
+            "tertiary-container": "#002114",
+            "on-secondary-fixed-variant": "#003ea8",
+            "surface-container-high": "#dce9ff",
+            "surface-container-highest": "#d3e4fe",
+            "secondary": "#0051d5",
+            "outline-variant": "#c6c6cd",
+            "error-container": "#ffdad6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin-dense": "1rem",
+            "space-xs": "0.25rem",
+            "gutter": "1rem",
+            "space-2xs": "0.125rem",
+            "space-md": "0.75rem",
+            "gutter-dense": "0.5rem",
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "space-2xl": "2rem"
+          },
+          "fontFamily": {
+            "title-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-xs": ["Inter"],
+            "data-mono": ["JetBrains Mono"],
+            "title-md": ["Inter"],
+            "headline-lg": ["Inter"]
+          },
+          "fontSize": {
+            "title-sm": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "600" }],
+            "label-sm": ["0.75rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "body-sm": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "400" }],
+            "body-md": ["0.875rem", { "lineHeight": "1.25rem", "fontWeight": "400" }],
+            "body-lg": ["0.9375rem", { "lineHeight": "1.375rem", "fontWeight": "400" }],
+            "headline-md": ["1.25rem", { "lineHeight": "1.75rem", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-md": ["0.8125rem", { "lineHeight": "1rem", "fontWeight": "500" }],
+            "headline-sm": ["1.125rem", { "lineHeight": "1.5rem", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-xs": ["0.6875rem", { "lineHeight": "0.875rem", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "data-mono": ["0.8125rem", { "lineHeight": "1.125rem", "fontWeight": "500" }],
+            "title-md": ["0.9375rem", { "lineHeight": "1.375rem", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-lg": ["1.5rem", { "lineHeight": "2rem", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased min-h-screen flex justify-center">
+<!-- Mobile PWA Frame (390px wide, portrait) -->
+<div class="w-full max-w-[390px] min-h-screen bg-surface flex flex-col relative border-x border-outline-variant/40">
+<!-- 1. Top App Bar (52px white, 1px bottom border) -->
+<header class="sticky top-0 z-20 flex justify-between items-center w-full h-[52px] px-2 bg-surface-container-lowest border-b border-outline-variant">
+<div class="flex items-center gap-1">
+<button aria-label="Back" class="w-[44px] h-[44px] flex items-center justify-center rounded-lg text-on-surface hover:bg-surface-container-low active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<h1 class="font-title-md text-title-md font-bold tracking-tight text-on-surface">Take In</h1>
+</div>
+<div class="flex items-center">
+<button aria-label="Notifications" class="w-[44px] h-[44px] flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface active:scale-[0.98] transition-all duration-150 relative" type="button">
+<span class="material-symbols-outlined text-[22px]">notifications</span>
+</button>
+<button aria-label="Menu" class="w-[44px] h-[44px] flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface active:scale-[0.98] transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">menu</span>
+</button>
+</div>
+</header>
+<!-- Main Scrollable Content -->
+<main class="flex-1 px-4 pt-3 pb-36 space-y-4">
+<!-- 2. Summary Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-3.5 flex items-start justify-between gap-3">
+<div class="min-w-0 space-y-1">
+<p class="font-data-mono text-data-mono tabular-nums text-on-surface-variant tracking-tight">TRF-202612-0007</p>
+<h2 class="font-title-md text-title-md text-on-surface leading-snug">From BCC Warehouse</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Sent by Ramesh · 11:05 AM</p>
+</div>
+<div class="shrink-0 inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-outline-variant bg-surface-container-low font-data-mono text-label-xs tabular-nums text-on-surface uppercase" id="match-badge">
+<span class="w-1.5 h-1.5 rounded-full bg-on-surface-variant" id="match-dot"></span>
+<span id="match-count">1 / 2 MATCHED</span>
+</div>
+</section>
+<!-- 3. Scanner Row -->
+<section class="flex items-center gap-2">
+<div class="relative flex-1">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">barcode_scanner</span>
+<input autocomplete="off" class="w-full h-[52px] pl-10 pr-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-data-mono text-body-md text-on-surface placeholder:font-body-md placeholder:text-on-surface-variant/70 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary-fixed" id="barcode-input" placeholder="Scan arriving cycle" type="text"/>
+</div>
+<button class="h-[52px] min-w-[64px] px-4 bg-primary-container text-on-primary rounded-lg font-label-md text-label-md font-semibold hover:bg-on-surface active:scale-[0.98] transition-all duration-150 flex items-center justify-center" id="add-btn" type="button">
+          Add
+        </button>
+<button aria-label="Open camera scanner" class="w-[52px] h-[52px] shrink-0 bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface hover:bg-surface-container-low active:scale-[0.98] transition-all duration-150 flex items-center justify-center" id="camera-btn" type="button">
+<span class="material-symbols-outlined text-[22px]">photo_camera</span>
+</button>
+</section>
+<!-- 4. Section Label -->
+<div class="pt-1">
+<h3 class="font-label-xs text-label-xs text-on-surface-variant uppercase tracking-wider">ARRIVING CYCLES</h3>
+</div>
+<!-- 5. Cycle List -->
+<section class="space-y-2.5" id="cycle-list">
+<!-- Row 1: Matched (Emerald tint) -->
+<div class="min-h-[56px] px-3 py-2.5 bg-tertiary-fixed/25 border border-tertiary-fixed-dim rounded-xl flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<span class="material-symbols-outlined text-[22px] text-on-tertiary-fixed-variant shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<div class="min-w-0">
+<p class="font-data-mono text-data-mono tabular-nums text-on-surface font-semibold truncate">C20-DEMO-G1</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">EMotorad X1 27.5T</p>
+</div>
+</div>
+<span class="shrink-0 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-tertiary-fixed-dim bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-xs text-label-xs uppercase">
+<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>
+            MATCHED
+          </span>
+</div>
+<!-- Row 2: Waiting (White card) -->
+<div class="min-h-[56px] px-3 py-2.5 bg-surface-container-lowest border border-outline-variant rounded-xl flex items-center justify-between gap-3 transition-colors duration-150" id="cycle-row-2">
+<div class="flex items-center gap-3 min-w-0">
+<span class="material-symbols-outlined text-[22px] text-outline shrink-0" id="cycle-icon-2">radio_button_unchecked</span>
+<div class="min-w-0">
+<p class="font-data-mono text-data-mono tabular-nums text-on-surface font-semibold truncate">C20-DEMO-G2</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">EMotorad X1 27.5T</p>
+</div>
+</div>
+<span class="shrink-0 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-outline-variant bg-surface-container-low text-on-surface-variant font-label-xs text-label-xs uppercase" id="cycle-badge-2">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+            WAITING
+          </span>
+</div>
+</section>
+<!-- 6. Rose-tinted Note Card -->
+<section class="bg-error-container/45 border border-error/30 rounded-xl p-3.5 space-y-3" id="missing-note">
+<div class="flex items-start gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-on-error-container shrink-0 mt-0.5">warning</span>
+<p class="font-body-sm text-body-sm text-on-error-container leading-snug">
+            1 cycle not scanned yet. If it did not arrive, report it to the Manager.
+          </p>
+</div>
+<button class="w-full h-[44px] px-3 bg-surface-container-lowest border border-error/40 text-on-error-container rounded-lg font-label-md text-label-md font-semibold hover:bg-error-container/30 active:scale-[0.98] transition-all duration-150 flex items-center justify-center" type="button">
+          Report Missing to Manager
+        </button>
+</section>
+</main>
+<!-- 7. Sticky Bottom Bar -->
+<footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-container-lowest border-t border-outline-variant px-4 pt-2.5 safe-bottom z-20 space-y-2">
+<p class="font-body-sm text-body-sm text-on-surface-variant text-center" id="bottom-helper">
+        Scan all cycles to complete
+      </p>
+<button class="w-full h-[48px] bg-primary-container text-on-primary rounded-lg font-label-md text-label-md font-semibold opacity-40 cursor-not-allowed transition-all duration-150 flex items-center justify-center" disabled="" id="complete-btn" type="button">
+        Complete Take In
+      </button>
+</footer>
+</div>
+<script>
+    (function () {
+      const input = document.getElementById('barcode-input');
+      const addBtn = document.getElementById('add-btn');
+      const cameraBtn = document.getElementById('camera-btn');
+      const row2 = document.getElementById('cycle-row-2');
+      const icon2 = document.getElementById('cycle-icon-2');
+      const badge2 = document.getElementById('cycle-badge-2');
+      const matchCount = document.getElementById('match-count');
+      const matchBadge = document.getElementById('match-badge');
+      const matchDot = document.getElementById('match-dot');
+      const missingNote = document.getElementById('missing-note');
+      const bottomHelper = document.getElementById('bottom-helper');
+      const completeBtn = document.getElementById('complete-btn');
+
+      let matched2 = false;
+
+      function markSecondMatched() {
+        if (matched2) return;
+        matched2 = true;
+
+        row2.classList.remove('bg-surface-container-lowest', 'border-outline-variant');
+        row2.classList.add('bg-tertiary-fixed/25', 'border-tertiary-fixed-dim');
+
+        icon2.textContent = 'check_circle';
+        icon2.classList.remove('text-outline');
+        icon2.classList.add('text-on-tertiary-fixed-variant');
+        icon2.style.fontVariationSettings = "'FILL' 1";
+
+        badge2.className = 'shrink-0 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-tertiary-fixed-dim bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-xs text-label-xs uppercase';
+        badge2.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-on-tertiary-container"></span>MATCHED';
+
+        matchCount.textContent = '2 / 2 MATCHED';
+        matchBadge.classList.remove('border-outline-variant', 'bg-surface-container-low', 'text-on-surface');
+        matchBadge.classList.add('border-tertiary-fixed-dim', 'bg-tertiary-fixed/40', 'text-on-tertiary-fixed-variant');
+        matchDot.classList.remove('bg-on-surface-variant');
+        matchDot.classList.add('bg-on-tertiary-container');
+
+        missingNote.classList.add('hidden');
+        bottomHelper.textContent = 'All cycles verified and ready';
+        completeBtn.disabled = false;
+        completeBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+        completeBtn.classList.add('hover:bg-on-surface', 'active:scale-[0.98]');
+        input.value = '';
+      }
+
+      addBtn.addEventListener('click', function () {
+        const val = input.value.trim().toUpperCase();
+        if (val === 'C20-DEMO-G2' || val === '') {
+          markSecondMatched();
+        }
+      });
+
+      cameraBtn.addEventListener('click', function () {
+        input.value = 'C20-DEMO-G2';
+        markSecondMatched();
+      });
+
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addBtn.click();
+        }
+      });
+    })();
+  </script>
+</body></html>

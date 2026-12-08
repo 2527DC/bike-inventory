@@ -8,6 +8,7 @@ export const STATUS_COLORS: Record<string, string> = {
   COMPLETED: "bg-green-100 text-green-700 border-green-200",
   WALK_OUT: "bg-green-100 text-green-700 border-green-200",
   APPROVED: "bg-green-100 text-green-700 border-green-200",
+  INVOICED: "bg-blue-100 text-[#185ad8] border-blue-200",
   RESOLVED: "bg-green-100 text-green-700 border-green-200",
 
   // Amber — awaiting action
@@ -55,6 +56,7 @@ export function getStatusLabel(status: string): string {
     FLAGGED: "Flagged",
     PREBOOKED: "Pre-booked",
     APPROVED: "Approved",
+    INVOICED: "Invoiced",
     REJECTED: "Rejected",
     COMPLETED: "Completed",
     PARTIAL: "Partial",

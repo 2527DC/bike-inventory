@@ -4,11 +4,10 @@
 // invoiced, paid and still owed, when it goes, where, and from which floor. Replaces the old
 // "Payment Pending" strip, which only appeared when something was owed.
 
-import type { ReactNode } from "react";
 import Link from "next/link";
-import { CalendarDays, IndianRupee, MapPin, Warehouse } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { CalendarDays, IndianRupee, MessageSquare, Phone, Truck } from "lucide-react";
 import { zoneLabel } from "@/lib/deliveries/zone";
+import { whatsappDigits } from "@/lib/phone";
 import { DeliveryData, HOLD_STATUSES, formatINR } from "./types";
 
 interface SummaryCardProps {
@@ -40,16 +39,6 @@ export function formatScheduled(iso: string): string {
   const [h, m] = time.split(":").map(Number);
   const hour12 = h % 12 === 0 ? 12 : h % 12;
   return `${day}, ${hour12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
-}
-
-function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-start gap-2 min-w-0">
-      <span className="text-slate-400 mt-0.5 shrink-0">{icon}</span>
-      <span className="text-xs text-slate-500 w-20 shrink-0">{label}</span>
-      <span className="text-xs font-medium text-slate-900 min-w-0 break-words">{children}</span>
-    </div>
-  );
 }
 
 function PaymentBlock({ data }: { data: DeliveryData }) {
@@ -121,33 +110,84 @@ function scheduleText(data: DeliveryData): { text: string; note: string | null }
 
 export function SummaryCard({ data, paymentOnly = false }: SummaryCardProps) {
   const schedule = scheduleText(data);
+  const waDigits = whatsappDigits(data.customerPhone);
+  const isOutstation = data.deliveryZone === "OUTSTATION";
+  const destinationLine = [
+    data.customerArea || (isOutstation ? "Outstation" : "Bengaluru"),
+    zoneLabel(data.deliveryZone),
+    data.warehouse?.name || (data.isDummy ? "Unmatched" : null),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const quickWaUrl = waDigits
+    ? `https://api.whatsapp.com/send?phone=${waDigits}&text=${encodeURIComponent(
+        `Hello ${data.customerName}, update on your Bharath Cycle Hub order ${data.invoiceNo}.`,
+      )}`
+    : null;
 
   return (
-    <Card className={`mb-3 ${data.payment?.hasPending ? "border-red-200" : ""}`}>
-      <CardContent className="p-3 space-y-3">
-        <PaymentBlock data={data} />
-
-        {!paymentOnly && (
-          <div className="space-y-1.5 border-t border-slate-100 pt-2.5">
-            <Row icon={<CalendarDays className="h-3.5 w-3.5" />} label="Delivery">
-              <span className={data.scheduledDate ? "tabular-nums" : "text-slate-500"}>{schedule.text}</span>
-              {schedule.note && <span className="ml-1.5 text-[11px] font-normal text-blue-600">{schedule.note}</span>}
-            </Row>
-            <Row icon={<MapPin className="h-3.5 w-3.5" />} label="Zone">
-              <span className={data.deliveryZone ? "" : "text-slate-500"}>{zoneLabel(data.deliveryZone)}</span>
-            </Row>
-            <Row icon={<Warehouse className="h-3.5 w-3.5" />} label="Floor">
-              {data.isDummy ? (
-                <span className="text-red-600">Dummy</span>
-              ) : data.warehouse ? (
-                data.warehouse.name
-              ) : (
-                <span className="text-slate-500">—</span>
-              )}
-            </Row>
+    <div
+      className={`rounded-xl border bg-white p-4 space-y-3 ${
+        data.payment?.hasPending ? "border-red-200" : "border-slate-200"
+      }`}
+    >
+      {!paymentOnly && (
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <p className="text-[15px] font-bold text-slate-900 leading-snug">
+              {data.customerName}
+            </p>
+            {data.customerPhone && (
+              <span className="font-mono text-xs font-semibold text-slate-600 tabular-nums">
+                {data.customerPhone}
+              </span>
+            )}
           </div>
-        )}
-      </CardContent>
-    </Card>
+
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
+            <Truck className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">{destinationLine}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
+            <CalendarDays className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+            <span className={data.scheduledDate ? "font-medium text-slate-900 tabular-nums" : "text-slate-500"}>
+              {schedule.text}
+            </span>
+            {schedule.note && (
+              <span className="text-[11px] font-medium text-blue-600">{schedule.note}</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className={!paymentOnly ? "border-t border-slate-100 pt-2.5" : ""}>
+        <PaymentBlock data={data} />
+      </div>
+
+      {!paymentOnly && data.customerPhone && (
+        <div className="grid grid-cols-2 gap-2 pt-0.5">
+          <a
+            href={`tel:${data.customerPhone}`}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 active:bg-slate-100 whitespace-nowrap"
+          >
+            <Phone className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
+            Call
+          </a>
+          {quickWaUrl ? (
+            <a
+              href={quickWaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 active:bg-slate-100 whitespace-nowrap"
+            >
+              <MessageSquare className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+              WhatsApp
+            </a>
+          ) : null}
+        </div>
+      )}
+    </div>
   );
 }

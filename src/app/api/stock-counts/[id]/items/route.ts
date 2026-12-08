@@ -74,6 +74,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { searchParams } = new URL(req.url);
     const filter = searchParams.get("filter") || "all";
     const search = searchParams.get("search") || "";
+    const binIdFilter = searchParams.get("binId") || undefined;
 
     // Build search condition — split words for fuzzy matching
     let searchCondition = {};
@@ -110,6 +111,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const items = await prisma.stockCountItem.findMany({
       where: {
         stockCountId: id,
+        ...(binIdFilter && { binId: binIdFilter }),
         ...(filter === "counted" && { countedQty: { not: null, gt: 0 } }),
         ...(filter === "zero" && { countedQty: 0 }),
         ...(filter === "uncounted" && { countedQty: null }),
@@ -117,6 +119,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         ...searchCondition,
       },
       include: {
+        bin: { select: { id: true, code: true, name: true, nonAssemblable: true } },
         product: {
           select: {
             name: true, sku: true, currentStock: true,
@@ -129,7 +132,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       orderBy: searchParams.get("sort") === "name" 
         ? { product: { name: "asc" } }
         : [{ systemQty: "desc" }, { product: { name: "asc" } }],
-      ...(searchParams.get("limit") ? { take: parseInt(searchParams.get("limit")!) } : { take: 500 }),
+      ...(searchParams.get("limit") ? { take: parseInt(searchParams.get("limit")!) } : { take: 1500 }),
     });
 
     // Stale = systemQty differs from what is in the SCOPE now, not from the global total.
@@ -137,13 +140,31 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       where: { id },
       select: { storeId: true, warehouseId: true, binId: true },
     });
-    const liveQty = scope ? await scopedQtyMap(scope, items.map((i) => i.productId)) : null;
-    // `liveQty` rides on every line (plan §3 C2): the review table shows a "Now" column when
-    // stock moved between raising the audit and approving it, so a stale snapshot is visible
-    // before anything is applied. Same map that decides `staleCount` — computed once.
+
+    // For multi-bin audits where each StockCountItem carries its own `binId`, resolve liveQty per bin!
+    const distinctItemBinIds = [...new Set(items.map((i) => i.binId).filter((b): b is string => Boolean(b)))];
+    const perBinMaps = new Map<string, Map<string, number>>();
+    if (distinctItemBinIds.length > 0) {
+      await Promise.all(
+        distinctItemBinIds.map(async (bId) => {
+          const bProdIds = items.filter((i) => i.binId === bId).map((i) => i.productId);
+          perBinMaps.set(bId, await getBinQtyMap(bId, bProdIds));
+        })
+      );
+    }
+
+    const liveQty =
+      distinctItemBinIds.length === 0 && scope
+        ? await scopedQtyMap(scope, items.map((i) => i.productId))
+        : null;
+
     const withLive = items.map((i) => ({
       ...i,
-      liveQty: liveQty ? (liveQty.get(i.productId) ?? 0) : i.product.currentStock,
+      liveQty: i.binId
+        ? (perBinMaps.get(i.binId)?.get(i.productId) ?? 0)
+        : liveQty
+          ? (liveQty.get(i.productId) ?? 0)
+          : i.product.currentStock,
     }));
     const staleCount = withLive.filter((i) => i.systemQty !== i.liveQty).length;
 

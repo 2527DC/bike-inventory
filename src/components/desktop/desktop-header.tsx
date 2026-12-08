@@ -1,8 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Bell, Search } from "lucide-react";
+import { signOut } from "next-auth/react";
+import { Bell, LogOut, Search } from "lucide-react";
 import Link from "next/link";
+import { clearPermissionCache } from "@/lib/use-permissions";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger("desktop:header");
 
 const BREADCRUMB_MAP: Record<string, string> = {
   "/desktop": "Dashboard",
@@ -52,11 +57,31 @@ export function DesktopHeader() {
 
         {/* Right side */}
         <div className="flex items-center gap-3">
-          <button className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors">
-            <Search className="h-4.5 w-4.5" />
+          <button
+            type="button"
+            aria-label="Search"
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors focus-ring"
+          >
+            <Search className="h-4.5 w-4.5" aria-hidden="true" />
           </button>
-          <button className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors relative">
-            <Bell className="h-4.5 w-4.5" />
+          <button
+            type="button"
+            aria-label="Notifications"
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors relative focus-ring"
+          >
+            <Bell className="h-4.5 w-4.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              log.info("sign out");
+              clearPermissionCache();
+              void signOut({ callbackUrl: "/login" });
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 min-h-[36px] text-xs font-semibold text-red-600 hover:bg-red-50 hover:border-red-300 transition-colors cursor-pointer focus-ring shrink-0"
+          >
+            <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Sign out</span>
           </button>
         </div>
       </div>
