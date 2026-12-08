@@ -14,6 +14,7 @@ export interface MatchedItemResult {
   matchedProductId: string | null;
   matchedProductName: string | null;
   matchedProductSku: string | null;
+  matchStatus: "confirmed" | "uncertain" | "new";
 }
 
 /**
@@ -86,6 +87,7 @@ export async function matchLineItemsToProducts(
       matchedProductId: null,
       matchedProductName: null,
       matchedProductSku: null,
+      matchStatus: "new",
     }));
 
     const unmatchedIndices: number[] = [];
@@ -104,6 +106,7 @@ export async function matchLineItemsToProducts(
             matchedProductId: found.id,
             matchedProductName: found.name,
             matchedProductSku: found.sku,
+            matchStatus: "confirmed",
           };
           return;
         }
@@ -120,6 +123,7 @@ export async function matchLineItemsToProducts(
           matchedProductId: exact.id,
           matchedProductName: exact.name,
           matchedProductSku: exact.sku,
+          matchStatus: exact.name.toLowerCase().trim() === lowerLine ? "confirmed" : "uncertain",
         };
         return;
       }
@@ -185,6 +189,7 @@ Return ONLY valid JSON.`;
                 matchedProductId: matchedProd.id,
                 matchedProductName: matchedProd.name,
                 matchedProductSku: matchedProd.sku,
+                matchStatus: "uncertain",
               };
             }
           }
@@ -206,6 +211,7 @@ Return ONLY valid JSON.`;
       matchedProductId: null,
       matchedProductName: null,
       matchedProductSku: null,
+      matchStatus: "new",
     }));
   }
 }

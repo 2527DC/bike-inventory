@@ -85,6 +85,7 @@ export async function POST(req: NextRequest) {
         matchedProductId: match?.matchedProductId || null,
         matchedProductName: match?.matchedProductName || null,
         matchedProductSku: match?.matchedProductSku || null,
+        matchStatus: match?.matchStatus ?? "new",
       };
     });
 
